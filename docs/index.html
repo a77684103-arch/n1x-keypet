@@ -1,0 +1,1259 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Пип — панель</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* the keychain's own world: AMOLED black, the Приборка orange, mono headers like the device's "МУЗЫКА // КОМПЬЮТЕР".
+   Layout: a sticky rail (Pip, the link, the tabs) beside a wide grid of cards; one column under 900px. */
+:root{
+  --bg:#000000; --panel:#111113; --raised:#1b1b1e; --line:#29292d; --text:#efede8; --dim:#99968e;
+  --acc:#ff5a1f; --good:#34c759; --bad:#ff453a;
+  --mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --sans:"IBM Plex Sans",-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:16px/1.5 var(--sans)}
+a{color:var(--acc)}
+.app{max-width:1280px;margin:0 auto;padding:24px 24px 64px;display:grid;grid-template-columns:300px minmax(0,1fr);gap:24px;align-items:start}
+
+/* ---- the rail ---- */
+.rail{position:sticky;top:24px;display:flex;flex-direction:column;gap:16px}
+.brand{display:flex;align-items:baseline;gap:10px}
+.brand h1{font:600 28px/1 var(--mono);margin:0;letter-spacing:-.5px}
+.brand span{font:500 12px var(--mono);color:var(--dim);text-transform:uppercase;letter-spacing:.08em}
+.device{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px;display:flex;flex-direction:column;align-items:center;gap:14px}
+.screen{width:180px;aspect-ratio:1;border-radius:50%;background:#000;border:6px solid #1f1f22;box-shadow:0 0 0 1px var(--line),0 20px 40px -20px #000;display:grid;place-items:center}
+.eyes{display:flex;gap:22px}
+.eyes i{width:30px;height:46px;background:#fff;border-radius:12px;transition:height .4s,transform .4s,opacity .4s;animation:blink 5s infinite}
+body:not(.linked) .eyes i{height:8px;opacity:.55;transform:translateY(10px);animation:none}
+@keyframes blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.08)}}
+.status{display:flex;gap:8px;align-items:center;font-weight:600}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--bad);flex:none}
+.linked .dot{background:var(--good);box-shadow:0 0 0 4px color-mix(in srgb,var(--good) 20%,transparent)}
+.facts{width:100%;display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px;margin:0}
+.facts dt{font:500 12px/21px var(--mono);color:var(--dim);text-transform:uppercase;letter-spacing:.06em}
+.facts dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+.connect{width:100%;display:grid;gap:8px}
+nav{display:flex;flex-direction:column;gap:4px}
+nav button{justify-content:flex-start;background:transparent;border-color:transparent;min-height:44px;color:var(--dim)}
+nav button:hover{background:var(--panel);color:var(--text)}
+nav button.on{background:var(--panel);border-color:var(--line);color:var(--text);box-shadow:inset 3px 0 0 var(--acc)}
+.rail footer{color:var(--dim);font-size:13px}
+
+/* ---- the content ---- */
+main{min-width:0}
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin:6px 0 20px}
+.head h2{font:600 26px/1.2 var(--sans);margin:0;text-wrap:balance}
+.head p{margin:4px 0 0;color:var(--dim);max-width:60ch}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.wide{grid-column:1/-1}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.card h3{font:600 12px/1 var(--mono);margin:0;color:var(--dim);text-transform:uppercase;letter-spacing:.1em}
+.card h3 b{color:var(--acc);font-weight:600}
+.muted{color:var(--dim);font-size:14px;margin:0}
+.notice{border:1px solid #5a3018;background:#22150e;color:#ffb28f;border-radius:12px;padding:12px 14px;margin:0 0 16px}
+
+button{font:600 15px var(--sans);border-radius:12px;padding:10px 16px;border:1px solid var(--line);background:var(--raised);color:var(--text);cursor:pointer;min-height:46px;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+button:hover{border-color:var(--dim)}
+button.main{background:var(--acc);border-color:var(--acc);color:#000}
+button.main:hover{filter:brightness(1.08)}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+label,.lbl{display:block;font-size:13px;color:var(--dim);margin:0 0 4px}
+input[type=text],input[type=url],select{width:100%;font:inherit;font-size:15px;color:var(--text);background:#0d0d0f;border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-height:44px}
+input:focus,select:focus{border-color:var(--acc);outline:none}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.saved{color:var(--good);font-size:14px;opacity:0;transition:opacity .3s}
+.saved.show{opacity:1}
+
+/* badge: fields beside a round preview */
+.badge{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:20px;align-items:center}
+.preview{width:150px;aspect-ratio:1;border-radius:50%;background:#000;border:4px solid #1f1f22;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px;overflow:hidden}
+.preview .mark{display:flex;gap:6px;margin-bottom:8px}.preview .mark i{width:8px;height:12px;background:#fff;border-radius:3px}
+.preview b{font:600 17px/1.1 var(--sans);max-width:100%;overflow-wrap:anywhere}
+.preview small{font:500 9px var(--mono);color:var(--acc);letter-spacing:.12em;text-transform:uppercase;margin-top:6px}
+
+/* QR links: a table of four */
+.links{display:grid;gap:8px}
+.link{display:grid;grid-template-columns:28px minmax(0,1fr) minmax(0,1fr) minmax(0,2.2fr);gap:8px;align-items:center}
+.link .n{font:600 13px var(--mono);color:var(--dim);text-align:center}
+.link.head-row span{font-size:12px;color:var(--dim)}
+
+.range{display:flex;align-items:center;gap:12px}
+.range input[type=range]:disabled{opacity:.35;cursor:not-allowed}
+.range output{font:600 14px var(--mono);min-width:54px;text-align:right;font-variant-numeric:tabular-nums}
+.range .rnd-btn{min-height:32px;padding:5px 10px;font-size:12px;border-radius:8px;flex:0 0 auto}
+.range .rnd-btn.on{background:var(--acc);border-color:var(--acc);color:#000}
+.toggles{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}
+.toggle{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.toggle small{display:block;color:var(--dim);font-size:13px;line-height:1.35}
+.switch{position:relative;width:48px;height:28px;flex:none}
+.switch input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.switch span{position:absolute;inset:0;background:#3a3a3e;border-radius:14px;transition:.15s;pointer-events:none}
+.switch span:before{content:"";position:absolute;width:22px;height:22px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.15s}
+.switch input:checked+span{background:var(--acc)}
+.switch input:checked+span:before{transform:translateX(20px)}
+.switch input:focus-visible+span{outline:2px solid var(--acc);outline-offset:2px}
+
+/* flashing: three steps across, then the button and the bar */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;counter-reset:s;margin:0;padding:0;list-style:none}
+.steps li{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;counter-increment:s}
+.steps li:before{content:counter(s);display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--acc);color:#000;font:600 15px var(--mono);margin-bottom:10px}
+.steps b{display:block;margin-bottom:2px}
+.flashbox{display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px;align-items:center}
+.bar{height:10px;background:#222225;border-radius:5px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+details summary{cursor:pointer;color:var(--text)}
+details p{margin:8px 0 0}
+
+@media (max-width:1100px){.toggles{grid-template-columns:1fr}.link{grid-template-columns:28px 1fr 1fr}.link input[type=url]{grid-column:2/-1}.link.head-row{display:none}}
+@media (max-width:900px){
+  .app{grid-template-columns:1fr;padding:16px}
+  .rail{position:static}
+  .device{flex-direction:row;flex-wrap:wrap;justify-content:space-between}
+  .screen{width:110px;border-width:4px}.eyes{gap:14px}.eyes i{width:18px;height:28px;border-radius:8px}
+  .device .facts{flex:1;min-width:180px;width:auto}
+  nav{flex-direction:row;overflow-x:auto}
+  nav button{flex:none}
+  nav button.on{box-shadow:inset 0 -3px 0 var(--acc)}
+  .cards,.steps{grid-template-columns:1fr}
+}
+@media (max-width:520px){.fields,.flashbox{grid-template-columns:1fr}.badge{grid-template-columns:1fr;justify-items:center}.badge>div{width:100%}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="rail">
+    <div class="brand"><h1>Пип</h1><span>панель брелока</span></div>
+
+    <div class="device">
+      <div class="screen" aria-hidden="true"><div class="eyes"><i></i><i></i></div></div>
+      <div class="status"><span class="dot"></span><span id="state">Не подключён</span></div>
+      <dl class="facts">
+        <dt>Настроение</dt><dd id="mood">—</dd>
+        <dt>Батарея</dt><dd id="bat">—</dd>
+        <dt>Прошивка</dt><dd id="ver">—</dd>
+      </dl>
+      <div class="connect">
+        <button class="main" id="usb">Подключить по кабелю</button>
+        <button id="ble">Без кабеля, по Bluetooth</button>
+      </div>
+    </div>
+
+    <nav id="tabs">
+      <button data-tab="settings" class="on">Настройки</button>
+      <button data-tab="sim">3D-симулятор</button>
+      <button data-tab="flash">Прошить / обновить</button>
+      <button data-tab="dev">Для разработчиков</button>
+    </nav>
+
+    <footer>Работает в Chrome и Edge. Ничего не устанавливается: страница говорит с брелоком прямо из браузера.
+      <a href="https://github.com/NovikovVisuals/Pip-KeyPet" target="_blank" rel="noopener">Исходный код</a></footer>
+  </aside>
+
+  <main>
+    <div class="notice" id="nobrowser" hidden>
+      Этот браузер не умеет работать с брелоком. Открой эту страницу в <b>Google Chrome</b> или <b>Microsoft Edge</b> на компьютере.
+    </div>
+
+    <section data-tab="sim" hidden>
+      <div class="head">
+        <div>
+          <h2>3D-симулятор Пипа</h2>
+          <p>Крути корпус мышкой, нажимай на экран и боковые кнопки.</p>
+        </div>
+        <a href="/simulator/" target="_blank" rel="noopener"><button type="button">Открыть во весь экран</button></a>
+      </div>
+      <iframe id="simFrame" title="KeyPet 3D Simulator" style="width:100%;height:76vh;min-height:620px;border:1px solid var(--line);border-radius:16px;background:#000000;"></iframe>
+    </section>
+
+    <section data-tab="settings">
+      <div class="head"><div>
+        <h2>Настройки</h2>
+        <p id="needlink">Подключи Пипа кнопкой «Подключить по кабелю»: его текущие настройки загрузятся сюда. Изменения сохраняются в самом брелоке.</p>
+      </div></div>
+
+      <div class="cards">
+        <div class="card wide">
+          <h3>Бейдж</h3>
+          <div class="badge">
+            <div>
+              <div class="fields">
+                <div><label for="first">Первая строка (имя)</label><input type="text" id="first" maxlength="30" placeholder="Твоё"></div>
+                <div><label for="last">Вторая строка (фамилия)</label><input type="text" id="last" maxlength="30" placeholder="Имя"></div>
+              </div>
+              <div style="margin-top:12px"><label for="org">Подпись внизу (можно оставить пустой)</label><input type="text" id="org" maxlength="22" placeholder="KeyPet"></div>
+              <div class="row" style="margin-top:14px"><button class="main" id="saveName">Сохранить бейдж</button><span class="saved" id="savedName">Сохранено</span></div>
+            </div>
+            <div class="preview" aria-label="Примерно так на брелоке">
+              <div class="mark"><i></i><i></i></div>
+              <b id="pvFirst">Твоё</b><b id="pvLast">Имя</b><small id="pvOrg">KeyPet</small>
+            </div>
+          </div>
+        </div>
+
+        <div class="card wide">
+          <h3>Ссылки для Quick QR <b>· до четырёх</b></h3>
+          <p class="muted">Пип покажет их QR-кодами, листаются свайпом. Ссылки на Telegram и Instagram получат значок в центре кода.</p>
+          <div class="links" id="links">
+            <div class="link head-row"><span></span><span>Название</span><span>Подпись</span><span>Ссылка</span></div>
+          </div>
+          <div class="row"><button class="main" id="saveLinks">Сохранить ссылки</button><span class="saved" id="savedLinks">Сохранено</span></div>
+        </div>
+
+        <div class="card">
+          <h3>Экран и батарея</h3>
+          <div class="toggle"><div>Режим энергосбережения<small>не больше 20 кадров в секунду, глаза не катаются от наклона, микрофон выключен, во сне выключается Bluetooth (уведомления придут, когда Пип проснётся)</small></div>
+            <label class="switch"><input type="checkbox" id="eco" aria-label="Режим энергосбережения"><span></span></label></div>
+          <div><label for="power">Засыпать, если Пипа не трогать</label>
+            <select id="power">
+              <option value="15">через 15 секунд (дольше всего работает)</option>
+              <option value="30">через 30 секунд</option>
+              <option value="60">через 1 минуту</option>
+              <option value="120">через 2 минуты</option>
+              <option value="300">через 5 минут</option>
+              <option value="0">никогда (батарея сядет быстро)</option>
+            </select></div>
+          <p class="muted">Просыпается от касания, кнопки, если взять в руку, и при уведомлении. Бейдж, QR и фонарик не дают уснуть, пока открыты.</p>
+          <div><label for="bright">Яркость</label>
+            <div class="range"><input type="range" id="bright" min="10" max="100" step="5" value="80"><output id="brightOut">80%</output></div></div>
+          <div><label for="theme">Оформление</label>
+            <select id="theme"><option value="1">Приборка — строгое, с оранжевым</option><option value="3">Диагностика — ретро-терминал</option><option value="4">Nothing OS — матрица точек</option></select></div>
+        </div>
+
+        <div class="card">
+          <h3>Уведомления с iPhone</h3>
+          <div><label for="privacy">Что видно на экране брелока</label>
+            <select id="privacy">
+              <option value="1">Скрыто: приложение и время, текст — когда откроешь</option>
+              <option value="0">Открыто: всё сразу</option>
+              <option value="2">Выключены: текст не приходит вообще</option>
+            </select></div>
+          <p class="muted">Коды, пароли и банки брелок не сохраняет ни в каком режиме.</p>
+          <p class="muted"><b style="color:var(--text)">Подключить iPhone:</b> Настройки → Bluetooth → Pip, затем подтверди код на брелоке верхней кнопкой.</p>
+        </div>
+
+        <div class="card wide">
+          <h3>Глаза Пипа</h3>
+          <div class="badge">
+            <div>
+              <div class="fields">
+                <div>
+                  <label for="eyeShapeSelect">Форма глаз</label>
+                  <select id="eyeShapeSelect">
+                    <option value="default">Обычные (Пип)</option>
+                    <option value="retro">Точки</option>
+                    <option value="stars">Звёздочки</option>
+                    <option value="cat">Кошачьи</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="eyeColorInput">Цвет глаз</label>
+                  <div class="row" style="gap:8px;min-height:44px">
+                    <div id="panelEyeSwatches" class="row" style="gap:6px"></div>
+                    <input type="color" id="eyeColorInput" value="#ffffff" style="width:42px;height:36px;padding:2px;background:#0d0d0f;border:1px solid var(--line);border-radius:8px;cursor:pointer;">
+                  </div>
+                </div>
+              </div>
+              <div style="margin-top:12px">
+                <label for="moodIntervalInput">Смена эмоции каждые</label>
+                <div class="range"><input type="range" id="moodIntervalInput" min="1" max="30" step="1" value="5"><output id="moodIntervalOut">5 с</output><button type="button" id="moodRandomBtn" class="rnd-btn" title="Отключить бегунок и менять эмоции в случайное время">Рандом</button></div>
+              </div>
+              <div style="margin-top:10px">
+                <label for="lookIntervalInput">Смена взгляда каждые</label>
+                <div class="range"><input type="range" id="lookIntervalInput" min="1" max="30" step="0.5" value="2"><output id="lookIntervalOut">2 с</output><button type="button" id="lookRandomBtn" class="rnd-btn" title="Отключить бегунок и менять взгляд в случайное время">Рандом</button></div>
+              </div>
+              <p class="muted" style="margin-top:10px">Изменения сразу применяются в 3D-симуляторе и сохраняются в браузере.</p>
+            </div>
+            <div class="preview" style="padding:0;background:#000" aria-label="Предпросмотр глаз Пипа">
+              <canvas id="eyePreview" width="150" height="150" style="width:100%;height:100%;display:block;border-radius:50%"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="card wide">
+          <h3>Редактор приложения «Часы»</h3>
+          <div class="badge">
+            <div>
+              <div class="fields">
+                <div>
+                  <label for="clockTzSelect">Часовой пояс</label>
+                  <select id="clockTzSelect">
+                    <option value="auto">Авто (время устройства)</option>
+                    <option value="-720">UTC-12:00</option>
+                    <option value="-600">UTC-10:00 (Гонолулу)</option>
+                    <option value="-540">UTC-09:00 (Анкоридж)</option>
+                    <option value="-480">UTC-08:00 (Лос-Анджелес)</option>
+                    <option value="-420">UTC-07:00 (Денвер)</option>
+                    <option value="-360">UTC-06:00 (Чикаго / Мехико)</option>
+                    <option value="-300">UTC-05:00 (Нью-Йорк / Торонто)</option>
+                    <option value="-240">UTC-04:00 (Сантьяго)</option>
+                    <option value="-180">UTC-03:00 (Буэнос-Айрес)</option>
+                    <option value="0">UTC+00:00 (Лондон / Лиссабон)</option>
+                    <option value="60">UTC+01:00 (Берлин / Париж)</option>
+                    <option value="120">UTC+02:00 (Калининград / Киев)</option>
+                    <option value="180">UTC+03:00 (Москва / Минск / Стамбул)</option>
+                    <option value="210">UTC+03:30 (Тегеран)</option>
+                    <option value="240">UTC+04:00 (Самара / Дубай / Баку)</option>
+                    <option value="300">UTC+05:00 (Екатеринбург / Ташкент)</option>
+                    <option value="330">UTC+05:30 (Дели / Мумбаи)</option>
+                    <option value="360">UTC+06:00 (Алматы / Омск)</option>
+                    <option value="420">UTC+07:00 (Новосибирск / Бангкок)</option>
+                    <option value="480">UTC+08:00 (Иркутск / Пекин / Сингапур)</option>
+                    <option value="540">UTC+09:00 (Якутск / Токио / Сеул)</option>
+                    <option value="570">UTC+09:30 (Аделаида)</option>
+                    <option value="600">UTC+10:00 (Владивосток / Сидней)</option>
+                    <option value="660">UTC+11:00 (Магадан)</option>
+                    <option value="720">UTC+12:00 (Камчатка / Окленд)</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="clockStyleSelect">Циферблат</label>
+                  <select id="clockStyleSelect">
+                    <option value="digital">Цифровые (крупные)</option>
+                    <option value="compact">Компактные (кольцо)</option>
+                    <option value="analog">Аналоговые (стрелки)</option>
+                    <option value="minimal">Минимализм</option>
+                  </select>
+                </div>
+              </div>
+              <div class="fields" style="margin-top:12px">
+                <div>
+                  <label for="clock24hSelect">Формат времени</label>
+                  <select id="clock24hSelect">
+                    <option value="1">24 часа (14:30)</option>
+                    <option value="0">12 часов (2:30 PM)</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="clockColorInput">Цвет циферблата</label>
+                  <div class="row" style="gap:8px;min-height:44px">
+                    <div id="clockColorSwatches" class="row" style="gap:6px"></div>
+                    <input type="color" id="clockColorInput" value="#ffffff" style="width:42px;height:36px;padding:2px;background:#0d0d0f;border:1px solid var(--line);border-radius:8px;cursor:pointer;">
+                  </div>
+                </div>
+              </div>
+              <div class="toggles" style="margin-top:12px">
+                <div class="toggle"><div>Батарея (%)<small>индикатор заряда в приложении «Часы»</small></div>
+                  <label class="switch"><input type="checkbox" id="clockShowBat" checked aria-label="Показывать батарею в часах"><span></span></label></div>
+                <div class="toggle"><div>Секунды<small>показывать секунды на циферблате</small></div>
+                  <label class="switch"><input type="checkbox" id="clockShowSec" aria-label="Показывать секунды"><span></span></label></div>
+                <div class="toggle"><div>Дата и день<small>подпись даты под временем</small></div>
+                  <label class="switch"><input type="checkbox" id="clockShowDate" checked aria-label="Показывать дату"><span></span></label></div>
+                <div class="toggle"><div>Шагомер<small>количество шагов на циферблате</small></div>
+                  <label class="switch"><input type="checkbox" id="clockShowSteps" checked aria-label="Показывать шагомер в часах"><span></span></label></div>
+              </div>
+              <p class="muted" style="margin-top:10px">Настройки часов и часовой пояс сразу применяются в симуляторе и сохраняются в браузере.</p>
+            </div>
+            <div class="preview" style="padding:0;background:#000" aria-label="Предпросмотр приложения Часы">
+              <canvas id="clockPreview" width="150" height="150" style="width:100%;height:100%;display:block;border-radius:50%"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="card wide">
+          <h3>Что Пип замечает</h3>
+          <div class="toggles" id="feats"></div>
+        </div>
+      </div>
+    </section>
+
+    <section data-tab="flash" hidden>
+      <div class="head"><div>
+        <h2>Прошить или обновить Пипа</h2>
+        <p id="fwinfo"></p>
+      </div></div>
+      <div class="cards">
+        <ol class="steps wide">
+          <li><b>Подключи кабель</b><span class="muted">USB-C, который передаёт данные, а не «только зарядка».</span></li>
+          <li><b>Нажми «Прошить»</b><span class="muted">и выбери в списке <b>USB JTAG/serial</b>.</span></li>
+          <li><b>Подожди минуту</b><span class="muted">Не отключай кабель, пока полоска не дойдёт до конца.</span></li>
+        </ol>
+        <div class="card wide">
+          <div class="flashbox">
+            <button class="main" id="flash">Прошить</button>
+            <div><div class="bar"><i id="prog"></i></div><p id="flashState" class="muted" style="margin-top:8px">Питомец, настройки и подключённый iPhone при обновлении сохраняются.</p></div>
+          </div>
+          <details class="muted"><summary>Не получается?</summary>
+            <p>Брелок не появляется в списке: попробуй другой кабель или другой USB-порт. На Linux один раз выполни
+              <code>sudo usermod -aG dialout $USER</code> и перезайди.</p>
+            <p>Прошивка не начинается: зажми нижнюю кнопку брелока, коротко нажми верхнюю и отпусти нижнюю. Брелок войдёт
+              в режим прошивки; снова нажми «Прошить».</p></details>
+        </div>
+      </div>
+    </section>
+
+    <section data-tab="dev" hidden>
+      <div class="head"><div>
+        <h2>Для разработчиков</h2>
+        <p>Почему у Пипа такое настроение (дерево эмоций), история за сутки, показ любой эмоции, ручки всех правил.</p>
+      </div></div>
+      <div class="cards">
+        <div class="card">
+          <h3>Отладка</h3>
+          <p class="muted">Откроется в новой вкладке; кабель перейдёт к ней.</p>
+          <div class="row"><button id="openDebug">Открыть отладку</button></div>
+        </div>
+        <div class="card">
+          <h3>Режим разработчика</h3>
+          <p class="muted">Каркас глаз, взгляд, области перерисовки и цифры поверх Пипа, прямо на экране брелока.</p>
+          <div class="row"><button id="devOn">Включить</button><button id="devOff">Выключить</button></div>
+        </div>
+        <div class="card">
+          <h3>Лог батареи</h3>
+          <p class="muted">Пип каждую минуту пишет заряд и напряжение в свою память (~17 часов). Зарядить до 100%, отключить кабель, дождаться, пока сядет, подключить и скачать.</p>
+          <div class="row"><button id="batGet">Скачать CSV</button><button id="batClear">Очистить</button><span class="saved" id="batState"></span></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script src="firmware/firmware.js"></script>
+<script type="module">
+const $ = id => document.getElementById(id);
+const FEATS = [
+  [0, 'Тряска', 'встряхнёшь — закружится голова'],
+  [1, 'Подуть', 'подуешь в микрофон — зажмурится'],
+  [2, 'Сон экраном вниз', 'положишь экраном вниз — уснёт и погасит экран'],
+  [3, 'Звук', 'Пип пищит, мурчит и ворчит'],
+  [4, 'Зарядка = еда', 'на зарядке радуется и наедается'],
+  [6, 'Громкие звуки', 'хлопок рядом его пугает'],
+];
+if (!('serial' in navigator)) $('nobrowser').hidden = false;
+if (!('bluetooth' in navigator)) $('ble').hidden = true;
+const fw = window.PIP_FIRMWARE;
+$('fwinfo').textContent = fw ? `В панели прошивка ${fw.version} от ${fw.built}.` : 'Файл прошивки не найден (docs/firmware/firmware.js).';
+
+/* ---------- the link: a USB serial port (Web Serial) or Bluetooth ---------- */
+let port = null, reader = null, ble = null, bleq = Promise.resolve(), alive = 0, cfg = null;
+const enc = new TextEncoder();
+async function send(c) {
+  if (port && port.writable) { const w = port.writable.getWriter(); await w.write(enc.encode(c + '\n')); w.releaseLock(); }
+  else if (ble) { bleq = bleq.then(() => ble.writeValueWithoutResponse(enc.encode(c + '\n'))).catch(() => {}); return bleq; }
+}
+function onLine(l) {
+  if (l.startsWith('@S ')) {
+    alive = Date.now();
+    const s = JSON.parse(l.slice(3));
+    $('mood').textContent = s.m;
+    $('bat').textContent = s.bat >= 0 ? `${s.bat}%${s.ch ? ' · заряжается' : ''}` : '—';
+    if (s.bat >= 0) {
+      siteBat = { level: Math.max(0, Math.min(100, Math.round(s.bat))), charging: !!s.ch, fromDevice: true };
+      postToSim({ type: 'pip-battery', level: siteBat.level, charging: siteBat.charging });
+      if (typeof drawClockPreview === 'function') drawClockPreview();
+    }
+    if (typeof s.steps === 'number' && Number.isFinite(s.steps)) {
+      siteSteps = Math.max(0, Math.round(s.steps));
+      if (typeof drawClockPreview === 'function') drawClockPreview();
+    }
+  } else if (l.startsWith('@C ')) { cfg = JSON.parse(l.slice(3)); fill(); }
+  else if (l.startsWith('@B ') && batRows) {
+    if (l === '@B end') {
+      const csv = 'seq,uptime_s,mv,percent,charging,usb,eco,screen_lit_percent\n' + batRows.map(r => {
+        const [seq, up, mv, pct, fl, lit] = r.split(' ').map(Number);
+        return [seq, up, mv, pct, fl & 1, fl >> 1 & 1, fl >> 2 & 1, lit].join(',');
+      }).join('\n') + '\n';
+      const a = Object.assign(document.createElement('a'), {href: URL.createObjectURL(new Blob([csv], {type: 'text/csv'})), download: 'pip-battery.csv'});
+      a.click();
+      $('batState').textContent = `${batRows.length} строк`; $('batState').classList.add('show');
+      batRows = null;
+    } else batRows.push(l.slice(3));
+  }
+}
+async function readLoop() {
+  const dec = new TextDecoder();
+  let acc = '';
+  try {
+    while (port && port.readable) {
+      reader = port.readable.getReader();
+      for (;;) {
+        const {value, done} = await reader.read();
+        if (done) break;
+        acc += dec.decode(value, {stream: true});
+        let i;
+        while ((i = acc.indexOf('\n')) >= 0) { onLine(acc.slice(0, i).replace(/\r$/, '')); acc = acc.slice(i + 1); }
+      }
+      reader.releaseLock();
+    }
+  } catch (e) { /* unplugged */ }
+  reader = null;
+}
+async function openPort(p) {
+  port = p;
+  await port.open({baudRate: 115200});
+  try { await port.setSignals({dataTerminalReady: false, requestToSend: false}); } catch (e) {}
+  readLoop();
+  state('По кабелю', true);
+  /* opening the port may reset the keychain: ask until it answers (it boots in ~4 s) */
+  cfg = null;
+  const ask = setInterval(() => { if (cfg || !port) clearInterval(ask); else send('config'); }, 1000);
+}
+async function closePort() {
+  if (!port) return null;
+  const p = port;
+  port = null;
+  try { if (reader) await reader.cancel(); } catch (e) {}
+  await new Promise(r => setTimeout(r, 100));
+  try { await p.close(); } catch (e) {}
+  return p;
+}
+function state(text, on) { $('state').textContent = text; document.body.classList.toggle('linked', on); }
+$('usb').onclick = async () => {
+  try { await openPort(await navigator.serial.requestPort({filters: [{usbVendorId: 0x303a}]})); }
+  catch (e) { if (e.name !== 'NotFoundError') state('Не вышло: ' + e.message, false); }
+};
+$('ble').onclick = async () => {
+  const SVC = '50495044-4247-4b45-5950-455400000001', RX = '50495044-4247-4b45-5950-455400000002', TX = '50495044-4247-4b45-5950-455400000003';
+  try {
+    const dev = await navigator.bluetooth.requestDevice({filters: [{name: 'Pip'}], optionalServices: [SVC]});
+    const svc = await (await dev.gatt.connect()).getPrimaryService(SVC);
+    const tx = await svc.getCharacteristic(TX);
+    ble = await svc.getCharacteristic(RX);
+    let acc = '';
+    tx.addEventListener('characteristicvaluechanged', e => {
+      acc += new TextDecoder().decode(e.target.value);
+      let i;
+      while ((i = acc.indexOf('\n')) >= 0) { onLine(acc.slice(0, i)); acc = acc.slice(i + 1); }
+    });
+    await tx.startNotifications();
+    dev.addEventListener('gattserverdisconnected', () => { ble = null; state('Bluetooth отключился', false); });
+    state('По Bluetooth', true);
+    send('config');
+  } catch (e) { if (e.name !== 'NotFoundError') state('Bluetooth: ' + e.message, false); }
+};
+setInterval(() => { if ((port || ble) && Date.now() - alive > 4000 && alive) state('Пип не отвечает — переподключи', false); }, 1000);
+
+/* ---------- settings ---------- */
+for (let i = 0; i < 4; i++) $('links').insertAdjacentHTML('beforeend',
+  `<div class="link"><span class="n">${i + 1}</span><input type="text" placeholder="Telegram" maxlength="18" id="ls${i}" aria-label="Название ${i + 1}">` +
+  `<input type="text" placeholder="@ник" maxlength="46" id="lh${i}" aria-label="Подпись ${i + 1}">` +
+  `<input type="url" placeholder="https://t.me/ник" maxlength="198" id="lu${i}" aria-label="Ссылка ${i + 1}"></div>`);
+for (const [f, name, note] of FEATS) $('feats').insertAdjacentHTML('beforeend',
+  `<div class="toggle"><div>${name}<small>${note}</small></div><label class="switch"><input type="checkbox" id="f${f}" aria-label="${name}"><span></span></label></div>`);
+const clean = s => s.replace(/[|\n\r]/g, ' ').trim();
+const preview = () => {
+  for (const id of ['first', 'last', 'org']) {
+    const val = $(id).value;
+    $('pv' + id[0].toUpperCase() + id.slice(1)).textContent = id === 'org' ? val : (val || $(id).placeholder);
+  }
+};
+const FEAT_DEFAULTS = { 0: true, 1: true, 2: true, 3: true, 4: true, 6: true };
+function readLocalSettings() {
+  const num = (k, def) => {
+    const v = localStorage.getItem(k);
+    return v !== null && v !== '' && Number.isFinite(Number(v)) ? Number(v) : def;
+  };
+  let links = [['', '', ''], ['', '', ''], ['', '', ''], ['', '', '']];
+  try {
+    const raw = JSON.parse(localStorage.getItem('keypet.qrLinks') || 'null');
+    if (Array.isArray(raw)) {
+      links = [0, 1, 2, 3].map(i => {
+        const row = Array.isArray(raw[i]) ? raw[i] : [];
+        return [String(row[0] || ''), String(row[1] || ''), String(row[2] || '')];
+      });
+    }
+  } catch {}
+  let feats = { ...FEAT_DEFAULTS };
+  try {
+    const rawF = JSON.parse(localStorage.getItem('keypet.feats') || 'null');
+    if (rawF && typeof rawF === 'object') {
+      for (const [f] of FEATS) if (f in rawF) feats[f] = !!rawF[f];
+    }
+  } catch {}
+  return {
+    theme: [1, 3, 4].includes(num('keypet.theme', 1)) ? num('keypet.theme', 1) : 1,
+    power: [15, 30, 60, 120, 300, 0].includes(num('keypet.power', 30)) ? num('keypet.power', 30) : 30,
+    bright: Math.max(10, Math.min(100, num('keypet.bright', 80))),
+    eco: localStorage.getItem('keypet.eco') === '1',
+    privacy: [0, 1, 2].includes(num('keypet.privacy', 1)) ? num('keypet.privacy', 1) : 1,
+    links,
+    feats
+  };
+}
+function postToSim(msg) {
+  const simWin = $('simFrame')?.contentWindow;
+  if (simWin) simWin.postMessage(msg, '*');
+}
+function collectLinksFromUi() {
+  return [0, 1, 2, 3].map(i => [clean($('ls' + i).value), clean($('lh' + i).value), clean($('lu' + i).value)]);
+}
+function collectFeatsFromUi() {
+  const out = {};
+  for (const [f] of FEATS) out[f] = !!$('f' + f).checked;
+  return out;
+}
+function syncAllOsSettingsToSim(saveLocal = true) {
+  const tv = Number($('theme').value);
+  const theme = [1, 3, 4].includes(tv) ? tv : 1;
+  const power = Number($('power').value);
+  const bright = Math.max(10, Math.min(100, Number($('bright').value) || 80));
+  const eco = !!$('eco').checked;
+  const privacy = Number($('privacy').value);
+  const links = collectLinksFromUi();
+  const feats = collectFeatsFromUi();
+  if (saveLocal) {
+    localStorage.setItem('keypet.theme', String(theme));
+    localStorage.setItem('keypet.power', String(power));
+    localStorage.setItem('keypet.bright', String(bright));
+    localStorage.setItem('keypet.eco', eco ? '1' : '0');
+    localStorage.setItem('keypet.privacy', String(privacy));
+    localStorage.setItem('keypet.qrLinks', JSON.stringify(links));
+    localStorage.setItem('keypet.feats', JSON.stringify(feats));
+  }
+  postToSim({ type: 'pip-os-settings', theme, power, bright, eco, privacy, links, feats });
+}
+function applyLocalSettingsToUi() {
+  const s = readLocalSettings();
+  $('theme').value = String(s.theme);
+  $('power').value = String(s.power);
+  $('bright').value = String(s.bright);
+  $('brightOut').textContent = s.bright + '%';
+  $('eco').checked = !!s.eco;
+  $('privacy').value = String(s.privacy);
+  s.links.forEach((l, i) => { $('ls' + i).value = l[0]; $('lh' + i).value = l[1]; $('lu' + i).value = l[2]; });
+  for (const [f] of FEATS) $('f' + f).checked = !!s.feats[f];
+}
+function readBadgeLocal() {
+  const f = localStorage.getItem('keypet.badgeFirst');
+  const l = localStorage.getItem('keypet.badgeLast');
+  const o = localStorage.getItem('keypet.badgeOrg');
+  $('first').value = f !== null ? f : '';
+  $('last').value = l !== null ? l : '';
+  $('org').value = o !== null ? o : 'KeyPet';
+  preview();
+}
+function syncBadgeToSim(saveLocal = true) {
+  const first = clean($('first').value) || $('first').placeholder;
+  const last = clean($('last').value) || $('last').placeholder;
+  const org = clean($('org').value);
+  if (saveLocal) {
+    localStorage.setItem('keypet.badgeFirst', clean($('first').value));
+    localStorage.setItem('keypet.badgeLast', clean($('last').value));
+    localStorage.setItem('keypet.badgeOrg', org);
+  }
+  postToSim({ type: 'pip-badge', first, last, org });
+}
+['first', 'last', 'org'].forEach(id => $(id).oninput = () => { preview(); syncBadgeToSim(true); });
+[0, 1, 2, 3].forEach(i => {
+  ['ls', 'lh', 'lu'].forEach(p => {
+    $(p + i).oninput = () => syncAllOsSettingsToSim(true);
+  });
+});
+readBadgeLocal();
+applyLocalSettingsToUi();
+$('bright').oninput = e => {
+  $('brightOut').textContent = e.target.value + '%';
+  syncAllOsSettingsToSim(true);
+};
+function fill() {
+  $('first').value = cfg.first; $('last').value = cfg.last; $('org').value = cfg.org; preview(); syncBadgeToSim(true);
+  cfg.links.forEach((l, i) => { $('ls' + i).value = l[0]; $('lh' + i).value = l[1]; $('lu' + i).value = l[2]; });
+  $('power').value = [15, 30, 60, 120, 300, 0].includes(cfg.power) ? cfg.power : 30;
+  $('bright').value = cfg.bright; $('brightOut').textContent = cfg.bright + '%';
+  $('eco').checked = !!cfg.eco;
+  $('theme').value = cfg.theme; $('privacy').value = cfg.privacy;
+  for (const [f] of FEATS) $('f' + f).checked = !!cfg.feat[f];
+  syncAllOsSettingsToSim(true);
+  $('ver').textContent = cfg.ver || '—';
+  $('needlink').textContent = 'Изменения сохраняются в самом брелоке и сразу применяются в симуляторе ОС.';
+}
+const flashSaved = id => { $(id).classList.add('show'); setTimeout(() => $(id).classList.remove('show'), 1500); };
+$('saveName').onclick = () => {
+  syncBadgeToSim(true);
+  send(`name ${clean($('first').value)}|${clean($('last').value)}|${clean($('org').value)}`);
+  flashSaved('savedName');
+};
+$('saveLinks').onclick = async () => {
+  syncAllOsSettingsToSim(true);
+  for (let i = 0; i < 4; i++) await send(`link ${i} ${clean($('ls' + i).value)}|${clean($('lh' + i).value)}|${clean($('lu' + i).value)}`);
+  flashSaved('savedLinks');
+};
+$('power').onchange = e => { syncAllOsSettingsToSim(true); send('power ' + e.target.value); };
+$('bright').onchange = e => { syncAllOsSettingsToSim(true); send('bright ' + e.target.value); };
+$('eco').onchange = e => { syncAllOsSettingsToSim(true); send('eco ' + (e.target.checked ? 1 : 0)); };
+$('theme').onchange = e => { syncAllOsSettingsToSim(true); send('theme ' + e.target.value); };
+$('privacy').onchange = e => { syncAllOsSettingsToSim(true); send('privacy ' + e.target.value); };
+$('feats').onchange = e => { syncAllOsSettingsToSim(true); send(`feat ${e.target.id.slice(1)} ${e.target.checked ? 1 : 0}`); };
+
+/* ---------- Eye customization (synced with 3D simulator) ---------- */
+const EYE_PRESETS = ['#ffffff', '#6ee7d2', '#ff5a1f', '#ff5f87', '#ffd60a', '#34c759', '#bf5af2'];
+const VALID_EYE_SHAPES = new Set(['default', 'retro', 'stars', 'cat']);
+const normalizeEyeShape = s => VALID_EYE_SHAPES.has(s) ? s : 'default';
+let curEyeShape = normalizeEyeShape(localStorage.getItem('keypet.eyeShape') || 'default');
+let curEyeColor = localStorage.getItem('keypet.eyeColor') || '#ffffff';
+let curMoodIntervalSec = Math.max(1, Math.min(30, Number(localStorage.getItem('keypet.moodIntervalSec')) || 5));
+let curLookIntervalSec = Math.max(1, Math.min(30, Number(localStorage.getItem('keypet.lookIntervalSec')) || 2));
+let curMoodRandom = localStorage.getItem('keypet.moodRandom') === '1';
+let curLookRandom = localStorage.getItem('keypet.lookRandom') === '1';
+
+function drawEyePreview() {
+  const canvas = $('eyePreview');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = curEyeColor;
+  ctx.strokeStyle = curEyeColor;
+
+  if (curEyeShape === 'retro') {
+    ctx.fillStyle = 'rgba(255,255,255,0.06)';
+    for (let y = 5; y < H; y += 5) {
+      for (let x = 5; x < W; x += 5) {
+        ctx.beginPath(); ctx.arc(x, y, 0.9, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  }
+
+  const drawOne = (ex, isRight) => {
+    const ey = H / 2;
+    if (curEyeShape === 'stars') {
+      ctx.save(); ctx.translate(ex, ey);
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const r = i % 2 === 0 ? 22 : 9.5;
+        const a = -Math.PI / 2 + i * Math.PI / 5;
+        if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+        else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      ctx.closePath(); ctx.fill(); ctx.restore();
+    } else if (curEyeShape === 'retro') {
+      const step = 5, sx = Math.round((ex - 20) / step) * step, sy = Math.round((ey - 22) / step) * step;
+      for (let y = sy; y <= sy + 44; y += step) {
+        for (let x = sx; x <= sx + 40; x += step) {
+          const dx = (x - ex) / 19, dy = (y - ey) / 21;
+          if (dx * dx + dy * dy > 1) continue;
+          ctx.fillStyle = curEyeColor;
+          ctx.beginPath(); ctx.arc(x, y, 1.85, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    } else if (curEyeShape === 'cat') {
+      ctx.save(); ctx.translate(ex, ey); ctx.rotate(isRight ? -0.18 : 0.18);
+      ctx.beginPath(); ctx.ellipse(0, 0, 18, 22, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    } else {
+      ctx.beginPath(); ctx.ellipse(ex, ey, 19, 21, 0, 0, Math.PI * 2); ctx.fill();
+    }
+  };
+  drawOne(W / 2 - 27, false);
+  drawOne(W / 2 + 27, true);
+}
+
+function applyEyeStyle(shape, color, broadcast = true) {
+  shape = normalizeEyeShape(shape);
+  curEyeShape = shape;
+  curEyeColor = color;
+  localStorage.setItem('keypet.eyeShape', shape);
+  localStorage.setItem('keypet.eyeColor', color);
+  $('eyeShapeSelect').value = shape;
+  $('eyeColorInput').value = /^#[0-9a-f]{6}$/i.test(color) ? color : '#ffffff';
+  [...$('panelEyeSwatches').children].forEach(b => {
+    b.style.outline = b.dataset.color.toLowerCase() === color.toLowerCase() ? '2px solid #fff' : 'none';
+    b.style.outlineOffset = '2px';
+  });
+  drawEyePreview();
+  if (broadcast) postToSim({ type: 'pip-eyes', shape, color });
+}
+
+EYE_PRESETS.forEach(hex => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.dataset.color = hex;
+  b.title = hex;
+  b.style.cssText = `width:26px;height:26px;min-height:26px;padding:0;border-radius:50%;background:${hex};border:1px solid var(--line);`;
+  b.onclick = () => applyEyeStyle(curEyeShape, hex);
+  $('panelEyeSwatches').append(b);
+});
+$('eyeShapeSelect').onchange = e => applyEyeStyle(e.target.value, curEyeColor);
+$('eyeColorInput').oninput = e => applyEyeStyle(curEyeShape, e.target.value);
+function applyMoodInterval(sec, broadcast = true) {
+  curMoodIntervalSec = Math.max(1, Math.min(30, Number(sec) || 5));
+  localStorage.setItem('keypet.moodIntervalSec', String(curMoodIntervalSec));
+  $('moodIntervalInput').value = String(curMoodIntervalSec);
+  $('moodIntervalInput').disabled = curMoodRandom;
+  $('moodIntervalOut').textContent = curMoodRandom ? 'рандом' : (curMoodIntervalSec + ' с');
+  $('moodRandomBtn').classList.toggle('on', curMoodRandom);
+  if (broadcast) postToSim({ type: 'pip-mood-interval', seconds: curMoodIntervalSec });
+}
+function applyLookInterval(sec, broadcast = true) {
+  curLookIntervalSec = Math.max(1, Math.min(30, Number(sec) || 2));
+  localStorage.setItem('keypet.lookIntervalSec', String(curLookIntervalSec));
+  $('lookIntervalInput').value = String(curLookIntervalSec);
+  $('lookIntervalInput').disabled = curLookRandom;
+  $('lookIntervalOut').textContent = curLookRandom ? 'рандом' : (curLookIntervalSec + ' с');
+  $('lookRandomBtn').classList.toggle('on', curLookRandom);
+  if (broadcast) postToSim({ type: 'pip-look-interval', seconds: curLookIntervalSec });
+}
+function applyMoodRandom(on, broadcast = true) {
+  curMoodRandom = !!on;
+  localStorage.setItem('keypet.moodRandom', curMoodRandom ? '1' : '0');
+  applyMoodInterval(curMoodIntervalSec, false);
+  if (broadcast) postToSim({ type: 'pip-mood-random', random: curMoodRandom });
+}
+function applyLookRandom(on, broadcast = true) {
+  curLookRandom = !!on;
+  localStorage.setItem('keypet.lookRandom', curLookRandom ? '1' : '0');
+  applyLookInterval(curLookIntervalSec, false);
+  if (broadcast) postToSim({ type: 'pip-look-random', random: curLookRandom });
+}
+$('moodIntervalInput').oninput = e => applyMoodInterval(e.target.value);
+$('lookIntervalInput').oninput = e => applyLookInterval(e.target.value);
+$('moodRandomBtn').onclick = () => applyMoodRandom(!curMoodRandom);
+$('lookRandomBtn').onclick = () => applyLookRandom(!curLookRandom);
+function handleIncomingOsSettings(d) {
+  if (!d || typeof d !== 'object') return;
+  if (d.theme === 1 || d.theme === 3 || d.theme === 4) {
+    $('theme').value = String(d.theme);
+    localStorage.setItem('keypet.theme', String(d.theme));
+    send('theme ' + d.theme);
+  }
+  if (typeof d.bright === 'number') {
+    const b = Math.max(10, Math.min(100, Math.round(d.bright)));
+    $('bright').value = String(b);
+    $('brightOut').textContent = b + '%';
+    localStorage.setItem('keypet.bright', String(b));
+    send('bright ' + b);
+  }
+  if (typeof d.eco === 'boolean') {
+    $('eco').checked = d.eco;
+    localStorage.setItem('keypet.eco', d.eco ? '1' : '0');
+    send('eco ' + (d.eco ? 1 : 0));
+  }
+  if (typeof d.power === 'number') {
+    $('power').value = String(d.power);
+    localStorage.setItem('keypet.power', String(d.power));
+    send('power ' + d.power);
+  }
+  if (typeof d.privacy === 'number') {
+    $('privacy').value = String(d.privacy);
+    localStorage.setItem('keypet.privacy', String(d.privacy));
+    send('privacy ' + d.privacy);
+  }
+  if (d.feats && typeof d.feats === 'object') {
+    for (const [f] of FEATS) {
+      if (f in d.feats) {
+        $('f' + f).checked = !!d.feats[f];
+        send(`feat ${f} ${d.feats[f] ? 1 : 0}`);
+      }
+    }
+    localStorage.setItem('keypet.feats', JSON.stringify(collectFeatsFromUi()));
+  }
+}
+/* ---------- Clock app editor (synced with 3D simulator) ---------- */
+let siteBat = { level: 86, charging: false, fromDevice: false };
+let siteSteps = Math.max(0, Math.round(Number(localStorage.getItem('keypet.simSteps')) || 0));
+if (navigator.getBattery) {
+  navigator.getBattery().then(b => {
+    const syncB = () => {
+      if (siteBat.fromDevice) return;
+      siteBat.level = Math.max(0, Math.min(100, Math.round(b.level * 100)));
+      siteBat.charging = !!b.charging;
+      drawClockPreview();
+    };
+    syncB();
+    b.addEventListener('levelchange', syncB);
+    b.addEventListener('chargingchange', syncB);
+  }).catch(() => {});
+}
+
+const CLOCK_PRESETS = ['#ffffff', '#ff5a1f', '#6ee7d2', '#ff5f87', '#ffd60a', '#34c759', '#bf5af2'];
+function readClockCfg() {
+  const tzRaw = localStorage.getItem('keypet.clockTz');
+  const styleRaw = localStorage.getItem('keypet.clockStyle');
+  const colorRaw = localStorage.getItem('keypet.clockColor');
+  return {
+    tz: tzRaw !== null && (tzRaw === 'auto' || Number.isFinite(Number(tzRaw))) ? tzRaw : 'auto',
+    style: ['digital', 'compact', 'analog', 'minimal'].includes(styleRaw) ? styleRaw : 'digital',
+    color: /^#[0-9a-f]{6}$/i.test(colorRaw || '') ? colorRaw : '#ffffff',
+    h24: localStorage.getItem('keypet.clock24h') !== '0',
+    showSec: localStorage.getItem('keypet.clockShowSec') === '1',
+    showDate: localStorage.getItem('keypet.clockShowDate') !== '0',
+    showBat: localStorage.getItem('keypet.clockShowBat') !== '0',
+    showSteps: localStorage.getItem('keypet.clockShowSteps') !== '0'
+  };
+}
+let curClockCfg = readClockCfg();
+
+function getClockTimeParts(baseMs, cfg) {
+  let h24, m, s, dateStr, tzLabel;
+  if (cfg.tz !== 'auto' && Number.isFinite(Number(cfg.tz))) {
+    const tzMin = Number(cfg.tz);
+    const d = new Date(baseMs + tzMin * 60000);
+    h24 = d.getUTCHours();
+    m = d.getUTCMinutes();
+    s = d.getUTCSeconds();
+    dateStr = d.toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+    const absM = Math.abs(tzMin);
+    tzLabel = tzMin === 0 ? 'UTC' : `UTC${tzMin > 0 ? '+' : '-'}${Math.floor(absM / 60)}${absM % 60 ? ':' + String(absM % 60).padStart(2, '0') : ''}`;
+  } else {
+    const d = new Date(baseMs);
+    h24 = d.getHours();
+    m = d.getMinutes();
+    s = d.getSeconds();
+    dateStr = d.toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'short' });
+    tzLabel = '';
+  }
+  const ampm = cfg.h24 ? '' : (h24 >= 12 ? 'PM' : 'AM');
+  const hDisp = cfg.h24 ? h24 : ((h24 % 12) || 12);
+  return {
+    h24, m, s,
+    hh: String(hDisp).padStart(2, '0'),
+    mm: String(m).padStart(2, '0'),
+    ss: String(s).padStart(2, '0'),
+    ampm, dateStr, tzLabel
+  };
+}
+
+function drawClockPreview() {
+  const canvas = $('clockPreview');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height, cx = W / 2, cy = H / 2;
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, W, H);
+  const cfg = curClockCfg;
+  const p = getClockTimeParts(Date.now(), cfg);
+  const col = cfg.color || '#ffffff';
+  const themeVal = Number($('theme')?.value);
+  const acc = themeVal === 3 ? '#34c759' : '#ff5a1f';
+  if (themeVal === 4) {
+    ctx.fillStyle = 'rgba(255,255,255,0.08)';
+    for (let y = 6; y < H; y += 7) {
+      for (let x = 6; x < W; x += 7) {
+        if ((x - cx) * (x - cx) + (y - cy) * (y - cy) > 70 * 70) continue;
+        ctx.beginPath(); ctx.arc(x, y, 1.1, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  }
+  const pct = siteBat.level;
+  const batCol = pct > 10 ? acc : '#ff453a';
+
+  const drawBatMini = (bx, by) => {
+    if (!cfg.showBat) return;
+    ctx.fillStyle = '#000';
+    ctx.strokeStyle = 'rgba(255,90,31,0.45)'; ctx.lineWidth = 0.8;
+    ctx.beginPath(); ctx.roundRect(bx - 22, by - 7, 44, 14, 7); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = acc; ctx.lineWidth = 1;
+    ctx.strokeRect(bx - 16, by - 3.5, 11, 7);
+    ctx.fillStyle = batCol;
+    ctx.fillRect(bx - 14.5, by - 2, Math.max(1.5, 8 * (pct / 100)), 4);
+    ctx.fillStyle = '#efede8';
+    ctx.font = '600 8.5px "IBM Plex Mono",monospace';
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(pct + '%', bx - 2, by + 0.5);
+  };
+
+  const drawStepsMini = (sx, sy) => {
+    if (!cfg.showSteps) return;
+    const label = String(siteSteps);
+    ctx.save();
+    const w = Math.max(44, 24 + label.length * 5.2);
+    ctx.fillStyle = '#000';
+    ctx.strokeStyle = 'rgba(255,90,31,0.45)'; ctx.lineWidth = 0.8;
+    ctx.beginPath(); ctx.roundRect(sx - w / 2, sy - 7, w, 14, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = acc;
+    ctx.beginPath(); ctx.ellipse(sx - w / 2 + 10, sy - 1.5, 2, 3, -0.2, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(sx - w / 2 + 15, sy + 1.5, 2, 3, 0.2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#efede8';
+    ctx.font = '600 8.5px "IBM Plex Mono",monospace';
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(label, sx - w / 2 + 20, sy + 0.5);
+    ctx.restore();
+  };
+
+  const NDOT_5X7 = {
+    '0': ['01110','10001','10011','10101','11001','10001','01110'],
+    '1': ['00100','01100','00100','00100','00100','00100','01110'],
+    '2': ['01110','10001','00001','00110','01000','10000','11111'],
+    '3': ['01110','10001','00001','00110','00001','10001','01110'],
+    '4': ['00010','00110','01010','10010','11111','00010','00010'],
+    '5': ['11111','10000','11110','00001','00001','10001','01110'],
+    '6': ['00110','01000','10000','11110','10001','10001','01110'],
+    '7': ['11111','00001','00010','00100','01000','01000','01000'],
+    '8': ['01110','10001','10001','01110','10001','10001','01110'],
+    '9': ['01110','10001','10001','01111','00001','00010','01100'],
+    ':': ['000','010','010','000','010','010','000']
+  };
+  const drawMiniDotText = (str, tx, ty, pitch, dotR) => {
+    const gs = [...str].map(ch => ({ ch, rows: NDOT_5X7[ch] || NDOT_5X7['0'] }));
+    const gap = Math.round(pitch * 1.15);
+    let tw = 0;
+    for (let i = 0; i < gs.length; i++) tw += gs[i].rows[0].length * pitch + (i < gs.length - 1 ? gap : 0);
+    let x0 = tx - tw / 2;
+    const y0 = ty - (7 * pitch) / 2 + pitch / 2;
+    for (const g of gs) {
+      const cols = g.rows[0].length;
+      ctx.fillStyle = g.ch === ':' ? acc : col;
+      for (let r = 0; r < 7; r++) for (let c = 0; c < cols; c++) {
+        if (g.rows[r][c] !== '1') continue;
+        ctx.beginPath(); ctx.arc(x0 + (c + 0.5) * pitch, y0 + r * pitch, dotR, 0, Math.PI * 2); ctx.fill();
+      }
+      x0 += cols * pitch + gap;
+    }
+  };
+
+  if (cfg.style === 'analog') {
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 - Math.PI / 2;
+      const major = i % 3 === 0;
+      if (themeVal === 4) {
+        ctx.fillStyle = major ? acc : 'rgba(255,255,255,0.42)';
+        ctx.beginPath(); ctx.arc(cx + Math.cos(a) * 63, cy + Math.sin(a) * 63, major ? 2.1 : 1.1, 0, Math.PI * 2); ctx.fill();
+      } else {
+        ctx.strokeStyle = major ? col : 'rgba(255,255,255,0.35)';
+        ctx.lineWidth = major ? 2 : 1;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * (major ? 59 : 62), cy + Math.sin(a) * (major ? 59 : 62));
+        ctx.lineTo(cx + Math.cos(a) * 67, cy + Math.sin(a) * 67);
+        ctx.stroke();
+      }
+    }
+    drawBatMini(cx, cfg.showSteps ? cy + 23 : cy + 28);
+    drawStepsMini(cx, cfg.showBat ? cy + 41 : cy + 28);
+    if (cfg.showDate) {
+      ctx.fillStyle = '#8e8e93'; ctx.font = '500 8.5px sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(p.dateStr, cx, cy - 26);
+    }
+    const ha = ((p.h24 % 12) + p.m / 60) / 12 * Math.PI * 2 - Math.PI / 2;
+    const ma = (p.m + p.s / 60) / 60 * Math.PI * 2 - Math.PI / 2;
+    const sa = (p.s / 60) * Math.PI * 2 - Math.PI / 2;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = col; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(ha) * 32, cy + Math.sin(ha) * 32); ctx.stroke();
+    ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(ma) * 48, cy + Math.sin(ma) * 48); ctx.stroke();
+    if (cfg.showSec) {
+      ctx.strokeStyle = acc; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(sa) * 54, cy + Math.sin(sa) * 54); ctx.stroke();
+    }
+    ctx.fillStyle = acc; ctx.beginPath(); ctx.arc(cx, cy, 3.2, 0, Math.PI * 2); ctx.fill();
+  } else {
+    if (cfg.style === 'compact') {
+      ctx.strokeStyle = 'rgba(255,255,255,0.10)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(cx, cy, 66, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = acc; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(cx, cy, 66, -Math.PI / 2, -Math.PI / 2 + (p.s / 60) * Math.PI * 2); ctx.stroke();
+    }
+    drawBatMini(cx, 26);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const timeStr = cfg.showSec ? `${p.hh}:${p.mm}:${p.ss}` : `${p.hh}:${p.mm}`;
+    const ty = cfg.showSteps ? cy - 5 : cy - 2;
+    if (themeVal === 4) {
+      drawMiniDotText(timeStr, cx, ty, cfg.showSec ? 2.4 : 3.6, cfg.showSec ? 0.9 : 1.35);
+    } else {
+      ctx.fillStyle = col;
+      ctx.font = cfg.style === 'minimal'
+        ? `400 ${cfg.showSec ? 21 : 27}px sans-serif`
+        : `700 ${cfg.showSec ? 20 : 28}px sans-serif`;
+      ctx.fillText(timeStr, cx, ty);
+    }
+    if (p.ampm) {
+      ctx.fillStyle = acc; ctx.font = '700 8.5px "IBM Plex Mono",monospace';
+      ctx.fillText(p.ampm, cx, cfg.showSteps ? cy + 13 : cy + 17);
+    }
+    if (cfg.showDate) {
+      ctx.fillStyle = '#8e8e93'; ctx.font = '500 9px sans-serif';
+      ctx.fillText(p.dateStr, cx, cy + (p.ampm ? (cfg.showSteps ? 25 : 30) : (cfg.showSteps ? 19 : 22)));
+    }
+    if (p.tzLabel) {
+      ctx.fillStyle = acc; ctx.font = '600 8px "IBM Plex Mono",monospace';
+      ctx.fillText(p.tzLabel, cx, 42);
+    }
+    drawStepsMini(cx, 121);
+  }
+}
+
+function applyClockCfg(next, broadcast = true) {
+  curClockCfg = {
+    tz: next.tz !== undefined ? String(next.tz) : curClockCfg.tz,
+    style: ['digital', 'compact', 'analog', 'minimal'].includes(next.style) ? next.style : curClockCfg.style,
+    color: /^#[0-9a-f]{6}$/i.test(next.color || '') ? next.color : curClockCfg.color,
+    h24: next.h24 !== undefined ? !!next.h24 : curClockCfg.h24,
+    showSec: next.showSec !== undefined ? !!next.showSec : curClockCfg.showSec,
+    showDate: next.showDate !== undefined ? !!next.showDate : curClockCfg.showDate,
+    showBat: next.showBat !== undefined ? !!next.showBat : curClockCfg.showBat,
+    showSteps: next.showSteps !== undefined ? !!next.showSteps : curClockCfg.showSteps
+  };
+  localStorage.setItem('keypet.clockTz', curClockCfg.tz);
+  localStorage.setItem('keypet.clockStyle', curClockCfg.style);
+  localStorage.setItem('keypet.clockColor', curClockCfg.color);
+  localStorage.setItem('keypet.clock24h', curClockCfg.h24 ? '1' : '0');
+  localStorage.setItem('keypet.clockShowSec', curClockCfg.showSec ? '1' : '0');
+  localStorage.setItem('keypet.clockShowDate', curClockCfg.showDate ? '1' : '0');
+  localStorage.setItem('keypet.clockShowBat', curClockCfg.showBat ? '1' : '0');
+  localStorage.setItem('keypet.clockShowSteps', curClockCfg.showSteps ? '1' : '0');
+
+  if ($('clockTzSelect')) {
+    const hasOpt = [...$('clockTzSelect').options].some(o => o.value === curClockCfg.tz);
+    $('clockTzSelect').value = hasOpt ? curClockCfg.tz : 'auto';
+  }
+  if ($('clockStyleSelect')) $('clockStyleSelect').value = curClockCfg.style;
+  if ($('clock24hSelect')) $('clock24hSelect').value = curClockCfg.h24 ? '1' : '0';
+  if ($('clockColorInput')) $('clockColorInput').value = curClockCfg.color;
+  if ($('clockColorSwatches')) {
+    [...$('clockColorSwatches').children].forEach(b => {
+      b.style.outline = b.dataset.color.toLowerCase() === curClockCfg.color.toLowerCase() ? '2px solid #fff' : 'none';
+      b.style.outlineOffset = '2px';
+    });
+  }
+  if ($('clockShowBat')) $('clockShowBat').checked = curClockCfg.showBat;
+  if ($('clockShowSec')) $('clockShowSec').checked = curClockCfg.showSec;
+  if ($('clockShowDate')) $('clockShowDate').checked = curClockCfg.showDate;
+  if ($('clockShowSteps')) $('clockShowSteps').checked = curClockCfg.showSteps;
+  drawClockPreview();
+  if (broadcast) postToSim({ type: 'pip-clock', ...curClockCfg });
+}
+
+CLOCK_PRESETS.forEach(hex => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.dataset.color = hex;
+  b.title = hex;
+  b.style.cssText = `width:26px;height:26px;min-height:26px;padding:0;border-radius:50%;background:${hex};border:1px solid var(--line);`;
+  b.onclick = () => applyClockCfg({ color: hex });
+  $('clockColorSwatches').append(b);
+});
+$('clockTzSelect').onchange = e => applyClockCfg({ tz: e.target.value });
+$('clockStyleSelect').onchange = e => applyClockCfg({ style: e.target.value });
+$('clock24hSelect').onchange = e => applyClockCfg({ h24: e.target.value === '1' });
+$('clockColorInput').oninput = e => applyClockCfg({ color: e.target.value });
+$('clockShowBat').onchange = e => applyClockCfg({ showBat: e.target.checked });
+$('clockShowSec').onchange = e => applyClockCfg({ showSec: e.target.checked });
+$('clockShowDate').onchange = e => applyClockCfg({ showDate: e.target.checked });
+$('clockShowSteps').onchange = e => applyClockCfg({ showSteps: e.target.checked });
+setInterval(drawClockPreview, 1000);
+
+addEventListener('message', e => {
+  const d = e.data;
+  if (!d || typeof d !== 'object') return;
+  if (d.type === 'pip-sim-sync') {
+    if (d.eyeShape || d.eyeColor) applyEyeStyle(d.eyeShape || curEyeShape, d.eyeColor || curEyeColor, false);
+    if (d.moodIntervalSec != null) applyMoodInterval(d.moodIntervalSec, false);
+    if (d.lookIntervalSec != null) applyLookInterval(d.lookIntervalSec, false);
+    if (d.moodRandom != null) applyMoodRandom(d.moodRandom, false);
+    if (d.lookRandom != null) applyLookRandom(d.lookRandom, false);
+    if (d.clockCfg) applyClockCfg(d.clockCfg, false);
+    if (typeof d.steps === 'number' && Number.isFinite(d.steps)) {
+      siteSteps = Math.max(0, Math.round(d.steps));
+      localStorage.setItem('keypet.simSteps', String(siteSteps));
+      drawClockPreview();
+    }
+    handleIncomingOsSettings(d);
+  }
+});
+addEventListener('storage', e => {
+  if (e.key === 'keypet.eyeShape' && e.newValue) applyEyeStyle(e.newValue, curEyeColor, false);
+  if (e.key === 'keypet.eyeColor' && e.newValue) applyEyeStyle(curEyeShape, e.newValue, false);
+  if (e.key === 'keypet.moodIntervalSec' && e.newValue) applyMoodInterval(e.newValue, false);
+  if (e.key === 'keypet.lookIntervalSec' && e.newValue) applyLookInterval(e.newValue, false);
+  if (e.key === 'keypet.moodRandom') applyMoodRandom(e.newValue === '1', false);
+  if (e.key === 'keypet.lookRandom') applyLookRandom(e.newValue === '1', false);
+  if (e.key === 'keypet.badgeFirst' || e.key === 'keypet.badgeLast' || e.key === 'keypet.badgeOrg') readBadgeLocal();
+  if (e.key === 'keypet.simSteps' && e.newValue !== null) {
+    siteSteps = Math.max(0, Math.round(Number(e.newValue) || 0));
+    drawClockPreview();
+  }
+  if (['keypet.clockTz', 'keypet.clockStyle', 'keypet.clockColor', 'keypet.clock24h', 'keypet.clockShowSec', 'keypet.clockShowDate', 'keypet.clockShowBat', 'keypet.clockShowSteps'].includes(e.key)) {
+    applyClockCfg(readClockCfg(), false);
+  }
+  if (['keypet.theme', 'keypet.power', 'keypet.bright', 'keypet.eco', 'keypet.privacy', 'keypet.qrLinks', 'keypet.feats'].includes(e.key)) {
+    applyLocalSettingsToUi();
+  }
+});
+applyEyeStyle(curEyeShape, curEyeColor);
+applyMoodInterval(curMoodIntervalSec);
+applyLookInterval(curLookIntervalSec);
+applyClockCfg(curClockCfg);
+
+/* ---------- tabs ---------- */
+$('simFrame').addEventListener('load', () => {
+  applyEyeStyle(curEyeShape, curEyeColor);
+  applyMoodInterval(curMoodIntervalSec);
+  applyLookInterval(curLookIntervalSec);
+  applyClockCfg(curClockCfg);
+  if (siteBat.fromDevice) postToSim({ type: 'pip-battery', level: siteBat.level, charging: siteBat.charging });
+  syncBadgeToSim(false);
+  syncAllOsSettingsToSim(false);
+});
+$('tabs').onclick = e => {
+  const t = e.target.dataset.tab;
+  if (!t) return;
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  document.querySelectorAll('section[data-tab]').forEach(s => s.hidden = s.dataset.tab !== t);
+  if (t === 'sim') {
+    if (!$('simFrame').src) $('simFrame').src = '/simulator/';
+    else {
+      applyClockCfg(curClockCfg);
+      syncBadgeToSim(false);
+      syncAllOsSettingsToSim(false);
+    }
+  }
+};
+$('openDebug').onclick = async () => { await closePort(); state('Отладка открыта в новой вкладке', false); window.open('debug.html', '_blank'); };
+$('devOn').onclick = () => send('dev 1');
+let batRows = null;
+$('batGet').onclick = () => { batRows = []; send('bat'); };
+$('batClear').onclick = () => { if (confirm('Стереть лог батареи на брелоке?')) send('bat clear'); };
+$('devOff').onclick = () => send('dev 0');
+
+/* ---------- flashing (esptool-js) ---------- */
+$('flash').onclick = async () => {
+  if (!fw) return;
+  const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  $('flash').disabled = true;
+  try {
+    $('flashState').textContent = 'Готовлюсь...';
+    const {ESPLoader, Transport} = await import('https://unpkg.com/esptool-js@0.6.1/bundle.js');
+    /* ask Pip to show "Обновление" first: the screen keeps that frame while the chip is in the flasher.
+       Firmware that is not Pip's (a factory one, an empty chip) never answers: then just go on after a few seconds. */
+    if (!port) await openPort(await navigator.serial.requestPort({filters: [{usbVendorId: 0x303a}]}));
+    $('flashState').textContent = 'Связываюсь с Пипом...';
+    for (let t = 0; !cfg && t < 60; t++) await new Promise(r => setTimeout(r, 100));
+    if (cfg) { await send('update'); await new Promise(r => setTimeout(r, 600)); }
+    const p = await closePort();
+    const transport = new Transport(p, true);
+    const loader = new ESPLoader({transport, baudrate: 921600, terminal: {clean() {}, writeLine() {}, write() {}}});
+    $('flashState').textContent = 'Связываюсь с брелоком...';
+    await loader.main();
+    const total = fw.parts.reduce((n, x) => n + x.data.length * 0.75, 0);
+    let done = 0, last = 0;
+    await loader.writeFlash({
+      fileArray: fw.parts.map(x => ({data: b64(x.data), address: x.address})),
+      flashMode: 'keep', flashFreq: 'keep', flashSize: 'keep', eraseAll: false, compress: true,
+      reportProgress: (i, written, size) => {
+        if (written < last) done += last;
+        last = written;
+        $('prog').style.width = Math.min(100, (done + written) / total * 100) + '%';
+        $('flashState').textContent = 'Прошиваю... не отключай кабель';
+      },
+    });
+    /* esptool-js 0.6.1 'hard_reset' only lets RTS go, it never pulls it: the chip stayed in the flasher with the last
+       frame on screen. Pull EN low with RTS (DTR low keeps GPIO0 high: a normal boot), then let go. */
+    await transport.setDTR(false);
+    await transport.setRTS(true);
+    await new Promise(r => setTimeout(r, 150));
+    await transport.setRTS(false);
+    await transport.disconnect();
+    $('prog').style.width = '100%';
+    $('flashState').textContent = 'Готово! Пип перезагружается. Через несколько секунд нажми «Подключить по кабелю», чтобы настроить его.';
+    state('Не подключён', false);
+  } catch (e) {
+    $('flashState').textContent = 'Не получилось: ' + (e.message || e) + '. Загляни в «Не получается?» ниже.';
+  }
+  $('flash').disabled = false;
+};
+</script>
+</body>
+</html>
