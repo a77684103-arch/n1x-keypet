@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Пип — панель</title>
+<title>n1x — панель</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
@@ -137,7 +137,7 @@ details p{margin:8px 0 0}
 <body>
 <div class="app">
   <aside class="rail">
-    <div class="brand"><h1>Пип</h1><span>панель брелока</span></div>
+    <div class="brand"><h1>n1x</h1><span>панель брелока</span></div>
 
     <div class="device">
       <div class="screen" id="pipScreen" title="Нажми для эмоции удивления" aria-hidden="true"><canvas class="eye-fx" id="eyeFxCanvas"></canvas><div class="eyes" id="pipEyes"><i></i><i></i></div></div>
@@ -161,7 +161,7 @@ details p{margin:8px 0 0}
     </nav>
 
     <footer>Работает в Chrome и Edge. Ничего не устанавливается: страница говорит с брелоком прямо из браузера.
-      <a href="https://github.com/NovikovVisuals/Pip-KeyPet" target="_blank" rel="noopener">Исходный код</a></footer>
+      <a href="https://github.com/a77684103-arch/n1x-keypet.git" target="_blank" rel="noopener">Исходный код</a></footer>
   </aside>
 
   <main>
@@ -172,7 +172,7 @@ details p{margin:8px 0 0}
     <section data-tab="sim" hidden>
       <div class="head">
         <div>
-          <h2>3D-симулятор Пипа</h2>
+          <h2>3D-симулятор n1x</h2>
           <p>Крути корпус мышкой, нажимай на экран и боковые кнопки.</p>
         </div>
         <a href="/simulator/" target="_blank" rel="noopener"><button type="button">Открыть во весь экран</button></a>
@@ -183,7 +183,7 @@ details p{margin:8px 0 0}
     <section data-tab="settings">
       <div class="head"><div>
         <h2>Настройки</h2>
-        <p id="needlink">Подключи Пипа кнопкой «Подключить по кабелю»: его текущие настройки загрузятся сюда. Изменения сохраняются в самом брелоке.</p>
+        <p id="needlink">Подключи n1x кнопкой «Подключить по кабелю»: его текущие настройки загрузятся сюда. Изменения сохраняются в самом брелоке.</p>
       </div></div>
 
       <div class="cards">
@@ -207,7 +207,7 @@ details p{margin:8px 0 0}
 
         <div class="card wide">
           <h3>Ссылки для Quick QR <b>· до четырёх</b></h3>
-          <p class="muted">Пип покажет их QR-кодами, листаются свайпом. Ссылки на Telegram и Instagram получат значок в центре кода.</p>
+          <p class="muted">n1x покажет их QR-кодами, листаются свайпом. Ссылки на Telegram и Instagram получат значок в центре кода.</p>
           <div class="links" id="links">
             <div class="link head-row"><span></span><span>Название</span><span>Подпись</span><span>Ссылка</span></div>
           </div>
@@ -216,9 +216,9 @@ details p{margin:8px 0 0}
 
         <div class="card">
           <h3>Экран и батарея</h3>
-          <div class="toggle"><div>Режим энергосбережения<small>не больше 20 кадров в секунду, глаза не катаются от наклона, микрофон выключен, во сне выключается Bluetooth (уведомления придут, когда Пип проснётся)</small></div>
+          <div class="toggle"><div>Режим энергосбережения<small>не больше 20 кадров в секунду, глаза не катаются от наклона, микрофон выключен, во сне выключается Bluetooth (уведомления придут, когда n1x проснётся)</small></div>
             <label class="switch"><input type="checkbox" id="eco" aria-label="Режим энергосбережения"><span></span></label></div>
-          <div><label for="power">Засыпать, если Пипа не трогать</label>
+          <div><label for="power">Засыпать, если n1x не трогать</label>
             <select id="power">
               <option value="15">через 15 секунд (дольше всего работает)</option>
               <option value="30">через 30 секунд</option>
@@ -249,18 +249,18 @@ details p{margin:8px 0 0}
               <option value="2">Выключены: текст не приходит вообще</option>
             </select></div>
           <p class="muted">Коды, пароли и банки брелок не сохраняет ни в каком режиме.</p>
-          <p class="muted"><b style="color:var(--text)">Подключить iPhone:</b> Настройки → Bluetooth → Pip, затем подтверди код на брелоке верхней кнопкой.</p>
+          <p class="muted"><b style="color:var(--text)">Подключить iPhone:</b> Настройки → Bluetooth → n1x, затем подтверди код на брелоке верхней кнопкой.</p>
         </div>
 
         <div class="card wide">
-          <h3>Глаза Пипа</h3>
+          <h3>Глаза n1x</h3>
           <div class="badge">
             <div>
               <div class="fields">
                 <div>
                   <label for="eyeShapeSelect">Форма глаз</label>
                   <select id="eyeShapeSelect">
-                    <option value="default">Обычные (Пип)</option>
+                    <option value="default">Обычные (n1x)</option>
                     <option value="retro">Точки</option>
                     <option value="stars">Звёздочки</option>
                   </select>
@@ -297,11 +297,11 @@ details p{margin:8px 0 0}
                 <label class="switch"><input type="checkbox" id="emotionPupilsToggle" checked><span></span></label>
               </div>
               <div class="toggle" style="margin-top:10px">
-                <div><label for="autoPupilToggle" style="margin:0;color:var(--text);font-size:15px;font-weight:500">Сам меняет зрачки</label><small>Пип автоматически переключает стиль зрачков</small></div>
+                <div><label for="autoPupilToggle" style="margin:0;color:var(--text);font-size:15px;font-weight:500">Сам меняет зрачки</label><small>n1x автоматически переключает стиль зрачков</small></div>
                 <label class="switch"><input type="checkbox" id="autoPupilToggle"><span></span></label>
               </div>
               <div class="toggle" style="margin-top:10px">
-                <div><label for="eyeGlowToggle" style="margin:0;color:var(--text);font-size:15px;font-weight:500">Неоновое свечение</label><small>Мягкая подсветка позади глаз Пипа</small></div>
+                <div><label for="eyeGlowToggle" style="margin:0;color:var(--text);font-size:15px;font-weight:500">Неоновое свечение</label><small>Мягкая подсветка позади глаз n1x</small></div>
                 <label class="switch"><input type="checkbox" id="eyeGlowToggle" checked><span></span></label>
               </div>
               <div style="margin-top:12px">
@@ -318,7 +318,7 @@ details p{margin:8px 0 0}
               </div>
               <p class="muted" style="margin-top:10px">Изменения сразу применяются в 3D-симуляторе и сохраняются в браузере.</p>
             </div>
-            <div class="preview" style="padding:0;background:#000" aria-label="Предпросмотр глаз Пипа">
+            <div class="preview" style="padding:0;background:#000" aria-label="Предпросмотр глаз n1x">
               <canvas id="eyePreview" width="150" height="150" style="width:100%;height:100%;display:block;border-radius:50%"></canvas>
             </div>
           </div>
@@ -405,7 +405,7 @@ details p{margin:8px 0 0}
         </div>
 
         <div class="card wide">
-          <h3>Что Пип замечает</h3>
+          <h3>Что n1x замечает</h3>
           <div class="toggles" id="feats"></div>
         </div>
       </div>
@@ -413,7 +413,7 @@ details p{margin:8px 0 0}
 
     <section data-tab="flash" hidden>
       <div class="head"><div>
-        <h2>Прошить или обновить Пипа</h2>
+        <h2>Прошить или обновить n1x</h2>
         <p id="fwinfo"></p>
       </div></div>
       <div class="cards">
@@ -439,7 +439,7 @@ details p{margin:8px 0 0}
     <section data-tab="dev" hidden>
       <div class="head"><div>
         <h2>Для разработчиков</h2>
-        <p>Почему у Пипа такое настроение (дерево эмоций), история за сутки, показ любой эмоции, ручки всех правил.</p>
+        <p>Почему у n1x такое настроение (дерево эмоций), история за сутки, показ любой эмоции, ручки всех правил.</p>
       </div></div>
       <div class="cards">
         <div class="card">
@@ -449,12 +449,12 @@ details p{margin:8px 0 0}
         </div>
         <div class="card">
           <h3>Режим разработчика</h3>
-          <p class="muted">Каркас глаз, взгляд, области перерисовки и цифры поверх Пипа, прямо на экране брелока.</p>
+          <p class="muted">Каркас глаз, взгляд, области перерисовки и цифры поверх n1x, прямо на экране брелока.</p>
           <div class="row"><button id="devOn">Включить</button><button id="devOff">Выключить</button></div>
         </div>
         <div class="card">
           <h3>Лог батареи</h3>
-          <p class="muted">Пип каждую минуту пишет заряд и напряжение в свою память (~17 часов). Зарядить до 100%, отключить кабель, дождаться, пока сядет, подключить и скачать.</p>
+          <p class="muted">n1x каждую минуту пишет заряд и напряжение в свою память (~17 часов). Зарядить до 100%, отключить кабель, дождаться, пока сядет, подключить и скачать.</p>
           <div class="row"><button id="batGet">Скачать CSV</button><button id="batClear">Очистить</button><span class="saved" id="batState"></span></div>
         </div>
       </div>
@@ -469,7 +469,7 @@ const FEATS = [
   [0, 'Тряска', 'встряхнёшь — закружится голова'],
   [1, 'Подуть', 'подуешь в микрофон — зажмурится'],
   [2, 'Сон экраном вниз', 'положишь экраном вниз — уснёт и погасит экран'],
-  [3, 'Звук', 'Пип пищит, мурчит и ворчит'],
+  [3, 'Звук', 'n1x пищит, мурчит и ворчит'],
   [4, 'Зарядка = еда', 'на зарядке радуется и наедается'],
   [6, 'Громкие звуки', 'хлопок рядом его пугает'],
 ];
@@ -560,7 +560,7 @@ $('usb').onclick = async () => {
 $('ble').onclick = async () => {
   const SVC = '50495044-4247-4b45-5950-455400000001', RX = '50495044-4247-4b45-5950-455400000002', TX = '50495044-4247-4b45-5950-455400000003';
   try {
-    const dev = await navigator.bluetooth.requestDevice({filters: [{name: 'Pip'}], optionalServices: [SVC]});
+    const dev = await navigator.bluetooth.requestDevice({filters: [{name: 'Pip'}, {name: 'n1x'}], optionalServices: [SVC]});
     const svc = await (await dev.gatt.connect()).getPrimaryService(SVC);
     const tx = await svc.getCharacteristic(TX);
     ble = await svc.getCharacteristic(RX);
@@ -576,7 +576,7 @@ $('ble').onclick = async () => {
     send('config');
   } catch (e) { if (e.name !== 'NotFoundError') state('Bluetooth: ' + e.message, false); }
 };
-setInterval(() => { if ((port || ble) && Date.now() - alive > 4000 && alive) state('Пип не отвечает — переподключи', false); }, 1000);
+setInterval(() => { if ((port || ble) && Date.now() - alive > 4000 && alive) state('n1x не отвечает — переподключи', false); }, 1000);
 
 /* ---------- settings ---------- */
 for (let i = 0; i < 4; i++) $('links').insertAdjacentHTML('beforeend',
@@ -1734,7 +1734,7 @@ $('flash').onclick = async () => {
     /* ask Pip to show "Обновление" first: the screen keeps that frame while the chip is in the flasher.
        Firmware that is not Pip's (a factory one, an empty chip) never answers: then just go on after a few seconds. */
     if (!port) await openPort(await navigator.serial.requestPort({filters: [{usbVendorId: 0x303a}]}));
-    $('flashState').textContent = 'Связываюсь с Пипом...';
+    $('flashState').textContent = 'Связываюсь с n1x...';
     for (let t = 0; !cfg && t < 60; t++) await new Promise(r => setTimeout(r, 100));
     if (cfg) { await send('update'); await new Promise(r => setTimeout(r, 600)); }
     const p = await closePort();
@@ -1762,7 +1762,7 @@ $('flash').onclick = async () => {
     await transport.setRTS(false);
     await transport.disconnect();
     $('prog').style.width = '100%';
-    $('flashState').textContent = 'Готово! Пип перезагружается. Через несколько секунд нажми «Подключить по кабелю», чтобы настроить его.';
+    $('flashState').textContent = 'Готово! n1x перезагружается. Через несколько секунд нажми «Подключить по кабелю», чтобы настроить его.';
     state('Не подключён', false);
   } catch (e) {
     $('flashState').textContent = 'Не получилось: ' + (e.message || e) + '. Загляни в «Не получается?» ниже.';
