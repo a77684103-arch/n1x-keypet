@@ -32,7 +32,7 @@ a{color:var(--acc)}
 .screen{position:relative;overflow:hidden;width:180px;aspect-ratio:1;border-radius:50%;background:#000;border:6px solid #1f1f22;box-shadow:0 0 0 1px var(--line),0 20px 40px -20px #000;display:grid;place-items:center;cursor:pointer}
 .screen .eye-fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
 .eyes{position:relative;z-index:2;display:flex;gap:22px;will-change:transform}
-.eyes i{position:relative;display:block;width:30px;height:46px;background:var(--eye-col,#fff);border-radius:12px;transition:height .4s,transform .4s,opacity .4s,border-radius .35s,box-shadow .35s;animation:blink 5s infinite;will-change:transform}
+.eyes i{position:relative;display:block;width:30px;height:46px;background:var(--eye-col,#fff);border-radius:12px;transition:height .4s,transform .4s,opacity .4s,border-radius .35s,box-shadow .35s,background-color .35s;animation:blink 5s infinite;will-change:transform}
 .eyes.springing i{transition:none;animation:none}
 body:not(.linked) .eyes:not(.surprised):not(.springing) i{height:8px;opacity:.55;transform:translateY(10px);animation:none}
 .eyes.surprised i{opacity:1;height:46px;border-radius:16px}
@@ -293,6 +293,10 @@ details p{margin:8px 0 0}
                 </div>
               </div>
               <div class="toggle" style="margin-top:12px">
+                <div><label for="emotionPupilsToggle" style="margin:0;color:var(--text);font-size:15px;font-weight:500">Зрачки от эмоции</label><small>14 — сердечки, 31 — искры, злой — кошачьи и т. д.</small></div>
+                <label class="switch"><input type="checkbox" id="emotionPupilsToggle" checked><span></span></label>
+              </div>
+              <div class="toggle" style="margin-top:10px">
                 <div><label for="autoPupilToggle" style="margin:0;color:var(--text);font-size:15px;font-weight:500">Сам меняет зрачки</label><small>Пип автоматически переключает стиль зрачков</small></div>
                 <label class="switch"><input type="checkbox" id="autoPupilToggle"><span></span></label>
               </div>
@@ -301,6 +305,10 @@ details p{margin:8px 0 0}
                 <label class="switch"><input type="checkbox" id="eyeGlowToggle" checked><span></span></label>
               </div>
               <div style="margin-top:12px">
+                <label for="pupilIntervalInput">Смена зрачков каждые</label>
+                <div class="range"><input type="range" id="pupilIntervalInput" min="1" max="30" step="1" value="8"><output id="pupilIntervalOut">8 с</output><button type="button" id="pupilRandomBtn" class="rnd-btn" title="Отключить бегунок и менять стиль зрачков в случайное время">Рандом</button></div>
+              </div>
+              <div style="margin-top:10px">
                 <label for="moodIntervalInput">Смена эмоции каждые</label>
                 <div class="range"><input type="range" id="moodIntervalInput" min="1" max="30" step="1" value="5"><output id="moodIntervalOut">5 с</output><button type="button" id="moodRandomBtn" class="rnd-btn" title="Отключить бегунок и менять эмоции в случайное время">Рандом</button></div>
               </div>
@@ -736,12 +744,15 @@ const normalizePupilStyle = s => VALID_PUPIL_STYLES.has(s) ? s : 'default';
 let curEyeShape = normalizeEyeShape(localStorage.getItem('keypet.eyeShape') || 'default');
 let curPupilStyle = normalizePupilStyle(localStorage.getItem('keypet.pupilStyle') || 'default');
 let curAutoPupilStyle = localStorage.getItem('keypet.autoPupilStyle') === '1';
+let curEmotionPupils = localStorage.getItem('keypet.emotionPupils') !== '0';
 let curEyeColor = localStorage.getItem('keypet.eyeColor') || '#ffffff';
 let curPupilColor = /^#[0-9a-f]{6}$/i.test(localStorage.getItem('keypet.pupilColor') || '') ? localStorage.getItem('keypet.pupilColor') : '#050609';
 let curEyeGlow = localStorage.getItem('keypet.eyeGlow') !== '0';
 let curUiColor = /^#[0-9a-f]{6}$/i.test(localStorage.getItem('keypet.uiColor') || '') ? localStorage.getItem('keypet.uiColor') : '#ff5a1f';
+let curPupilIntervalSec = Math.max(1, Math.min(30, Number(localStorage.getItem('keypet.pupilIntervalSec')) || 8));
 let curMoodIntervalSec = Math.max(1, Math.min(30, Number(localStorage.getItem('keypet.moodIntervalSec')) || 5));
 let curLookIntervalSec = Math.max(1, Math.min(30, Number(localStorage.getItem('keypet.lookIntervalSec')) || 2));
+let curPupilRandom = localStorage.getItem('keypet.pupilRandom') === '1';
 let curMoodRandom = localStorage.getItem('keypet.moodRandom') === '1';
 let curLookRandom = localStorage.getItem('keypet.lookRandom') === '1';
 
@@ -763,18 +774,155 @@ function applyUiColor(col, broadcast = true) {
   if (broadcast) postToSim({ type: 'pip-os-settings', uiColor: curUiColor });
 }
 
-function drawEyePreview() {
+function parsePreviewRgb(col, fallback = [255, 255, 255]) {
+  let h = (col || '').trim();
+  if (h.startsWith('#')) h = h.slice(1);
+  if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+  if (/^[0-9a-f]{6}$/i.test(h)) {
+    return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+  }
+  return fallback.slice();
+}
+
+function resamplePreviewPoly(pts, N = 64) {
+  const n = pts.length;
+  const segLen = new Array(n);
+  let total = 0;
+  for (let i = 0; i < n; i++) {
+    const a = pts[i], b = pts[(i + 1) % n];
+    const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    segLen[i] = d;
+    total += d;
+  }
+  const out = [];
+  if (total < 1e-6) {
+    for (let k = 0; k < N; k++) out.push([0, 0]);
+    return out;
+  }
+  const step = total / N;
+  let seg = 0, acc = 0;
+  for (let k = 0; k < N; k++) {
+    const target = k * step;
+    while (seg < n - 1 && acc + segLen[seg] < target) {
+      acc += segLen[seg];
+      seg++;
+    }
+    const a = pts[seg], b = pts[(seg + 1) % n];
+    const len = segLen[seg] || 1;
+    const t = Math.max(0, Math.min(1, (target - acc) / len));
+    out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+  }
+  return out;
+}
+
+const previewPupilCache = {};
+function samplePreviewPupilContour64(style) {
+  const key = normalizePupilStyle(style);
+  if (previewPupilCache[key]) return previewPupilCache[key];
+  const pts = [];
+  const N = 64;
+  if (key === 'slit') {
+    const M = 20;
+    for (let i = 0; i < M; i++) {
+      const t = i / M;
+      const omt = 1 - t;
+      pts.push([2 * omt * t * 9, omt * omt * (-18) + t * t * 18]);
+    }
+    for (let i = 0; i < M; i++) {
+      const t = i / M;
+      const omt = 1 - t;
+      pts.push([2 * omt * t * (-9), omt * omt * 18 + t * t * (-18)]);
+    }
+  } else if (key === 'star') {
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 === 0 ? 12.5 : 5.5;
+      const a = -Math.PI / 2 + i * Math.PI / 5;
+      pts.push([Math.cos(a) * r, Math.sin(a) * r]);
+    }
+  } else if (key === 'heart') {
+    const c = (p0, p1, p2, p3, t) => {
+      const omt = 1 - t;
+      return omt * omt * omt * p0 + 3 * omt * omt * t * p1 + 3 * omt * t * t * p2 + t * t * t * p3;
+    };
+    const pushSeg = (x0, y0, x1, y1, x2, y2, x3, y3, steps) => {
+      for (let i = 0; i < steps; i++) {
+        const t = i / steps;
+        pts.push([c(x0, x1, x2, x3, t) * 0.32, c(y0, y1, y2, y3, t) * 0.32 + 1]);
+      }
+    };
+    pushSeg(0, -14, 2, -30, 15, -30, 15, -30, 6);
+    pushSeg(15, -30, 40, -30, 40, 4, 0, 28, 12);
+    pushSeg(0, 28, -40, 4, -40, -30, -15, -30, 12);
+    pushSeg(-15, -30, -2, -30, 0, -14, 0, -14, 6);
+  } else if (key === 'spark') {
+    const pushQuad = (x0, y0, cx0, cy0, x1, y1, steps) => {
+      for (let i = 0; i < steps; i++) {
+        const t = i / steps, omt = 1 - t;
+        pts.push([omt * omt * x0 + 2 * omt * t * cx0 + t * t * x1, omt * omt * y0 + 2 * omt * t * cy0 + t * t * y1]);
+      }
+    };
+    pushQuad(0, -15.5, 3.8, -3.8, 13, 0, 8);
+    pushQuad(13, 0, 3.8, 3.8, 0, 15.5, 8);
+    pushQuad(0, 15.5, -3.8, 3.8, -13, 0, 8);
+    pushQuad(-13, 0, -3.8, -3.8, 0, -15.5, 8);
+  } else {
+    for (let i = 0; i < N; i++) {
+      const a = -Math.PI / 2 + (i / N) * Math.PI * 2;
+      pts.push([Math.cos(a) * 10.4, Math.sin(a) * 15.2]);
+    }
+  }
+  previewPupilCache[key] = resamplePreviewPoly(pts, N);
+  return previewPupilCache[key];
+}
+
+function previewPointInPoly(px, py, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const xi = poly[i][0], yi = poly[i][1];
+    const xj = poly[j][0], yj = poly[j][1];
+    if (((yi > py) !== (yj > py)) && (px < ((xj - xi) * (py - yi)) / ((yj - yi) || 1e-9) + xi)) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
+const eyePreviewAnim = {
+  dispShape: curEyeShape,
+  prevShape: curEyeShape,
+  targetShape: curEyeShape,
+  shapeMorph: 1,
+  retroMix: curEyeShape === 'retro' ? 1 : 0,
+  glowMix: curEyeGlow ? 1 : 0,
+  eyeRgb: parsePreviewRgb(curEyeColor, [255, 255, 255]),
+  pupilRgb: parsePreviewRgb(curPupilColor, [5, 6, 9]),
+  prevPupil: curPupilStyle,
+  curPupil: curPupilStyle,
+  pupilMorph: 1,
+  pupilScale: 1,
+  pupilScaleV: 0,
+  rafId: 0,
+  lastTs: 0,
+};
+
+function renderEyePreviewFrame() {
   const canvas = $('eyePreview');
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
   const W = canvas.width, H = canvas.height;
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = curEyeColor;
-  ctx.strokeStyle = curEyeColor;
 
-  if (curEyeShape === 'retro') {
-    ctx.fillStyle = 'rgba(255,255,255,0.06)';
+  const st = eyePreviewAnim;
+  const rMix = Math.max(0, Math.min(1, st.retroMix));
+  const gMix = Math.max(0, Math.min(1, st.glowMix));
+  const er = Math.round(st.eyeRgb[0]), eg = Math.round(st.eyeRgb[1]), eb = Math.round(st.eyeRgb[2]);
+  const pr = Math.round(st.pupilRgb[0]), pg = Math.round(st.pupilRgb[1]), pb = Math.round(st.pupilRgb[2]);
+  const eyeCss = `rgb(${er},${eg},${eb})`;
+  const pupilCss = `rgb(${pr},${pg},${pb})`;
+
+  if (rMix > 0.008) {
+    ctx.fillStyle = `rgba(255,255,255,${(0.06 * rMix).toFixed(4)})`;
     for (let y = 5; y < H; y += 5) {
       for (let x = 5; x < W; x += 5) {
         ctx.beginPath(); ctx.arc(x, y, 0.9, 0, Math.PI * 2); ctx.fill();
@@ -782,134 +930,240 @@ function drawEyePreview() {
     }
   }
 
-  const parseGlowRgb = col => {
-    let h = (col || '#ffffff').trim();
-    if (h.startsWith('#')) h = h.slice(1);
-    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
-    if (/^[0-9a-f]{6}$/i.test(h)) {
-      return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
-    }
-    return [255, 255, 255];
-  };
-  const glowRgb = parseGlowRgb(curEyeColor);
-  const drawGlow = ex => {
-    if (!curEyeGlow || typeof ctx.createRadialGradient !== 'function') return;
-    const ey = H / 2;
-    const rxG = curEyeShape === 'stars' ? 40 : 38;
-    const ryG = curEyeShape === 'stars' ? 40 : 44;
-    ctx.save();
-    ctx.globalCompositeOperation = 'screen';
-    ctx.translate(ex, ey);
-    ctx.scale(1, ryG / rxG);
-    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rxG);
-    g.addColorStop(0, `rgba(${glowRgb[0]},${glowRgb[1]},${glowRgb[2]},0.24)`);
-    g.addColorStop(0.38, `rgba(${glowRgb[0]},${glowRgb[1]},${glowRgb[2]},0.11)`);
-    g.addColorStop(0.72, `rgba(${glowRgb[0]},${glowRgb[1]},${glowRgb[2]},0.03)`);
-    g.addColorStop(1, `rgba(${glowRgb[0]},${glowRgb[1]},${glowRgb[2]},0)`);
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(0, 0, rxG, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  };
-  if (curEyeGlow) {
+  if (gMix > 0.01 && typeof ctx.createRadialGradient === 'function') {
+    const drawGlow = ex => {
+      const ey = H / 2;
+      const rxG = st.dispShape === 'stars' ? 40 : 38;
+      const ryG = st.dispShape === 'stars' ? 40 : 44;
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      ctx.translate(ex, ey);
+      ctx.scale(1, ryG / rxG);
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rxG);
+      g.addColorStop(0, `rgba(${er},${eg},${eb},${(0.24 * gMix).toFixed(4)})`);
+      g.addColorStop(0.38, `rgba(${er},${eg},${eb},${(0.11 * gMix).toFixed(4)})`);
+      g.addColorStop(0.72, `rgba(${er},${eg},${eb},${(0.03 * gMix).toFixed(4)})`);
+      g.addColorStop(1, `rgba(${er},${eg},${eb},0)`);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, 0, rxG, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    };
     drawGlow(W / 2 - 30);
     drawGlow(W / 2 + 30);
   }
 
-  const drawPupilPreview = (cxp, cyp) => {
-    const st = curPupilStyle;
-    ctx.fillStyle = curPupilColor;
-    ctx.strokeStyle = curPupilColor;
-    if (st === 'slit') {
-      ctx.beginPath();
-      ctx.moveTo(cxp, cyp - 18);
-      ctx.quadraticCurveTo(cxp + 9, cyp, cxp, cyp + 18);
-      ctx.quadraticCurveTo(cxp - 9, cyp, cxp, cyp - 18);
-      ctx.fill();
-    } else if (st === 'star') {
-      ctx.beginPath();
-      for (let i = 0; i < 10; i++) {
-        const r = i % 2 === 0 ? 12.5 : 5.5;
-        const a = -Math.PI / 2 + i * Math.PI / 5;
-        if (i === 0) ctx.moveTo(cxp + Math.cos(a) * r, cyp + Math.sin(a) * r);
-        else ctx.lineTo(cxp + Math.cos(a) * r, cyp + Math.sin(a) * r);
+  let sx = 1, sy = 1;
+  if (st.shapeMorph < 1) {
+    const u = Math.max(0, Math.min(1, st.shapeMorph));
+    if (st.prevShape === 'stars' || st.targetShape === 'stars') {
+      if (u < 0.45) {
+        const k = u / 0.45;
+        const k2 = k * k;
+        sy = Math.max(0.06, 1 - 0.94 * k2);
+        sx = 1 + 0.16 * k2;
+      } else {
+        const k = (u - 0.45) / 0.55;
+        const ease = 1 - Math.pow(1 - k, 3);
+        const over = Math.sin(k * Math.PI) * 0.12 * (1 - k);
+        sy = 0.06 + 0.94 * ease + over;
+        sx = 1.16 - 0.16 * ease - over * 0.5;
       }
-      ctx.closePath(); ctx.fill();
-    } else if (st === 'heart') {
-      ctx.save(); ctx.translate(cxp, cyp + 1); ctx.scale(0.32, 0.32);
-      ctx.beginPath();
-      ctx.moveTo(0, 28);
-      ctx.bezierCurveTo(-40, 4, -40, -30, -15, -30);
-      ctx.bezierCurveTo(-2, -30, 0, -14, 0, -14);
-      ctx.bezierCurveTo(0, -14, 2, -30, 15, -30);
-      ctx.bezierCurveTo(40, -30, 40, 4, 0, 28);
-      ctx.fill(); ctx.restore();
-    } else if (st === 'spark') {
-      ctx.beginPath();
-      ctx.moveTo(cxp, cyp - 14);
-      ctx.quadraticCurveTo(cxp + 3, cyp - 3, cxp + 12, cyp);
-      ctx.quadraticCurveTo(cxp + 3, cyp + 3, cxp, cyp + 14);
-      ctx.quadraticCurveTo(cxp - 3, cyp + 3, cxp - 12, cyp);
-      ctx.quadraticCurveTo(cxp - 3, cyp - 3, cxp, cyp - 14);
-      ctx.fill();
     } else {
-      ctx.beginPath(); ctx.ellipse(cxp, cyp, 10.4, 15.2, 0, 0, Math.PI * 2); ctx.fill();
+      const dip = Math.sin(u * Math.PI);
+      sy = 1 - 0.22 * dip;
+      sx = 1 + 0.08 * dip;
     }
-  };
+  }
+
+  const pm = Math.max(0, Math.min(1, st.pupilMorph));
+  const pe = pm * pm * (3 - 2 * pm);
+  const ptsA = samplePreviewPupilContour64(st.prevPupil);
+  const ptsB = samplePreviewPupilContour64(st.curPupil);
+  const morphedPupil = new Array(ptsA.length);
+  const pSc = Math.max(0.55, Math.min(1.35, st.pupilScale));
+  for (let i = 0; i < ptsA.length; i++) {
+    morphedPupil[i] = [
+      (ptsA[i][0] + (ptsB[i][0] - ptsA[i][0]) * pe) * pSc,
+      (ptsA[i][1] + (ptsB[i][1] - ptsA[i][1]) * pe) * pSc,
+    ];
+  }
+
   const drawOne = ex => {
     const ey = H / 2;
-    if (curEyeShape === 'stars') {
-      ctx.save(); ctx.translate(ex, ey);
-      ctx.beginPath();
-      for (let i = 0; i < 10; i++) {
-        const r = i % 2 === 0 ? 25 : 11;
-        const a = -Math.PI / 2 + i * Math.PI / 5;
-        if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-        else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    ctx.save();
+    ctx.translate(ex, ey);
+    ctx.scale(sx, sy);
+
+    if (rMix < 0.992) {
+      ctx.save();
+      ctx.globalAlpha = 1 - rMix;
+      if (st.dispShape === 'stars') {
+        ctx.fillStyle = eyeCss;
+        ctx.beginPath();
+        for (let i = 0; i < 10; i++) {
+          const r = i % 2 === 0 ? 25 : 11;
+          const a = -Math.PI / 2 + i * Math.PI / 5;
+          if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+          else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        }
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        ctx.fillStyle = eyeCss;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 23, 26, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = pupilCss;
+        ctx.beginPath();
+        ctx.moveTo(morphedPupil[0][0], morphedPupil[0][1]);
+        for (let i = 1; i < morphedPupil.length; i++) {
+          ctx.lineTo(morphedPupil[i][0], morphedPupil[i][1]);
+        }
+        ctx.closePath();
+        ctx.fill();
       }
-      ctx.closePath(); ctx.fill(); ctx.restore();
-    } else if (curEyeShape === 'retro') {
-      const step = 5, sx = Math.round((ex - 24) / step) * step, sy = Math.round((ey - 27) / step) * step;
-      for (let y = sy; y <= sy + 54; y += step) {
-        for (let x = sx; x <= sx + 48; x += step) {
-          const dx = (x - ex) / 23, dy = (y - ey) / 26;
+      ctx.restore();
+    }
+
+    if (rMix > 0.008) {
+      ctx.save();
+      ctx.globalAlpha = rMix;
+      const step = 5;
+      const xStart = -25, yStart = -25;
+      for (let y = yStart; y <= 25; y += step) {
+        for (let x = xStart; x <= 25; x += step) {
+          const dx = x / 23, dy = y / 26;
           if (dx * dx + dy * dy > 1) continue;
-          const pdx = (x - ex) / 10.2, pdy = (y - ey) / 15;
-          const pr = pdx * pdx + pdy * pdy;
-          const inPupil = curPupilStyle === 'slit' ? (Math.abs(x - ex) <= 5.5 && Math.abs(y - ey) <= 17) : (pr <= 1);
-          if (inPupil && curPupilColor.toLowerCase() === '#050609') continue;
-          ctx.fillStyle = inPupil ? curPupilColor : curEyeColor;
-          ctx.beginPath(); ctx.arc(x, y, 1.95, 0, Math.PI * 2); ctx.fill();
+          const inPupil = previewPointInPoly(x, y, morphedPupil);
+          if (inPupil && pr <= 6 && pg <= 7 && pb <= 10) continue;
+          ctx.fillStyle = inPupil ? pupilCss : eyeCss;
+          ctx.beginPath();
+          ctx.arc(x, y, 1.95, 0, Math.PI * 2);
+          ctx.fill();
         }
       }
-    } else {
-      ctx.fillStyle = curEyeColor;
-      ctx.beginPath(); ctx.ellipse(ex, ey, 23, 26, 0, 0, Math.PI * 2); ctx.fill();
-      drawPupilPreview(ex, ey);
+      ctx.restore();
     }
+    ctx.restore();
   };
+
   drawOne(W / 2 - 30);
   drawOne(W / 2 + 30);
 }
 
-function applyEyeStyle(shape, color, pupilCol = curPupilColor, broadcast = true, glow = curEyeGlow, pupilSt = curPupilStyle, autoPup = curAutoPupilStyle) {
+function startEyePreviewAnim() {
+  if (eyePreviewAnim.rafId) return;
+  eyePreviewAnim.lastTs = performance.now();
+  const tick = now => {
+    const dt = Math.min(0.05, Math.max(0.001, (now - eyePreviewAnim.lastTs) / 1000));
+    eyePreviewAnim.lastTs = now;
+    const st = eyePreviewAnim;
+    let active = false;
+
+    if (st.shapeMorph < 1) {
+      const dur = (st.prevShape === 'stars' || st.targetShape === 'stars') ? 0.34 : 0.24;
+      st.shapeMorph = Math.min(1, st.shapeMorph + dt / dur);
+      if (st.shapeMorph >= 0.45 && st.dispShape !== st.targetShape) st.dispShape = st.targetShape;
+      if (st.shapeMorph < 1) active = true;
+      else st.dispShape = st.targetShape;
+    }
+
+    const rTarget = st.targetShape === 'retro' ? 1 : 0;
+    if (Math.abs(st.retroMix - rTarget) > 0.002) {
+      st.retroMix += (rTarget - st.retroMix) * (1 - Math.exp(-dt * 14));
+      active = true;
+    } else {
+      st.retroMix = rTarget;
+    }
+
+    const gTarget = curEyeGlow ? 1 : 0;
+    if (Math.abs(st.glowMix - gTarget) > 0.002) {
+      st.glowMix += (gTarget - st.glowMix) * (1 - Math.exp(-dt * 12));
+      active = true;
+    } else {
+      st.glowMix = gTarget;
+    }
+
+    const targetEyeRgb = parsePreviewRgb(curEyeColor, [255, 255, 255]);
+    const targetPupilRgb = parsePreviewRgb(curPupilColor, [5, 6, 9]);
+    const colAlpha = 1 - Math.exp(-dt * 16);
+    for (let i = 0; i < 3; i++) {
+      if (Math.abs(st.eyeRgb[i] - targetEyeRgb[i]) > 0.35) {
+        st.eyeRgb[i] += (targetEyeRgb[i] - st.eyeRgb[i]) * colAlpha;
+        active = true;
+      } else {
+        st.eyeRgb[i] = targetEyeRgb[i];
+      }
+      if (Math.abs(st.pupilRgb[i] - targetPupilRgb[i]) > 0.35) {
+        st.pupilRgb[i] += (targetPupilRgb[i] - st.pupilRgb[i]) * colAlpha;
+        active = true;
+      } else {
+        st.pupilRgb[i] = targetPupilRgb[i];
+      }
+    }
+
+    if (st.pupilMorph < 1) {
+      st.pupilMorph = Math.min(1, st.pupilMorph + dt / 0.30);
+      if (st.pupilMorph < 1) active = true;
+    }
+
+    if (Math.abs(st.pupilScale - 1) > 0.002 || Math.abs(st.pupilScaleV) > 0.01) {
+      const omega = 2 * Math.PI * 5.2;
+      const f = 1 + 2 * dt * 0.48 * omega;
+      const oo = omega * omega;
+      const hoo = dt * oo;
+      const hhoo = dt * hoo;
+      const detInv = 1 / (f + hhoo);
+      const detX = f * st.pupilScale + dt * st.pupilScaleV + hhoo * 1;
+      const detV = st.pupilScaleV + hoo * (1 - st.pupilScale);
+      st.pupilScale = detX * detInv;
+      st.pupilScaleV = detV * detInv;
+      active = true;
+    } else {
+      st.pupilScale = 1;
+      st.pupilScaleV = 0;
+    }
+
+    renderEyePreviewFrame();
+    if (active) {
+      st.rafId = requestAnimationFrame(tick);
+    } else {
+      st.rafId = 0;
+    }
+  };
+  eyePreviewAnim.rafId = requestAnimationFrame(tick);
+}
+
+function drawEyePreview() {
+  renderEyePreviewFrame();
+}
+
+function applyEyeStyle(shape, color, pupilCol = curPupilColor, broadcast = true, glow = curEyeGlow, pupilSt = curPupilStyle, autoPup = curAutoPupilStyle, emotionPup = curEmotionPupils) {
   shape = normalizeEyeShape(shape);
   pupilSt = normalizePupilStyle(pupilSt);
+  const shapeChanged = shape !== eyePreviewAnim.targetShape;
+  const pupilChanged = pupilSt !== eyePreviewAnim.curPupil;
+  const colorChanged = color !== curEyeColor || pupilCol !== curPupilColor || (glow !== undefined && !!glow !== curEyeGlow);
+
   curEyeShape = shape;
   curPupilStyle = pupilSt;
   curAutoPupilStyle = autoPup !== undefined ? !!autoPup : curAutoPupilStyle;
+  curEmotionPupils = emotionPup !== undefined ? !!emotionPup : curEmotionPupils;
   curEyeColor = color;
   curPupilColor = /^#[0-9a-f]{6}$/i.test(pupilCol || '') ? pupilCol : '#050609';
   curEyeGlow = glow !== undefined ? !!glow : curEyeGlow;
   localStorage.setItem('keypet.eyeShape', shape);
   localStorage.setItem('keypet.pupilStyle', curPupilStyle);
   localStorage.setItem('keypet.autoPupilStyle', curAutoPupilStyle ? '1' : '0');
+  localStorage.setItem('keypet.emotionPupils', curEmotionPupils ? '1' : '0');
   localStorage.setItem('keypet.eyeColor', color);
   localStorage.setItem('keypet.pupilColor', curPupilColor);
   localStorage.setItem('keypet.eyeGlow', curEyeGlow ? '1' : '0');
   $('eyeShapeSelect').value = shape;
   if ($('pupilStyleSelect')) $('pupilStyleSelect').value = curPupilStyle;
+  if ($('emotionPupilsToggle')) $('emotionPupilsToggle').checked = curEmotionPupils;
   if ($('autoPupilToggle')) $('autoPupilToggle').checked = curAutoPupilStyle;
   $('eyeColorInput').value = /^#[0-9a-f]{6}$/i.test(color) ? color : '#ffffff';
   [...$('panelEyeSwatches').children].forEach(b => {
@@ -925,8 +1179,25 @@ function applyEyeStyle(shape, color, pupilCol = curPupilColor, broadcast = true,
   }
   if ($('eyeGlowToggle')) $('eyeGlowToggle').checked = curEyeGlow;
   document.documentElement.style.setProperty('--eye-col', /^#[0-9a-f]{6}$/i.test(color || '') ? color : '#ffffff');
-  drawEyePreview();
-  if (broadcast) postToSim({ type: 'pip-eyes', shape, color, pupilColor: curPupilColor, pupilStyle: curPupilStyle, autoPupilStyle: curAutoPupilStyle, glow: curEyeGlow });
+
+  if (shapeChanged) {
+    eyePreviewAnim.prevShape = eyePreviewAnim.dispShape;
+    eyePreviewAnim.targetShape = shape;
+    eyePreviewAnim.shapeMorph = 0;
+  }
+  if (pupilChanged) {
+    eyePreviewAnim.prevPupil = eyePreviewAnim.pupilMorph >= 0.55 ? eyePreviewAnim.curPupil : eyePreviewAnim.prevPupil;
+    eyePreviewAnim.curPupil = pupilSt;
+    eyePreviewAnim.pupilMorph = 0;
+    eyePreviewAnim.pupilScale = 0.88;
+    eyePreviewAnim.pupilScaleV = 3.2;
+  }
+  if (shapeChanged || pupilChanged || colorChanged) {
+    startEyePreviewAnim();
+  } else {
+    renderEyePreviewFrame();
+  }
+  if (broadcast) postToSim({ type: 'pip-eyes', shape, color, pupilColor: curPupilColor, pupilStyle: curPupilStyle, autoPupilStyle: curAutoPupilStyle, emotionPupils: curEmotionPupils, glow: curEyeGlow });
 }
 
 EYE_PRESETS.forEach(hex => {
@@ -956,13 +1227,25 @@ UI_PRESETS.forEach(hex => {
   b.onclick = () => applyUiColor(hex);
   if ($('panelUiSwatches')) $('panelUiSwatches').append(b);
 });
-$('eyeShapeSelect').onchange = e => applyEyeStyle(e.target.value, curEyeColor, curPupilColor, true, curEyeGlow, curPupilStyle, curAutoPupilStyle);
-if ($('pupilStyleSelect')) $('pupilStyleSelect').onchange = e => applyEyeStyle(curEyeShape, curEyeColor, curPupilColor, true, curEyeGlow, e.target.value, false);
-if ($('autoPupilToggle')) $('autoPupilToggle').onchange = e => applyEyeStyle(curEyeShape, curEyeColor, curPupilColor, true, curEyeGlow, curPupilStyle, !!e.target.checked);
+$('eyeShapeSelect').onchange = e => applyEyeStyle(e.target.value, curEyeColor, curPupilColor, true, curEyeGlow, curPupilStyle, curAutoPupilStyle, curEmotionPupils);
+if ($('pupilStyleSelect')) $('pupilStyleSelect').onchange = e => applyEyeStyle(curEyeShape, curEyeColor, curPupilColor, true, curEyeGlow, e.target.value, false, false);
+if ($('emotionPupilsToggle')) $('emotionPupilsToggle').onchange = e => applyEyeStyle(curEyeShape, curEyeColor, curPupilColor, true, curEyeGlow, curPupilStyle, curAutoPupilStyle, !!e.target.checked);
+if ($('autoPupilToggle')) $('autoPupilToggle').onchange = e => applyEyeStyle(curEyeShape, curEyeColor, curPupilColor, true, curEyeGlow, curPupilStyle, !!e.target.checked, curEmotionPupils);
 $('eyeColorInput').oninput = e => applyEyeStyle(curEyeShape, e.target.value, curPupilColor, true, curEyeGlow, curPupilStyle, curAutoPupilStyle);
 if ($('pupilColorInput')) $('pupilColorInput').oninput = e => applyEyeStyle(curEyeShape, curEyeColor, e.target.value, true, curEyeGlow, curPupilStyle, curAutoPupilStyle);
 if ($('eyeGlowToggle')) $('eyeGlowToggle').onchange = e => applyEyeStyle(curEyeShape, curEyeColor, curPupilColor, true, !!e.target.checked, curPupilStyle, curAutoPupilStyle);
 if ($('uiColorInput')) $('uiColorInput').oninput = e => applyUiColor(e.target.value);
+function applyPupilInterval(sec, broadcast = true) {
+  curPupilIntervalSec = Math.max(1, Math.min(30, Number(sec) || 8));
+  localStorage.setItem('keypet.pupilIntervalSec', String(curPupilIntervalSec));
+  if ($('pupilIntervalInput')) {
+    $('pupilIntervalInput').value = String(curPupilIntervalSec);
+    $('pupilIntervalInput').disabled = curPupilRandom;
+  }
+  if ($('pupilIntervalOut')) $('pupilIntervalOut').textContent = curPupilRandom ? 'рандом' : (curPupilIntervalSec + ' с');
+  if ($('pupilRandomBtn')) $('pupilRandomBtn').classList.toggle('on', curPupilRandom);
+  if (broadcast) postToSim({ type: 'pip-pupil-interval', seconds: curPupilIntervalSec });
+}
 function applyMoodInterval(sec, broadcast = true) {
   curMoodIntervalSec = Math.max(1, Math.min(30, Number(sec) || 5));
   localStorage.setItem('keypet.moodIntervalSec', String(curMoodIntervalSec));
@@ -981,6 +1264,12 @@ function applyLookInterval(sec, broadcast = true) {
   $('lookRandomBtn').classList.toggle('on', curLookRandom);
   if (broadcast) postToSim({ type: 'pip-look-interval', seconds: curLookIntervalSec });
 }
+function applyPupilRandom(on, broadcast = true) {
+  curPupilRandom = !!on;
+  localStorage.setItem('keypet.pupilRandom', curPupilRandom ? '1' : '0');
+  applyPupilInterval(curPupilIntervalSec, false);
+  if (broadcast) postToSim({ type: 'pip-pupil-random', random: curPupilRandom });
+}
 function applyMoodRandom(on, broadcast = true) {
   curMoodRandom = !!on;
   localStorage.setItem('keypet.moodRandom', curMoodRandom ? '1' : '0');
@@ -993,8 +1282,10 @@ function applyLookRandom(on, broadcast = true) {
   applyLookInterval(curLookIntervalSec, false);
   if (broadcast) postToSim({ type: 'pip-look-random', random: curLookRandom });
 }
+if ($('pupilIntervalInput')) $('pupilIntervalInput').oninput = e => applyPupilInterval(e.target.value);
 $('moodIntervalInput').oninput = e => applyMoodInterval(e.target.value);
 $('lookIntervalInput').oninput = e => applyLookInterval(e.target.value);
+if ($('pupilRandomBtn')) $('pupilRandomBtn').onclick = () => applyPupilRandom(!curPupilRandom);
 $('moodRandomBtn').onclick = () => applyMoodRandom(!curMoodRandom);
 $('lookRandomBtn').onclick = () => applyLookRandom(!curLookRandom);
 function handleIncomingOsSettings(d) {
@@ -1330,7 +1621,7 @@ addEventListener('message', e => {
   const d = e.data;
   if (!d || typeof d !== 'object') return;
   if (d.type === 'pip-sim-sync') {
-    if (d.eyeShape || d.eyeColor || d.pupilColor || d.pupilStyle || d.autoPupilStyle !== undefined || d.eyeGlow !== undefined) {
+    if (d.eyeShape || d.eyeColor || d.pupilColor || d.pupilStyle || d.autoPupilStyle !== undefined || d.emotionPupils !== undefined || d.eyeGlow !== undefined) {
       applyEyeStyle(
         d.eyeShape || curEyeShape,
         d.eyeColor || curEyeColor,
@@ -1338,11 +1629,14 @@ addEventListener('message', e => {
         false,
         d.eyeGlow !== undefined ? d.eyeGlow : curEyeGlow,
         d.pupilStyle || curPupilStyle,
-        d.autoPupilStyle !== undefined ? d.autoPupilStyle : curAutoPupilStyle
+        d.autoPupilStyle !== undefined ? d.autoPupilStyle : curAutoPupilStyle,
+        d.emotionPupils !== undefined ? d.emotionPupils : curEmotionPupils
       );
     }
+    if (d.pupilIntervalSec != null) applyPupilInterval(d.pupilIntervalSec, false);
     if (d.moodIntervalSec != null) applyMoodInterval(d.moodIntervalSec, false);
     if (d.lookIntervalSec != null) applyLookInterval(d.lookIntervalSec, false);
+    if (d.pupilRandom != null) applyPupilRandom(d.pupilRandom, false);
     if (d.moodRandom != null) applyMoodRandom(d.moodRandom, false);
     if (d.lookRandom != null) applyLookRandom(d.lookRandom, false);
     if (d.clockCfg) applyClockCfg(d.clockCfg, false);
@@ -1358,15 +1652,18 @@ addEventListener('message', e => {
   }
 });
 addEventListener('storage', e => {
-  if (e.key === 'keypet.eyeShape' && e.newValue) applyEyeStyle(e.newValue, curEyeColor, curPupilColor, false, curEyeGlow, curPupilStyle, curAutoPupilStyle);
-  if (e.key === 'keypet.pupilStyle' && e.newValue) applyEyeStyle(curEyeShape, curEyeColor, curPupilColor, false, curEyeGlow, e.newValue, curAutoPupilStyle);
-  if (e.key === 'keypet.autoPupilStyle') applyEyeStyle(curEyeShape, curEyeColor, curPupilColor, false, curEyeGlow, curPupilStyle, e.newValue === '1');
-  if (e.key === 'keypet.eyeColor' && e.newValue) applyEyeStyle(curEyeShape, e.newValue, curPupilColor, false, curEyeGlow, curPupilStyle, curAutoPupilStyle);
-  if (e.key === 'keypet.pupilColor' && e.newValue) applyEyeStyle(curEyeShape, curEyeColor, e.newValue, false, curEyeGlow, curPupilStyle, curAutoPupilStyle);
-  if (e.key === 'keypet.eyeGlow') applyEyeStyle(curEyeShape, curEyeColor, curPupilColor, false, e.newValue !== '0', curPupilStyle, curAutoPupilStyle);
+  if (e.key === 'keypet.eyeShape' && e.newValue) applyEyeStyle(e.newValue, curEyeColor, curPupilColor, false, curEyeGlow, curPupilStyle, curAutoPupilStyle, curEmotionPupils);
+  if (e.key === 'keypet.pupilStyle' && e.newValue) applyEyeStyle(curEyeShape, curEyeColor, curPupilColor, false, curEyeGlow, e.newValue, curAutoPupilStyle, curEmotionPupils);
+  if (e.key === 'keypet.autoPupilStyle') applyEyeStyle(curEyeShape, curEyeColor, curPupilColor, false, curEyeGlow, curPupilStyle, e.newValue === '1', curEmotionPupils);
+  if (e.key === 'keypet.emotionPupils') applyEyeStyle(curEyeShape, curEyeColor, curPupilColor, false, curEyeGlow, curPupilStyle, curAutoPupilStyle, e.newValue !== '0');
+  if (e.key === 'keypet.eyeColor' && e.newValue) applyEyeStyle(curEyeShape, e.newValue, curPupilColor, false, curEyeGlow, curPupilStyle, curAutoPupilStyle, curEmotionPupils);
+  if (e.key === 'keypet.pupilColor' && e.newValue) applyEyeStyle(curEyeShape, curEyeColor, e.newValue, false, curEyeGlow, curPupilStyle, curAutoPupilStyle, curEmotionPupils);
+  if (e.key === 'keypet.eyeGlow') applyEyeStyle(curEyeShape, curEyeColor, curPupilColor, false, e.newValue !== '0', curPupilStyle, curAutoPupilStyle, curEmotionPupils);
   if (e.key === 'keypet.uiColor' && e.newValue) applyUiColor(e.newValue, false);
+  if (e.key === 'keypet.pupilIntervalSec' && e.newValue) applyPupilInterval(e.newValue, false);
   if (e.key === 'keypet.moodIntervalSec' && e.newValue) applyMoodInterval(e.newValue, false);
   if (e.key === 'keypet.lookIntervalSec' && e.newValue) applyLookInterval(e.newValue, false);
+  if (e.key === 'keypet.pupilRandom') applyPupilRandom(e.newValue === '1', false);
   if (e.key === 'keypet.moodRandom') applyMoodRandom(e.newValue === '1', false);
   if (e.key === 'keypet.lookRandom') applyLookRandom(e.newValue === '1', false);
   if (e.key === 'keypet.badgeFirst' || e.key === 'keypet.badgeLast' || e.key === 'keypet.badgeOrg') readBadgeLocal();
@@ -1384,7 +1681,8 @@ addEventListener('storage', e => {
 readBadgeLocal();
 applyLocalSettingsToUi();
 applyUiColor(curUiColor, false);
-applyEyeStyle(curEyeShape, curEyeColor, curPupilColor, true, curEyeGlow, curPupilStyle, curAutoPupilStyle);
+applyEyeStyle(curEyeShape, curEyeColor, curPupilColor, true, curEyeGlow, curPupilStyle, curAutoPupilStyle, curEmotionPupils);
+applyPupilInterval(curPupilIntervalSec);
 applyMoodInterval(curMoodIntervalSec);
 applyLookInterval(curLookIntervalSec);
 applyClockCfg(curClockCfg);
@@ -1392,9 +1690,13 @@ applyClockCfg(curClockCfg);
 /* ---------- tabs ---------- */
 $('simFrame').addEventListener('load', () => {
   applyUiColor(curUiColor, true);
-  applyEyeStyle(curEyeShape, curEyeColor, curPupilColor, true, curEyeGlow);
+  applyEyeStyle(curEyeShape, curEyeColor, curPupilColor, true, curEyeGlow, curPupilStyle, curAutoPupilStyle, curEmotionPupils);
+  applyPupilInterval(curPupilIntervalSec);
   applyMoodInterval(curMoodIntervalSec);
   applyLookInterval(curLookIntervalSec);
+  applyPupilRandom(curPupilRandom);
+  applyMoodRandom(curMoodRandom);
+  applyLookRandom(curLookRandom);
   applyClockCfg(curClockCfg);
   if (siteBat.fromDevice) postToSim({ type: 'pip-battery', level: siteBat.level, charging: siteBat.charging });
   syncBadgeToSim(false);
