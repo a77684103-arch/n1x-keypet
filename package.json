@@ -7,7 +7,8 @@
   "scripts": {
     "dev": "node server.js",
     "start": "node server.js",
-    "build": "echo 'Static app'"
+    "build": "echo 'Static app'",
+    "lint": "node --check server.js"
   },
   "dependencies": {
     "express": "^4.19.2"

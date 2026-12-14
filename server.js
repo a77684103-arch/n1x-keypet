@@ -25,8 +25,9 @@ app.use(express.static(path.join(__dirname, 'docs')));
 app.use('/simulator', express.static(path.join(__dirname, 'sim', 'web')));
 app.use('/sim', express.static(path.join(__dirname, 'sim', 'web')));
 
-// Serve root assets
+// Serve root assets and public directory (favicon.ico, etc.)
 app.use('/assets', express.static(path.join(__dirname, 'assets')));
+app.use(express.static(path.join(__dirname, 'public')));
 
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`Pip KeyPet server running on http://0.0.0.0:${PORT}`);

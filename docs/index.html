@@ -672,8 +672,6 @@ function syncBadgeToSim(saveLocal = true) {
     $(p + i).oninput = () => syncAllOsSettingsToSim(true);
   });
 });
-readBadgeLocal();
-applyLocalSettingsToUi();
 $('bright').oninput = e => {
   $('brightOut').textContent = e.target.value + '%';
   syncAllOsSettingsToSim(true);
@@ -1304,6 +1302,8 @@ addEventListener('storage', e => {
     applyLocalSettingsToUi();
   }
 });
+readBadgeLocal();
+applyLocalSettingsToUi();
 applyUiColor(curUiColor, false);
 applyEyeStyle(curEyeShape, curEyeColor, curPupilColor, true, curEyeGlow);
 applyMoodInterval(curMoodIntervalSec);
