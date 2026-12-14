@@ -70,6 +70,10 @@ int pip_find_mood(const char *name); /* -1 if unknown */
 float pip_frame_worst(int secs, const char **mood, const char **reaction);
 void pip_set_eye_shape(int shape);                /* FACE_SHAPE_* */
 int pip_eye_shape(void);
+void pip_set_pupil_style(int style);              /* FACE_PUPIL_* (turns auto_pupil off) */
+int pip_pupil_style(void);
+void pip_auto_pupil(bool on);                     /* Pip changes pupil styles on his own */
+bool pip_auto_pupil_on(void);
 void pip_set_eye_color(uint32_t rgb);             /* 0xFFFFFF = automatic per mood, else 24-bit RGB override */
 uint32_t pip_eye_color(void);
 void pip_random_look(bool on);                    /* true = free spontaneous gaze intervals */

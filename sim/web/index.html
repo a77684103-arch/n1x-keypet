@@ -125,10 +125,15 @@
   <div class="row" style="margin-top:4px;flex-wrap:wrap;gap:6px" id="pupilColors">
     <input type="color" id="pupilColorPicker" value="#050609" title="Свой цвет зрачков" style="width:36px;height:28px;padding:0;border:1px solid #353844;border-radius:6px;background:transparent;cursor:pointer;">
   </div>
+  <div class="note" style="margin-top:8px">Стиль зрачков</div>
+  <div class="grid" id="pupilStyles"></div>
+  <div class="row" style="margin-top:8px">
+    <button id="autoPupilBtn" type="button" style="flex:1">Сам меняет зрачки: выкл</button>
+  </div>
   <div class="row" style="margin-top:8px">
     <button id="eyeGlowBtn" type="button" class="on" style="flex:1">Неоновое свечение: вкл</button>
   </div>
-  <div class="note">Форма и цвета сохраняются и синхронизируются с вкладкой «Настройки».</div>
+  <div class="note">Форма, стиль зрачков и цвета сохраняются и синхронизируются с вкладкой «Настройки».</div>
 
   <h2>iPhone (поддельный)</h2>
   <div class="grid" id="phone">
@@ -949,13 +954,28 @@ function createJsFallbackPip() {
     lidTop: 0, lidTopV: 0, lidBottom: 0, lidBottomV: 0, lidTilt: 0, lidTiltV: 0,
     gazeX: 0, gazeXV: 0, gazeY: 0, gazeYV: 0,
     blush: 0, blushV: 0, bags: 0, bagsV: 0,
+    springSx: 1, springSxV: 0, springSy: 1, springSyV: 0,
+    arcLift: 0, arcLiftV: 0,
+    springMorph: false, springPopPending: false,
     kind: 'normal', prevKind: 'normal', morph: 1, seeded: true,
     mood: 'curious', prevMood: 'curious'
   });
   const eyeAnim = [makeEyeAnimState(), makeEyeAnimState()];
   let moodRgb = [255, 255, 255], moodRgbV = [0, 0, 0];
   let emoHeavyY = 0, emoHeavyYV = 0, emoBuoy = 0, emoBuoyV = 0;
+  let moodHopY = 0, moodHopYV = 0, eyeSpread = 0, eyeSpreadV = 0;
+  let moodGlowBoost = 0, moodGlowBoostV = 0;
+  let lastAnimMood = 'curious', lastSpringBurstAt = -10, chargeBoltPopped = false, lastChargeSnap = null;
+  let nextAutoPupilAt = 1.6;
+  const moodParticles = [];
   let sleepAnim = 0, wakeAodAlpha = 0, preSleepMood = 'curious';
+  window._pipOnPupilChange = () => {
+    pupilLiveVel[0] += 3.2;
+    pupilLiveVel[1] += 3.2;
+  };
+  window._pipScheduleAutoPupil = soon => {
+    nextAutoPupilAt = tSec + (soon ? 1.1 : 6.5 + Math.random() * 5.5);
+  };
   let lookRand = 0.9 + Math.random() * 0.55, moodRand = 0.6 + Math.random() * 0.8;
   let lookFreeSec = 2.0 + Math.random() * 2.8, moodFreeSec = 3 + Math.random() * 6;
   let nextBlinkAt = 2.4, blinkLeft = 0, doubleBlinkPending = false, closedGazeScale = 1, closedGazeVel = 0;
@@ -968,6 +988,203 @@ function createJsFallbackPip() {
     const newVel = (vel - omega * temp) * exp;
     const newVal = target + (change + temp) * exp;
     return [newVal, newVel];
+  }
+  function springStep(val, vel, target, freqHz, zeta, dtSec) {
+    const dtC = Math.min(0.05, Math.max(0.0005, dtSec));
+    const steps = Math.max(1, Math.min(6, Math.ceil(dtC / 0.012)));
+    const h = dtC / steps;
+    const w = 2 * Math.PI * freqHz;
+    let x = val, v = vel;
+    for (let s = 0; s < steps; s++) {
+      const acc = -w * w * (x - target) - 2 * zeta * w * v;
+      v += acc * h;
+      x += v * h;
+    }
+    return [x, v];
+  }
+  function spawnMoodTransitionParticles(fromMood, toMood, phase = 'burst') {
+    if ((tSec - lastSpringBurstAt) < 0.08 && phase === 'burst') return;
+    if (phase === 'burst') lastSpringBurstAt = tSec;
+    const cap = 64;
+    const pushP = p => {
+      if (moodParticles.length >= cap) moodParticles.shift();
+      moodParticles.push(p);
+    };
+    const accCol = getEffectiveAcc();
+    if (toMood === 'surprised') {
+      if (phase === 'pop') {
+        // Expanding surprise shock-rings around each eye when snapping open
+        for (const side of [-1, 1]) {
+          pushP({
+            kind: 'ring', dx: side * 108, dy: -4, vx: 0, vy: 0, drag: 0, ay: 0,
+            age: 0, life: 0.46, size: 36, maxSize: 118, rot: 0, vRot: 0,
+            col: side < 0 ? 'eye' : accCol, flutterAmp: 0, flutterFreq: 0, phase: 0
+          });
+        }
+        return;
+      }
+      const pal = ['eye', '#ffd60a', '#6ee7d2', '#ffffff', accCol];
+      // Radial surprise sparkles & energy ticks from both eyes
+      for (const side of [-1, 1]) {
+        const ex0 = side * 106;
+        for (let i = 0; i < 6; i++) {
+          const baseAng = -Math.PI * 0.5 + side * 0.28 + (i - 2.5) * 0.44 + (Math.random() - 0.5) * 0.16;
+          const spd = 155 + Math.random() * 145;
+          const r0 = 26 + Math.random() * 16;
+          pushP({
+            kind: 'spark4',
+            dx: ex0 + Math.cos(baseAng) * r0,
+            dy: -8 + Math.sin(baseAng) * r0,
+            vx: Math.cos(baseAng) * spd,
+            vy: Math.sin(baseAng) * spd - 24,
+            drag: 3.1, ay: 48,
+            age: 0, life: 0.56 + Math.random() * 0.30,
+            size: 9 + Math.random() * 8,
+            rot: Math.random() * Math.PI,
+            vRot: (Math.random() - 0.5) * 5.2,
+            col: pal[(i + (side > 0 ? 2 : 0)) % pal.length],
+            flutterAmp: 6, flutterFreq: 7, phase: Math.random() * 6.28
+          });
+        }
+        for (let i = 0; i < 4; i++) {
+          const ang = -Math.PI * 0.82 + i * (Math.PI * 0.64 / 3) + side * 0.18 + (Math.random() - 0.5) * 0.12;
+          const spd = 210 + Math.random() * 90;
+          pushP({
+            kind: 'ray',
+            dx: ex0 + Math.cos(ang) * 44,
+            dy: -6 + Math.sin(ang) * 44,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            drag: 4.4, ay: 0,
+            age: 0, life: 0.36 + Math.random() * 0.14,
+            size: 16 + Math.random() * 10,
+            rot: ang, vRot: 0,
+            col: i % 2 === 0 ? '#ffd60a' : 'eye',
+            flutterAmp: 0, flutterFreq: 0, phase: 0
+          });
+        }
+      }
+    } else if (toMood === 'happy') {
+      if (phase === 'pop') {
+        for (const side of [-1, 1]) {
+          pushP({
+            kind: 'ring', dx: side * 106, dy: 4, vx: 0, vy: 0, drag: 0, ay: 0,
+            age: 0, life: 0.44, size: 30, maxSize: 104, rot: 0, vRot: 0,
+            col: '#ff5f87', flutterAmp: 0, flutterFreq: 0, phase: 0
+          });
+        }
+        return;
+      }
+      const pal = ['#ff5f87', '#ffd60a', '#ff8a4c', accCol, 'eye'];
+      // Joyful upward fountain of mini-hearts, sparkles & glowing motes
+      for (let i = 0; i < 10; i++) {
+        const side = i % 2 === 0 ? -1 : 1;
+        const ex0 = side * (86 + Math.random() * 44);
+        pushP({
+          kind: i % 3 === 0 ? 'heart' : 'spark4',
+          dx: ex0,
+          dy: -6 + (Math.random() - 0.5) * 28,
+          vx: side * (42 + Math.random() * 95) + (Math.random() - 0.5) * 35,
+          vy: -(145 + Math.random() * 115),
+          drag: 2.3, ay: 82,
+          age: 0, life: 0.68 + Math.random() * 0.34,
+          size: i % 3 === 0 ? (0.28 + Math.random() * 0.14) : (9 + Math.random() * 7),
+          rot: (Math.random() - 0.5) * 0.6,
+          vRot: (Math.random() - 0.5) * 4.0,
+          col: i % 3 === 0 ? '#ff5f87' : pal[i % pal.length],
+          flutterAmp: 14 + Math.random() * 12,
+          flutterFreq: 5.5 + Math.random() * 3.0,
+          phase: Math.random() * 6.28
+        });
+      }
+      for (let i = 0; i < 10; i++) {
+        const side = i % 2 === 0 ? -1 : 1;
+        pushP({
+          kind: 'dot',
+          dx: side * (62 + Math.random() * 78),
+          dy: 8 + (Math.random() - 0.5) * 36,
+          vx: side * (25 + Math.random() * 75),
+          vy: -(95 + Math.random() * 110),
+          drag: 1.9, ay: 42,
+          age: 0, life: 0.60 + Math.random() * 0.38,
+          size: 3.5 + Math.random() * 4.5,
+          rot: 0, vRot: 0,
+          col: pal[(i + 1) % pal.length],
+          flutterAmp: 10 + Math.random() * 10,
+          flutterFreq: 4.5 + Math.random() * 3.0,
+          phase: Math.random() * 6.28
+        });
+      }
+    } else if (toMood === 'charging') {
+      if (phase === 'pop') {
+        for (const side of [-1, 1]) {
+          pushP({
+            kind: 'ring', dx: side * 108, dy: 0, vx: 0, vy: 0, drag: 0, ay: 0,
+            age: 0, life: 0.50, size: 34, maxSize: 126, rot: 0, vRot: 0,
+            col: side < 0 ? '#ffd60a' : '#34c759', flutterAmp: 0, flutterFreq: 0, phase: 0
+          });
+        }
+        const popPal = ['#ffd60a', '#34c759', '#6ee7d2', '#ffffff', accCol];
+        for (const side of [-1, 1]) {
+          const ex0 = side * 106;
+          for (let i = 0; i < 4; i++) {
+            const ang = -Math.PI * 0.5 + side * 0.24 + (i - 1.5) * 0.62 + (Math.random() - 0.5) * 0.18;
+            const spd = 140 + Math.random() * 120;
+            pushP({
+              kind: i % 2 === 0 ? 'bolt' : 'spark4',
+              dx: ex0 + Math.cos(ang) * 34,
+              dy: Math.sin(ang) * 34,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd - 20,
+              drag: 2.8, ay: 36,
+              age: 0, life: 0.62 + Math.random() * 0.28,
+              size: i % 2 === 0 ? (0.85 + Math.random() * 0.35) : (10 + Math.random() * 7),
+              rot: (Math.random() - 0.5) * 0.5,
+              vRot: (Math.random() - 0.5) * 3.2,
+              col: i % 2 === 0 ? '#ffd60a' : popPal[(i + (side > 0 ? 1 : 0)) % popPal.length],
+              flutterAmp: 6, flutterFreq: 6, phase: Math.random() * 6.28
+            });
+          }
+          for (let i = 0; i < 4; i++) {
+            const ang = -Math.PI * 0.85 + i * (Math.PI * 0.70 / 3) + side * 0.16;
+            const spd = 220 + Math.random() * 85;
+            pushP({
+              kind: 'ray',
+              dx: ex0 + Math.cos(ang) * 44,
+              dy: Math.sin(ang) * 44,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd,
+              drag: 4.5, ay: 0,
+              age: 0, life: 0.36 + Math.random() * 0.14,
+              size: 16 + Math.random() * 10,
+              rot: ang, vRot: 0,
+              col: i % 2 === 0 ? '#ffd60a' : '#34c759',
+              flutterAmp: 0, flutterFreq: 0, phase: 0
+            });
+          }
+        }
+        return;
+      }
+      // Initial electric surge motes rising from bottom USB-C plug toward the eyes
+      const pal = ['#34c759', '#ffd60a', '#6ee7d2', accCol];
+      for (let i = 0; i < 12; i++) {
+        const side = i % 2 === 0 ? -1 : 1;
+        pushP({
+          kind: i % 3 === 0 ? 'spark4' : 'dot',
+          dx: side * (56 + Math.random() * 76),
+          dy: 78 + Math.random() * 44,
+          vx: side * (12 + Math.random() * 45) * (Math.random() < 0.5 ? -1 : 1),
+          vy: -(210 + Math.random() * 120),
+          drag: 2.1, ay: 18,
+          age: 0, life: 0.44 + Math.random() * 0.24,
+          size: i % 3 === 0 ? (7 + Math.random() * 5) : (3.2 + Math.random() * 3.8),
+          rot: Math.random() * Math.PI,
+          vRot: (Math.random() - 0.5) * 4.5,
+          col: pal[i % pal.length],
+          flutterAmp: 8, flutterFreq: 9, phase: Math.random() * 6.28
+        });
+      }
+    }
   }
   const CLOSED_EYE_MOODS = new Set([
     'happy', 'laughing', 'yes', 'pet', 'asleep', 'calm',
@@ -1405,7 +1622,7 @@ function createJsFallbackPip() {
       return p;
     }
     if (m === 'happy' || m === 'laughing' || m === 'yes') { p.kind = 'arcs_up'; return p; }
-    if (m === 'charging') { p.kind = 'charging_bolts'; return p; }
+    if (m === 'charging') { p.kind = 'charging_bolts'; p.extra = 'charging_sparks'; return p; }
     if (m === 'shake_happy') { p.kind = 'arcs_up'; p.closedEyes = true; return p; }
     if (m === 'pet') { p.kind = 'arcs_up'; p.closedEyes = true; p.blush = true; p.extra = 'pet_hearts'; return p; }
     if (m === 'joyful' || m === 'yum' || m === 'play') {
@@ -1561,21 +1778,53 @@ function createJsFallbackPip() {
     }
   }
   function getChargePhase() {
+    const sm01 = t => { const u = Math.max(0, Math.min(1, t)); return u * u * (3 - 2 * u); };
     if (st.reaction === 'charging') {
       const durC = Math.max(0.5, reactDurTotal || 3.8);
       const ce = Math.max(0, durC - reactLeft);
-      if (ce < 0.42) return { stage: 'squint', sq: Math.min(1, ce / 0.42), popScale: 0, pulse: 1, green: false };
-      if (ce < 0.72) return { stage: 'arc', sq: 1, popScale: 0, pulse: 1, green: true };
-      if (ce >= 3.05) return { stage: 'arc', sq: 1, popScale: 0, pulse: 1, green: ce < 3.42 };
-      const openU = Math.min(1, (ce - 0.72) / 0.22);
-      const closeU = ce > 2.86 ? Math.max(0, 1 - (ce - 2.86) / 0.19) : 1;
-      return { stage: 'bolts', sq: 1, popScale: Math.min(openU, closeU), pulse: 1 + Math.sin((ce - 0.72) * 8.0) * 0.045, green: true };
+      let res;
+      if (ce < 0.13) {
+        res = { stage: 'arc', arcCurve: 0, popScale: 0, pulse: 1, green: true, elapsed: ce };
+      } else if (ce < 0.34) {
+        res = { stage: 'arc', arcCurve: sm01((ce - 0.13) / 0.21), popScale: 0, pulse: 1, green: true, elapsed: ce };
+      } else if (ce < 0.50) {
+        res = { stage: 'arc', arcCurve: 1 - sm01((ce - 0.34) / 0.16), popScale: 0, pulse: 1, green: true, elapsed: ce };
+      } else if (ce < 2.90) {
+        const openU = Math.min(1, (ce - 0.50) / 0.24);
+        const openEase = sm01(openU);
+        res = { stage: 'bolts', arcCurve: 0, popScale: 0.13 + 0.87 * openEase, pulse: 1 + Math.sin((ce - 0.50) * 8.0) * 0.045, green: true, elapsed: ce };
+      } else if (ce < 3.16) {
+        const closeU = sm01((ce - 2.90) / 0.26);
+        res = { stage: 'bolts', arcCurve: 0, popScale: 1 - 0.87 * closeU, pulse: 1, green: true, elapsed: ce };
+      } else if (ce < 3.44) {
+        res = { stage: 'arc', arcCurve: sm01((ce - 3.16) / 0.28), popScale: 0, pulse: 1, green: true, elapsed: ce };
+      } else if (ce < 3.68) {
+        res = { stage: 'arc', arcCurve: 1 - sm01((ce - 3.44) / 0.24), popScale: 0, pulse: 1, green: false, elapsed: ce };
+      } else {
+        res = { stage: 'arc', arcCurve: 0, popScale: 0, pulse: 1, green: false, elapsed: ce };
+      }
+      lastChargeSnap = res;
+      return res;
     }
-    const me = Math.max(0, tSec - chargeMoodStart);
-    if (me < 0.24) return { stage: 'squint', sq: Math.min(1, me / 0.24), popScale: 0, pulse: 1, green: false };
-    if (me < 0.44) return { stage: 'arc', sq: 1, popScale: 0, pulse: 1, green: true };
-    const openU = Math.min(1, (me - 0.44) / 0.20);
-    return { stage: 'bolts', sq: 1, popScale: openU, pulse: 1 + Math.sin((me - 0.44) * 7.0) * 0.05, green: true };
+    if (st.mood === 'charging') {
+      const me = Math.max(0, tSec - chargeMoodStart);
+      let res;
+      if (me < 0.13) {
+        res = { stage: 'arc', arcCurve: 0, popScale: 0, pulse: 1, green: true, elapsed: me };
+      } else if (me < 0.34) {
+        res = { stage: 'arc', arcCurve: sm01((me - 0.13) / 0.21), popScale: 0, pulse: 1, green: true, elapsed: me };
+      } else if (me < 0.49) {
+        res = { stage: 'arc', arcCurve: 1 - sm01((me - 0.34) / 0.15), popScale: 0, pulse: 1, green: true, elapsed: me };
+      } else {
+        const openU = Math.min(1, (me - 0.49) / 0.24);
+        const openEase = sm01(openU);
+        res = { stage: 'bolts', arcCurve: 0, popScale: 0.13 + 0.87 * openEase, pulse: 1 + Math.sin((me - 0.49) * 7.0) * 0.05, green: true, elapsed: me };
+      }
+      lastChargeSnap = res;
+      return res;
+    }
+    if (lastChargeSnap) return lastChargeSnap;
+    return { stage: 'arc', arcCurve: 0, popScale: 0, pulse: 1, green: false, elapsed: 0 };
   }
   function renderPillListScreen(listScr, font) {
     const hoveredRow = menuHover.active ? hitListRow(menuHover.x, menuHover.y, listScr) : null;
@@ -1690,16 +1939,17 @@ function createJsFallbackPip() {
     '#ffd60a': 'Жёлтый',
     '#ffffff': 'Белый'
   };
-  const EYE_SHAPE_NAMES = { default: 'Обычные', retro: 'Точки', stars: 'Звёздочки', cat: 'Кошачьи' };
+  const EYE_SHAPE_NAMES = { default: 'Обычные', retro: 'Точки', stars: 'Звёздочки' };
+  const PUPIL_STYLE_NAMES = { default: 'Обычные', slit: 'Кошачьи', star: 'Звёздочки', heart: 'Сердечки', spark: 'Искры' };
   const CLOCK_STYLE_NAMES = { digital: 'Цифровые', compact: 'Компакт', analog: 'Стрелки', minimal: 'Миним.' };
   const POWER_NAMES = { 15: '15 с', 30: '30 с', 60: '1 мин', 120: '2 мин', 300: '5 мин', 0: 'Никогда' };
   function getOsSettingsMaxScroll() {
-    const count = 17;
+    const count = 19;
     return Math.max(0, 108 + count * 56 + 44 - S);
   }
   function getOsSettingsRows() {
     const os = typeof getOsSettings === 'function' ? getOsSettings() : { theme: st.theme, uiColor: '#ff5a1f', eco: st.eco, bright: 80, power: 30, privacy: 1, feats: { 0: true, 2: true, 3: st.volume > 0, 4: true } };
-    const curEye = typeof getEyeStyle === 'function' ? getEyeStyle() : { shape: 'default', color: '#ffffff', pupilColor: '#050609', glow: true };
+    const curEye = typeof getEyeStyle === 'function' ? getEyeStyle() : { shape: 'default', color: '#ffffff', pupilColor: '#050609', pupilStyle: 'default', autoPupil: false, glow: true };
     const curClk = typeof getClockCfg === 'function' ? getClockCfg() : { style: 'digital', h24: true };
     const soundOn = st.volume > 0 && os.feats[3] !== false;
     const hexLow = String(curEye.color || '#ffffff').toLowerCase();
@@ -1710,6 +1960,8 @@ function createJsFallbackPip() {
       { id: 'uiColor', label: 'Цвет интерфейса', val: UI_COLOR_NAMES[uiHexLow] || uiHexLow.toUpperCase(), on: true, swatch: uiHexLow },
       { id: 'eyeShape', label: 'Глаза', val: EYE_SHAPE_NAMES[curEye.shape] || 'Обычные', on: curEye.shape !== 'default' },
       { id: 'eyeColor', label: 'Цвет глаз', val: EYE_COLOR_NAMES[hexLow] || hexLow.toUpperCase(), on: true, swatch: curEye.color },
+      { id: 'pupilStyle', label: 'Стиль зрачков', val: PUPIL_STYLE_NAMES[curEye.pupilStyle] || 'Обычные', on: !!(curEye.pupilStyle && curEye.pupilStyle !== 'default') },
+      { id: 'autoPupil', label: 'Авто-зрачки', val: curEye.autoPupil ? 'Вкл' : 'Выкл', on: !!curEye.autoPupil },
       { id: 'pupilColor', label: 'Цвет зрачков', val: PUPIL_COLOR_NAMES[pHexLow] || pHexLow.toUpperCase(), on: true, swatch: curEye.pupilColor || '#050609' },
       { id: 'eyeGlow', label: 'Неон. свечение', val: curEye.glow !== false ? 'Вкл' : 'Выкл', on: curEye.glow !== false },
       { id: 'autoMood', label: 'Авто-эмоции', val: st.auto ? 'Вкл' : 'Выкл', on: !!st.auto },
@@ -3660,9 +3912,10 @@ function createJsFallbackPip() {
     // Pip face screen (big expressive eyes adapted to every style)
     const carryActive = st.auto && !st.asleep && !st.reaction && st.screen === 'pip' && tSec < carryUntil;
     const activeMood = st.reaction || (carryActive ? 'focused' : st.mood);
-    const customEye = typeof getEyeStyle === 'function' ? getEyeStyle() : { shape: 'default', color: '#ffffff', pupilColor: '#050609', glow: true };
+    const customEye = typeof getEyeStyle === 'function' ? getEyeStyle() : { shape: 'default', color: '#ffffff', pupilColor: '#050609', pupilStyle: 'default', autoPupil: false, glow: true };
     const customColor = customEye.color || '#ffffff';
     const customPupilColor = customEye.pupilColor || '#050609';
+    const customPupilStyle = customEye.pupilStyle || 'default';
     const customShape = customEye.shape || 'default';
     const customGlow = customEye.glow !== false;
     const isSleepState = !!(st.aod || st.asleep || activeMood === 'asleep');
@@ -3811,9 +4064,9 @@ function createJsFallbackPip() {
     const breathWave = osCfg.eco ? 0 : Math.sin(tSec * 1.45);
     const breathSway = osCfg.eco ? 0 : Math.sin(tSec * 0.72 + 0.8);
     const emoDx = breathSway * 2.4 * lookRelax;
-    const emoDy = breathWave * (4.2 * (1 - sleepClose * 0.57)) + (-Math.abs(Math.sin(tSec * 2.8)) * 5.2 * emoBuoy * lookRelax) + emoHeavyY * lookRelax + 26 * sleepClose;
+    const emoDy = breathWave * (4.2 * (1 - sleepClose * 0.57)) + (-Math.abs(Math.sin(tSec * 2.8)) * 5.2 * emoBuoy * lookRelax) + emoHeavyY * lookRelax + moodHopY * lookRelax + 26 * sleepClose;
     const R_FACE = 198;
-    const EYE_HALF_ANG = 0.60;
+    const EYE_HALF_ANG = 0.60 + eyeSpread * lookRelax;
     const thetaL = -EYE_HALF_ANG + faceYaw;
     const thetaR = EYE_HALF_ANG + faceYaw;
     const pitchSquash = 1 - 0.14 * Math.abs(Math.sin(facePitch));
@@ -3838,7 +4091,19 @@ function createJsFallbackPip() {
       const dispKind = isSleepState ? base.kind : (inFirstHalf ? ea.prevKind : ea.kind);
       let morphSy = 1, morphSx = 1;
       if (!isSleepState && ea.morph < 1) {
-        if (inFirstHalf) {
+        if (ea.springMorph) {
+          if (inFirstHalf) {
+            const u = ea.morph / 0.45;
+            const easeIn = u * u * (2.2 - 1.2 * u);
+            morphSy = 1 - easeIn * 0.82;
+            morphSx = 1 + easeIn * 0.11;
+          } else {
+            const u = (ea.morph - 0.45) / 0.55;
+            const easeOut = 1 - Math.pow(1 - u, 3);
+            morphSy = 0.18 + easeOut * 0.82;
+            morphSx = 1.11 - easeOut * 0.11;
+          }
+        } else if (inFirstHalf) {
           const u = ea.morph / 0.45;
           const easeIn = u * u;
           morphSy = 1 - easeIn * 0.84;
@@ -3850,11 +4115,15 @@ function createJsFallbackPip() {
           morphSx = 1.08 - easeOut * 0.08;
         }
       }
+      const spSx = isSleepState ? 1 : ea.springSx;
+      const spSy = isSleepState ? 1 : ea.springSy;
       const gxMorph = 1 + lookY * 0.06 - Math.abs(lookX) * 0.04;
       const gyMorph = 1 - lookY * 0.09 + Math.abs(lookX) * 0.05;
       const applyGazeMorph = dispKind === 'normal' || dispKind === 'd_shape' || dispKind === 'sparkle_eye';
       const drowsySy = 1 - sleepDrowsy * 0.60 - sleepCollapse * 0.25;
       const drowsySx = 1 - sleepClose * 0.06;
+      const morphOut = !isSleepState && ea.morph < 0.45 && ea.prevKind === 'charging_bolts' && ea.kind !== 'charging_bolts';
+      const morphOutU = morphOut ? Math.min(1, ea.morph / 0.45) : 0;
       return {
         kind: dispKind,
         lidTop: Math.max(ea.lidTop, sleepDrowsy * 0.72),
@@ -3868,8 +4137,13 @@ function createJsFallbackPip() {
         bagsAlpha: ea.bags * lookRelax,
         sx: ea.sx * (applyGazeMorph ? gxMorph : 1) * morphSx * drowsySx,
         sy: ea.sy * (applyGazeMorph ? gyMorph : 1) * morphSy * drowsySy,
-        morphSy: morphSy * drowsySy,
-        morphSx: morphSx * drowsySx,
+        morphSy: morphSy * drowsySy * spSy,
+        morphSx: morphSx * drowsySx * spSx,
+        springSx: spSx,
+        springSy: spSy,
+        morphOut,
+        morphOutU,
+        arcLift: isSleepState ? 0 : ea.arcLift,
         pupilScale: base.pupilScale,
         gazeX: ea.gazeX * lookRelax,
         gazeY: ea.gazeY * lookRelax,
@@ -4183,9 +4457,6 @@ function createJsFallbackPip() {
         if (prof.kind === 'arcs_up') {
           ctx.strokeStyle = color;
           strokePts(sampleArcPts(ex, ey + 14, 42, Math.PI * 1.12, Math.PI * 1.88, 22), ptMorph, 14);
-        } else if (prof.kind === 'charging_bolts') {
-          ctx.strokeStyle = color;
-          strokePts(sampleArcPts(ex, ey - 14, 44 * prof.sx, Math.PI * 0.17, Math.PI * 0.83, 24), ptMorph, 11);
         } else {
           ctx.fillStyle = color;
           fillPts(sampleRoundRectPts(ex - 48, ey - 7, 96, 14, 7, 7, 7, 7), pt);
@@ -4197,20 +4468,27 @@ function createJsFallbackPip() {
       }
       if (prof.kind === 'charging_bolts') {
         const chp = getChargePhase();
-        if (chp.stage === 'squint') {
-          const sq = smooth01(chp.sq);
-          ctx.fillStyle = color;
-          drawRoundedLiddedEllipse(ex, ey, 52 * prof.sx, 60 * prof.sy, 0.14 + sq * 0.24, 0.06 + sq * 0.16, 0, ptMorph);
-          return;
-        }
-        if (chp.stage === 'arc') {
+        const ptSpring = (prof.springSx !== 1 || prof.springSy !== 1)
+          ? (x, y) => pt(ex + (x - ex) * prof.springSx, ey + (y - ey) * prof.springSy)
+          : pt;
+        if (chp.stage !== 'bolts') {
+          const arcC = chp.arcCurve || 0;
+          const rxArc = 43.5 * prof.sx;
+          const arcPts = [];
+          const N_ARC = 24;
+          for (let i = 0; i <= N_ARC; i++) {
+            const nx = -1 + 2 * (i / N_ARC);
+            const sag = Math.cos(nx * Math.PI * 0.5);
+            arcPts.push([ex + nx * rxArc, ey + arcC * (-5 + 21 * sag)]);
+          }
           ctx.strokeStyle = color;
-          strokePts(sampleArcPts(ex, ey - 14, 44 * prof.sx, Math.PI * 0.17, Math.PI * 0.83, 24), ptMorph, 11);
+          strokePts(arcPts, ptSpring, 15.5 - 2.0 * arcC, 'round', 'round');
           return;
         }
         const popScale = chp.popScale;
         const pulse = chp.pulse;
-        const ptBolt = (x, y) => ptMorph(ex + (x - ex) * 1.0, ey + (y - ey) * Math.max(0.14, popScale));
+        const basePt = prof.morphOut ? ptMorph : ptSpring;
+        const ptBolt = (x, y) => basePt(ex + (x - ex) * (0.905 + 0.095 * popScale), ey + (y - ey) * Math.max(0.13, popScale));
         const rxB = 52 * prof.sx, ryB = 60 * prof.sy;
         const ePts = [];
         for (let i = 0; i < 48; i++) {
@@ -4219,8 +4497,10 @@ function createJsFallbackPip() {
         }
         ctx.fillStyle = color;
         fillPts(ePts, ptBolt);
-        if (popScale > 0.35) {
-          const s = pulse * Math.min(1, popScale);
+        const boltFade = prof.morphOut ? Math.max(0, 1 - prof.morphOutU * 1.45) : 1;
+        if (popScale > 0.16 && boltFade > 0.02) {
+          const boltOpen = smooth01((popScale - 0.16) / 0.84);
+          const s = pulse * (0.35 + 0.65 * boltOpen);
           const boltRaw = [
             [6, -42], [-22, 4], [-2, 4], [-9, 43], [22, -4], [2, -4]
           ];
@@ -4235,8 +4515,11 @@ function createJsFallbackPip() {
           const pRgb = parseCssRgb(customPupilColor);
           const diff = Math.hypot(eyeGlowRgb[0] - pRgb[0], eyeGlowRgb[1] - pRgb[1], eyeGlowRgb[2] - pRgb[2]);
           const eyeLum = 0.299 * eyeGlowRgb[0] + 0.587 * eyeGlowRgb[1] + 0.114 * eyeGlowRgb[2];
+          ctx.save();
+          ctx.globalAlpha = Math.min(1, boltOpen * 1.15) * boltFade;
           ctx.fillStyle = diff >= 58 ? customPupilColor : (eyeLum > 118 ? '#050609' : '#ffffff');
           fillPts(bPts, ptBolt);
+          ctx.restore();
         }
         return;
       }
@@ -4285,7 +4568,7 @@ function createJsFallbackPip() {
       if (prof.kind === 'arcs_up') {
         drawBlush(ex, ey, isRight, prof, pt, 34);
         ctx.strokeStyle = color;
-        strokePts(sampleArcPts(ex, ey + 24, 44, Math.PI * 1.12, Math.PI * 1.88, 22), ptMorph, 15);
+        strokePts(sampleArcPts(ex, ey + 24 + (prof.arcLift || 0), 44, Math.PI * 1.12, Math.PI * 1.88, 22), ptMorph, 15);
         drawDecorations(ex, ey, isRight, prof, pt, 34);
         return;
       }
@@ -4314,7 +4597,7 @@ function createJsFallbackPip() {
         drawBlush(ex, ey, isRight, prof, pt, 48 * prof.sy);
         const starSy = prof.sy * Math.max(0.28, 1 - prof.lidTop * 0.48 - prof.lidBottom * 0.35);
         const starTilt = prof.lidTilt * 0.42;
-        const sPts = sampleStarPts(ex, ey, 46, 22, prof.sx, starSy, starTilt);
+        const sPts = sampleStarPts(ex, ey, 46, 22, prof.sx * prof.springSx, starSy * prof.springSy, starTilt);
         ctx.fillStyle = color;
         fillPts(sPts, pt);
         ctx.strokeStyle = color;
@@ -4326,54 +4609,46 @@ function createJsFallbackPip() {
         drawBlush(ex, ey, isRight, prof, pt, 56 * prof.sy);
         const starX = ex + (isRight ? -10 : 10);
         ctx.fillStyle = color;
-        draw4Spark(starX, ey, 38 * prof.sx, 58 * prof.sy, 0.25, pt);
+        draw4Spark(starX, ey, 38 * prof.sx * prof.springSx, 58 * prof.sy * prof.springSy, 0.25, pt);
         drawDecorations(ex, ey, isRight, prof, pt, 56 * prof.sy);
         return;
       }
 
-      const rx = (customShape === 'cat' ? 54 : 52) * prof.sx;
-      const ry = (customShape === 'cat' ? 62 : 60) * prof.sy;
+      const rx = 52 * prof.sx;
+      const ry = 60 * prof.sy;
       drawBlush(ex, ey, isRight, prof, pt, ry * (1 - prof.lidBottom));
-      const ptCat = customShape === 'cat'
-        ? (x, y) => {
-            const a = isRight ? -0.18 : 0.18;
-            const ca = Math.cos(a), sa = Math.sin(a);
-            const dx = x - ex, dy = y - ey;
-            return pt(ex + dx * ca - dy * sa, ey + dx * sa + dy * ca);
-          }
-        : pt;
 
       ctx.fillStyle = color;
       if (prof.kind === 'd_shape') {
         const botRad = Math.round(rx * 0.52);
-        fillPts(sampleRoundRectPts(ex - rx, ey - ry * 0.85, rx * 2, ry * 1.45, rx, rx, botRad, botRad), ptCat);
+        fillPts(sampleRoundRectPts(ex - rx, ey - ry * 0.85, rx * 2, ry * 1.45, rx, rx, botRad, botRad), pt);
       } else if (prof.kind === 'sly_wedge') {
         const wPts = [
           ...sampleQuadPts(ex - rx * 0.86, ey + 6, ex, ey - ry * 0.56, ex + rx * 0.86, ey - 8, 14),
           ...sampleQuadPts(ex + rx * 0.86, ey - 8, ex, ey + ry * 0.52, ex - rx * 0.86, ey + 6, 14)
         ];
-        fillPts(wPts, ptCat);
+        fillPts(wPts, pt);
         ctx.strokeStyle = color;
-        strokePts([...wPts, wPts[0]], ptCat, 14, 'round', 'round');
+        strokePts([...wPts, wPts[0]], pt, 14, 'round', 'round');
         // Re-build clean inner wedge path for pupil clipping
         ctx.beginPath();
         for (let i = 0; i < wPts.length; i++) {
-          const [wx, wy] = ptCat(wPts[i][0], wPts[i][1]);
+          const [wx, wy] = pt(wPts[i][0], wPts[i][1]);
           if (i === 0) ctx.moveTo(wx, wy); else ctx.lineTo(wx, wy);
         }
         ctx.closePath();
       } else if (prof.lidTop > 0 || prof.lidBottom > 0 || prof.lidTilt !== 0) {
-        drawRoundedLiddedEllipse(ex, ey, rx, ry, prof.lidTop, prof.lidBottom, prof.lidTilt, ptCat);
+        drawRoundedLiddedEllipse(ex, ey, rx, ry, prof.lidTop, prof.lidBottom, prof.lidTilt, pt);
       } else {
         const ePts = [];
         for (let i = 0; i < 48; i++) {
           const a = (i / 48) * Math.PI * 2;
           ePts.push([ex + rx * Math.cos(a), ey + ry * Math.sin(a)]);
         }
-        fillPts(ePts, ptCat);
+        fillPts(ePts, pt);
       }
 
-      // Oval pupil with customizable color, emotion-driven dilation/constriction & smooth upward/downward gaze
+      // Stylized pupil with customizable style, color, emotion dilation/constriction & smooth gaze
       ctx.save();
       ctx.clip();
       const pupilBreath = osCfg.eco ? 1 : (1 + Math.sin(tSec * 1.2 + (isRight ? 0.3 : 0)) * 0.025);
@@ -4389,19 +4664,39 @@ function createJsFallbackPip() {
       const pCenterY = pBaseY - faceY * 14 + camPt[1] * 10;
       const pXRaw = pWorldX + (pCenterX - pWorldX) * pupilCenterMix + prof.gazeX * 19;
       const pYRaw = pWorldY + (pCenterY - pWorldY) * pupilCenterMix + prof.gazeY * 16;
-      const pRx = Math.min(rx * 0.84, (customShape === 'cat' ? 14 : 24) * effPupil * dilateRound);
-      const pRy = Math.min(ry * 0.88, (customShape === 'cat' ? Math.min(ry * 0.84, 44) : 35) * effPupil);
+      const slitMode = customPupilStyle === 'slit';
+      let pRx = Math.min(rx * 0.84, (slitMode ? 13.5 : 24) * effPupil * dilateRound);
+      let pRy = Math.min(ry * 0.88, (slitMode ? Math.min(ry * 0.84, 44) : 35) * effPupil);
       const maxDx = Math.max(4, rx - pRx * 0.45);
       const maxDy = Math.max(4, ry - pRy * 0.42);
       const pX = ex + Math.max(-maxDx, Math.min(maxDx, pXRaw - ex));
       const pY = pBaseY + Math.max(-maxDy, Math.min(maxDy, pYRaw - pBaseY));
-      const pPts = [];
-      for (let i = 0; i < 36; i++) {
-        const a = (i / 36) * Math.PI * 2;
-        pPts.push([pX + pRx * Math.cos(a), pY + pRy * Math.sin(a)]);
-      }
       ctx.fillStyle = customPupilColor;
-      fillPts(pPts, ptCat);
+      ctx.strokeStyle = customPupilColor;
+      if (customPupilStyle === 'slit') {
+        const sPts = [
+          ...sampleQuadPts(pX, pY - pRy, pX + pRx * 1.35, pY, pX, pY + pRy, 14),
+          ...sampleQuadPts(pX, pY + pRy, pX - pRx * 1.35, pY, pX, pY - pRy, 14)
+        ];
+        fillPts(sPts, pt);
+      } else if (customPupilStyle === 'star') {
+        const rOut = Math.min(rx * 0.78, ry * 0.82, 29 * effPupil);
+        fillPts(sampleStarPts(pX, pY, rOut, rOut * 0.44, 1, 1, 0), pt);
+      } else if (customPupilStyle === 'heart') {
+        const hSz = Math.min(rx * 0.0185, ry * 0.0195, 0.72 * effPupil);
+        fillPts(sampleHeartPts(pX, pY + 2, hSz), pt);
+      } else if (customPupilStyle === 'spark') {
+        const sx0 = Math.min(rx * 0.76, 28 * effPupil);
+        const sy0 = Math.min(ry * 0.82, 32 * effPupil);
+        fillPts(sample4SparkPts(pX, pY, sx0, sy0, 0.24), pt);
+      } else {
+        const pPts = [];
+        for (let i = 0; i < 36; i++) {
+          const a = (i / 36) * Math.PI * 2;
+          pPts.push([pX + pRx * Math.cos(a), pY + pRy * Math.sin(a)]);
+        }
+        fillPts(pPts, pt);
+      }
       ctx.restore();
 
       drawDecorations(ex, ey, isRight, prof, pt, ry * (1 - prof.lidBottom));
@@ -4448,22 +4743,23 @@ function createJsFallbackPip() {
       const [gx, gy] = warpToBezel(ex, eyBase);
       const profG = getEmotionProfile(activeMood, isRight);
       const closedNow = blink || profG.closedEyes;
-      let openFactor = closedNow ? 0.24 : Math.max(0.28, (profG.sy * (1 - profG.lidTop * 0.45 - profG.lidBottom * 0.35)) * (1 - blinkAmt * 0.72));
-      let glowAlpha = (0.14 + 0.10 * Math.min(1, openFactor)) * (1 - sleepClose * 0.45);
+      let openFactor = closedNow ? 0.24 : Math.max(0.28, (profG.sy * profG.springSy * (1 - profG.lidTop * 0.45 - profG.lidBottom * 0.35)) * (1 - blinkAmt * 0.72));
+      let glowAlpha = (0.14 + 0.10 * Math.min(1, openFactor) + Math.max(0, moodGlowBoost) * 0.14) * (1 - sleepClose * 0.45);
       if (profG.kind === 'charging_bolts') {
         const chp = getChargePhase();
         if (chp.stage !== 'bolts') {
-          openFactor = 0.28;
-          glowAlpha = 0.14;
+          const build = chp.arcCurve || 0;
+          openFactor = 0.24 + 0.10 * build;
+          glowAlpha = 0.14 + 0.09 * build + Math.max(0, moodGlowBoost) * 0.14;
         } else {
-          openFactor = Math.max(0.22, chp.popScale);
-          glowAlpha = 0.12 + 0.18 * chp.popScale;
+          openFactor = Math.max(0.22, chp.popScale * profG.springSy);
+          glowAlpha = 0.12 + 0.18 * chp.popScale + Math.max(0, moodGlowBoost) * 0.18;
         }
       }
       return {
         x: gx,
         y: gy,
-        rx: 52 * profG.sx * scaleX * 1.62,
+        rx: 52 * profG.sx * profG.springSx * scaleX * 1.62,
         ry: 60 * scaleY * (0.48 + 1.08 * openFactor),
         rgb: eyeGlowRgb,
         alpha: glowAlpha
@@ -4587,36 +4883,43 @@ function createJsFallbackPip() {
         ctx.stroke();
       }
     } else if (extraType === 'charging_sparks') {
-      for (let i = 0; i < 4; i++) {
-        const p = (tSec * 0.78 + i * 0.25) % 1;
-        const side = i % 2 === 0 ? -1 : 1;
-        const bx0 = cx + side * (78 + Math.sin(p * Math.PI * 2 + i) * 18);
-        const by0 = cy + 36 - p * 162;
-        const [bx, by] = extraWarp(bx0, by0);
-        const a = Math.sin(p * Math.PI);
+      const chpEx = getChargePhase();
+      const chAlpha = chpEx.stage === 'bolts' ? Math.min(1, Math.max(0, (chpEx.popScale - 0.18) / 0.82) * 1.15) : 0;
+      if (chAlpha > 0.02) {
         ctx.save();
-        ctx.globalAlpha = Math.max(0, Math.min(1, a * 0.95));
-        if (i % 2 === 0) {
-          ctx.fillStyle = '#ffd60a';
-          ctx.beginPath();
-          ctx.moveTo(bx + 3, by - 14);
-          ctx.lineTo(bx - 7, by + 2);
-          ctx.lineTo(bx + 1, by + 2);
-          ctx.lineTo(bx - 3, by + 15);
-          ctx.lineTo(bx + 8, by - 2);
-          ctx.lineTo(bx, by - 2);
-          ctx.closePath();
-          ctx.fill();
-        } else {
-          ctx.fillStyle = acc;
-          fillPts(sampleHeartPts(bx, by, 0.24 + a * 0.08), (x, y) => [x, y]);
+        ctx.globalAlpha = chAlpha;
+        for (let i = 0; i < 4; i++) {
+          const p = (tSec * 0.78 + i * 0.25) % 1;
+          const side = i % 2 === 0 ? -1 : 1;
+          const bx0 = cx + side * (78 + Math.sin(p * Math.PI * 2 + i) * 18);
+          const by0 = cy + 36 - p * 162;
+          const [bx, by] = extraWarp(bx0, by0);
+          const a = Math.sin(p * Math.PI);
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, Math.min(1, a * 0.95 * chAlpha));
+          if (i % 2 === 0) {
+            ctx.fillStyle = '#ffd60a';
+            ctx.beginPath();
+            ctx.moveTo(bx + 3, by - 14);
+            ctx.lineTo(bx - 7, by + 2);
+            ctx.lineTo(bx + 1, by + 2);
+            ctx.lineTo(bx - 3, by + 15);
+            ctx.lineTo(bx + 8, by - 2);
+            ctx.lineTo(bx, by - 2);
+            ctx.closePath();
+            ctx.fill();
+          } else {
+            ctx.fillStyle = acc;
+            fillPts(sampleHeartPts(bx, by, 0.24 + a * 0.08), (x, y) => [x, y]);
+          }
+          ctx.restore();
         }
+        const spS = 0.85 + 0.25 * Math.sin(tSec * 7.5);
+        const [sxC, syC] = extraWarp(cx, cy - 118);
+        ctx.fillStyle = acc;
+        draw4Spark(sxC, syC, 12 * spS, 17 * spS, 0.24, extraWarp);
         ctx.restore();
       }
-      const spS = 0.85 + 0.25 * Math.sin(tSec * 7.5);
-      const [sxC, syC] = extraWarp(cx, cy - 118);
-      ctx.fillStyle = acc;
-      draw4Spark(sxC, syC, 12 * spS, 17 * spS, 0.24, extraWarp);
     }
     if (cozyHeartUntil > tSec && !isSleepState && !st.reaction && st.screen === 'pip') {
       const uH = Math.max(0, Math.min(1, 1 - (cozyHeartUntil - tSec) / 2.4));
@@ -4631,6 +4934,75 @@ function createJsFallbackPip() {
         ctx.globalAlpha = Math.sin(localP * Math.PI) * 0.85;
         ctx.fillStyle = '#ff6b98';
         fillPts(sampleHeartPts(hx, hy, hSize), (a, b) => [a, b]);
+        ctx.restore();
+      }
+    }
+    if (moodParticles.length && !isSleepState) {
+      const pFade = 1 - sleepClose;
+      for (const p of moodParticles) {
+        const u = Math.max(0, Math.min(1, p.age / Math.max(0.05, p.life)));
+        const fadeOut = u < 0.16 ? (u / 0.16) : Math.pow(1 - (u - 0.16) / 0.84, 1.45);
+        const alpha = Math.max(0, Math.min(1, fadeOut * pFade));
+        if (alpha <= 0.01) continue;
+        const pCol = p.col === 'eye' ? color : p.col;
+        const flut = p.flutterAmp ? Math.sin(p.age * p.flutterFreq + p.phase) * p.flutterAmp : 0;
+        const [wx, wy] = extraWarp(cx + p.dx + flut, cy + p.dy);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        if (p.kind === 'ring') {
+          const rad = p.size + (p.maxSize - p.size) * (1 - Math.pow(1 - u, 2.4));
+          ctx.strokeStyle = pCol;
+          ctx.lineWidth = Math.max(1.5, 6.5 * (1 - u));
+          ctx.beginPath();
+          ctx.arc(wx, wy, rad, 0, Math.PI * 2);
+          ctx.stroke();
+        } else if (p.kind === 'ray') {
+          const len = p.size * (1 - u * 0.55);
+          const ca = Math.cos(p.rot), sa = Math.sin(p.rot);
+          const [x2, y2] = extraWarp(cx + p.dx + ca * len, cy + p.dy + sa * len);
+          ctx.strokeStyle = pCol;
+          ctx.lineWidth = Math.max(1.8, 5.2 * (1 - u * 0.65));
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(wx, wy);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+        } else if (p.kind === 'spark4') {
+          const popS = u < 0.22 ? (0.45 + 0.72 * (u / 0.22)) : (1.17 - 0.55 * ((u - 0.22) / 0.78));
+          const rad = Math.max(2, p.size * popS);
+          ctx.translate(wx, wy);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = pCol;
+          draw4Spark(0, 0, rad * 0.78, rad * 1.15, 0.22);
+        } else if (p.kind === 'heart') {
+          const popS = u < 0.20 ? (0.45 + 0.70 * (u / 0.20)) : (1.15 - 0.35 * ((u - 0.20) / 0.80));
+          ctx.translate(wx, wy);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = pCol;
+          fillPts(sampleHeartPts(0, 0, p.size * popS), (a, b) => [a, b]);
+        } else if (p.kind === 'bolt') {
+          const popS = u < 0.20 ? (0.45 + 0.72 * (u / 0.20)) : (1.17 - 0.38 * ((u - 0.20) / 0.80));
+          const bs = p.size * popS;
+          ctx.translate(wx, wy);
+          ctx.rotate(p.rot);
+          ctx.scale(bs, bs);
+          ctx.fillStyle = pCol;
+          ctx.beginPath();
+          ctx.moveTo(3, -14);
+          ctx.lineTo(-7, 2);
+          ctx.lineTo(1, 2);
+          ctx.lineTo(-3, 15);
+          ctx.lineTo(8, -2);
+          ctx.lineTo(0, -2);
+          ctx.closePath();
+          ctx.fill();
+        } else if (p.kind === 'dot') {
+          const rad = Math.max(1.2, p.size * (1 - u * 0.45));
+          ctx.fillStyle = pCol;
+          ctx.beginPath();
+          ctx.arc(wx, wy, rad, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.restore();
       }
     }
@@ -5038,6 +5410,12 @@ function createJsFallbackPip() {
                 store.set('keypet.eyeColor', nextCol);
                 syncEyeUi();
                 notifyParentSync({ eyeColor: nextCol });
+              } else if (r.id === 'pupilStyle') {
+                const styles = PUPIL_STYLES.map(x => x[0]);
+                const nextSt = styles[(styles.indexOf(pupilStyle) + 1) % styles.length];
+                setPupilStyle(nextSt, true, true);
+              } else if (r.id === 'autoPupil') {
+                setAutoPupilStyle(!autoPupilStyle, true);
               } else if (r.id === 'pupilColor') {
                 const curIdx = PUPIL_COLORS.findIndex(c => c.toLowerCase() === String(pupilColor).toLowerCase());
                 const nextCol = PUPIL_COLORS[(curIdx + 1) % PUPIL_COLORS.length];
@@ -5236,6 +5614,7 @@ function createJsFallbackPip() {
         st.energy = Math.min(1, st.energy + 0.12);
         st.love = Math.min(1, st.love + 0.06);
         chargeOverlayUntil = tSec + 3.8;
+        lastChargeSnap = null;
         setReact('charging', 3.8, 'заряжаюсь! ⚡');
         lookTarget = [0, 0.12];
         facePoseTarget = [0, 0.08];
@@ -5286,7 +5665,7 @@ function createJsFallbackPip() {
       st.reaction = '';
       reactLeft = 0;
       wokeSleepyUntil = 0;
-      if (m === 'charging') chargeMoodStart = tSec;
+      if (m === 'charging') { chargeMoodStart = tSec; lastChargeSnap = null; }
       if (m === 'asleep') {
         if (st.screen === 'pip') {
           sleepPip('manual');
@@ -5724,7 +6103,7 @@ function createJsFallbackPip() {
           nextBlinkAt = tSec + 0.12;
           doubleBlinkPending = false;
         }
-      } else if (tSec >= nextBlinkAt) {
+      } else if (tSec >= nextBlinkAt && !(activeMoodNow === 'charging' && (getChargePhase().stage !== 'bolts' || getChargePhase().elapsed < 1.1))) {
         blinkDur = slowBlinkMood ? 0.28 : fastBlinkMood ? 0.17 : 0.21;
         blinkLeft = blinkDur;
         if (Math.random() < 0.24) {
@@ -5926,7 +6305,13 @@ function createJsFallbackPip() {
         : [255, 255, 255];
       let tgtRgb = baseRgb;
       if (animMood === 'charging') {
-        tgtRgb = baseRgb;
+        const chpCol = getChargePhase();
+        const isDefaultWhite = baseRgb[0] === 255 && baseRgb[1] === 255 && baseRgb[2] === 255;
+        if (isDefaultWhite && chpCol.elapsed !== undefined && chpCol.elapsed < 0.56) {
+          tgtRgb = chpCol.elapsed < 0.34 ? [96, 244, 158] : [255, 224, 92];
+        } else {
+          tgtRgb = baseRgb;
+        }
       } else if (animMood === 'shake_happy') {
         const se = Math.max(0, (reactDurTotal || 1.85) - reactLeft);
         tgtRgb = se < 0.28 ? [38, 228, 72] : se < 1.55 ? [255, 214, 10] : baseRgb;
@@ -5947,6 +6332,58 @@ function createJsFallbackPip() {
       const isHeavy = animMood === 'sad' || animMood === 'disappointed' || animMood === 'guilty' || animMood === 'sleepy' || animMood === 'exhausted';
       [emoBuoy, emoBuoyV] = smoothDamp(emoBuoy, emoBuoyV, isBuoy ? 1 : 0, 0.26, dt);
       [emoHeavyY, emoHeavyYV] = smoothDamp(emoHeavyY, emoHeavyYV, isHeavy ? 8.0 : 0, 0.26, dt);
+      const isHappySurprisedPair = (lastAnimMood === 'happy' && animMood === 'surprised') || (lastAnimMood === 'surprised' && animMood === 'happy');
+      const isToCharging = animMood === 'charging' && lastAnimMood !== 'charging';
+      if (isToCharging) {
+        if (st.reaction !== 'charging') chargeMoodStart = tSec;
+        lastChargeSnap = null;
+        chargeBoltPopped = false;
+        blinkLeft = 0; doubleBlinkPending = false;
+        spawnMoodTransitionParticles(lastAnimMood, 'charging', 'burst');
+        moodHopYV += 65;
+        moodGlowBoostV += 1.6;
+        for (let i = 0; i < 2; i++) {
+          const ea = eyeAnim[i];
+          ea.springMorph = true;
+          ea.springPopPending = false;
+          ea.springSxV += 1.5;
+          ea.springSyV -= 2.4;
+        }
+      } else if (isHappySurprisedPair) {
+        spawnMoodTransitionParticles(lastAnimMood, animMood, 'burst');
+        if (animMood === 'surprised') {
+          moodHopYV += 70;
+          moodGlowBoostV += 1.8;
+        } else {
+          moodHopYV += 55;
+          moodGlowBoostV += 1.4;
+        }
+        for (let i = 0; i < 2; i++) {
+          const ea = eyeAnim[i];
+          ea.springMorph = true;
+          ea.springPopPending = true;
+          ea.springSxV += animMood === 'surprised' ? 1.6 : 1.8;
+          ea.springSyV -= animMood === 'surprised' ? 2.2 : 2.6;
+        }
+      }
+      if (animMood === 'charging' && !chargeBoltPopped && getChargePhase().stage === 'bolts') {
+        chargeBoltPopped = true;
+        moodHopYV -= 160;
+        eyeSpreadV += 0.30;
+        moodGlowBoostV += 3.0;
+        for (let i = 0; i < 2; i++) {
+          const ea = eyeAnim[i];
+          ea.springSxV -= 1.8;
+          ea.springSyV += 4.2;
+        }
+        spawnMoodTransitionParticles(lastAnimMood, 'charging', 'pop');
+      }
+      lastAnimMood = animMood;
+
+      [moodHopY, moodHopYV] = springStep(moodHopY, moodHopYV, 0, 4.4, 0.44, dt);
+      [eyeSpread, eyeSpreadV] = springStep(eyeSpread, eyeSpreadV, 0, 4.6, 0.46, dt);
+      [moodGlowBoost, moodGlowBoostV] = springStep(moodGlowBoost, moodGlowBoostV, 0, 3.8, 0.55, dt);
+
       for (let i = 0; i < 2; i++) {
         const ea = eyeAnim[i];
         const tgtP = getEmotionBaseProfile(animMood, i === 1);
@@ -5959,25 +6396,63 @@ function createJsFallbackPip() {
           ea.mood = animMood;
           ea.morph = 0;
           ea.seeded = false;
+          ea.springMorph = isToCharging || animMood === 'charging' || isHappySurprisedPair || ((dispMood === 'happy' && animMood === 'surprised') || (dispMood === 'surprised' && animMood === 'happy'));
+          ea.springPopPending = isHappySurprisedPair || ((dispMood === 'happy' && animMood === 'surprised') || (dispMood === 'surprised' && animMood === 'happy'));
         } else if (ea.morph >= 0.45) {
           ea.mood = animMood;
         }
         if (ea.morph < 1) {
           const prevMorph = ea.morph;
-          ea.morph = Math.min(1, ea.morph + dt / 0.22);
+          const morphDur = ea.springMorph ? 0.27 : 0.22;
+          ea.morph = Math.min(1, ea.morph + dt / morphDur);
           if (prevMorph < 0.45 && ea.morph >= 0.45 && !ea.seeded) {
-            ea.sx = tgtP.sx; ea.sxV = 0;
-            ea.sy = tgtP.sy; ea.syV = 0;
-            ea.lidTop = tgtP.lidTop; ea.lidTopV = 0;
-            ea.lidBottom = tgtP.lidBottom; ea.lidBottomV = 0;
-            ea.lidTilt = tgtP.lidTilt; ea.lidTiltV = 0;
-            ea.gazeX = tgtP.gazeX; ea.gazeXV = 0;
-            ea.gazeY = tgtP.gazeY; ea.gazeYV = 0;
+            if (ea.springMorph) {
+              ea.sx = ea.sx * 0.35 + tgtP.sx * 0.65;
+              ea.sy = ea.sy * 0.35 + tgtP.sy * 0.65;
+              ea.lidTop = tgtP.lidTop;
+              ea.lidBottom = tgtP.lidBottom;
+              ea.lidTilt = tgtP.lidTilt;
+              ea.gazeX = tgtP.gazeX;
+              ea.gazeY = tgtP.gazeY;
+              if (ea.springPopPending) {
+                ea.springPopPending = false;
+                if (animMood === 'surprised') {
+                  ea.springSx = 0.86; ea.springSxV = -1.9;
+                  ea.springSy = 1.16; ea.springSyV = 4.4;
+                  pupilLiveVel[i] -= 2.6;
+                  if (i === 0) {
+                    moodHopY = -3; moodHopYV = -175;
+                    eyeSpread = 0.015; eyeSpreadV = 0.34;
+                    moodGlowBoost = 0.38; moodGlowBoostV = 2.8;
+                    spawnMoodTransitionParticles('happy', 'surprised', 'pop');
+                  }
+                } else if (animMood === 'happy') {
+                  ea.springSx = 1.12; ea.springSxV = 2.8;
+                  ea.springSy = 0.78; ea.springSyV = 3.8;
+                  ea.arcLift = -4; ea.arcLiftV = -95;
+                  if (i === 0) {
+                    moodHopY = -2; moodHopYV = -135;
+                    eyeSpread = -0.01; eyeSpreadV = -0.22;
+                    moodGlowBoost = 0.28; moodGlowBoostV = 2.2;
+                    spawnMoodTransitionParticles('surprised', 'happy', 'pop');
+                  }
+                }
+              }
+            } else {
+              ea.sx = tgtP.sx; ea.sxV = 0;
+              ea.sy = tgtP.sy; ea.syV = 0;
+              ea.lidTop = tgtP.lidTop; ea.lidTopV = 0;
+              ea.lidBottom = tgtP.lidBottom; ea.lidBottomV = 0;
+              ea.lidTilt = tgtP.lidTilt; ea.lidTiltV = 0;
+              ea.gazeX = tgtP.gazeX; ea.gazeXV = 0;
+              ea.gazeY = tgtP.gazeY; ea.gazeYV = 0;
+            }
             ea.seeded = true;
           }
+          if (ea.morph >= 1) ea.springMorph = false;
         }
         const geomTarget = ea.morph < 0.45 ? getEmotionBaseProfile(ea.prevMood, i === 1) : tgtP;
-        const stGeom = 0.19;
+        const stGeom = ea.springMorph ? 0.16 : 0.19;
         [ea.sx, ea.sxV] = smoothDamp(ea.sx, ea.sxV, geomTarget.sx, stGeom, dt);
         [ea.sy, ea.syV] = smoothDamp(ea.sy, ea.syV, geomTarget.sy, stGeom, dt);
         [ea.lidTop, ea.lidTopV] = smoothDamp(ea.lidTop, ea.lidTopV, geomTarget.lidTop, stGeom, dt);
@@ -5987,6 +6462,30 @@ function createJsFallbackPip() {
         [ea.gazeY, ea.gazeYV] = smoothDamp(ea.gazeY, ea.gazeYV, geomTarget.gazeY, stGeom, dt);
         [ea.blush, ea.blushV] = smoothDamp(ea.blush, ea.blushV, tgtP.blush ? 1 : 0, 0.24, dt);
         [ea.bags, ea.bagsV] = smoothDamp(ea.bags, ea.bagsV, tgtP.bags ? 1 : 0, 0.24, dt);
+        [ea.springSx, ea.springSxV] = springStep(ea.springSx, ea.springSxV, 1, 4.9, 0.43, dt);
+        [ea.springSy, ea.springSyV] = springStep(ea.springSy, ea.springSyV, 1, 4.9, 0.43, dt);
+        [ea.arcLift, ea.arcLiftV] = springStep(ea.arcLift, ea.arcLiftV, 0, 4.6, 0.46, dt);
+      }
+      if (st.reaction !== 'charging' && st.mood !== 'charging' && eyeAnim[0].kind !== 'charging_bolts' && (eyeAnim[0].morph >= 0.45 || eyeAnim[0].prevKind !== 'charging_bolts')) {
+        lastChargeSnap = null;
+      }
+
+      for (let i = moodParticles.length - 1; i >= 0; i--) {
+        const p = moodParticles[i];
+        p.age += dt;
+        if (p.age >= p.life) {
+          moodParticles.splice(i, 1);
+          continue;
+        }
+        if (p.drag > 0) {
+          const damp = Math.exp(-p.drag * dt);
+          p.vx *= damp;
+          p.vy *= damp;
+        }
+        p.vy += (p.ay || 0) * dt;
+        p.dx += p.vx * dt;
+        p.dy += p.vy * dt;
+        p.rot += (p.vRot || 0) * dt;
       }
 
       // Periodic autonomous emotion changes driven by Care needs or healthy mood pool
@@ -6010,6 +6509,14 @@ function createJsFallbackPip() {
             nextGazeAt = tSec + 1.4 + Math.random() * 2.2;
           }
           lastMoodAt = tSec;
+        }
+      }
+      if (typeof isAutoPupilStyle === 'function' && isAutoPupilStyle() && !st.asleep && !st.aod && displayOn && !idleBlanked && activeMoodNow !== 'charging') {
+        if (tSec >= nextAutoPupilAt) {
+          if (typeof pickNextAutoPupilStyle === 'function') {
+            pickNextAutoPupilStyle(activeMoodNow);
+          }
+          nextAutoPupilAt = tSec + 6.5 + Math.random() * 5.5;
         }
       }
 
@@ -6490,14 +6997,24 @@ applyOsSettings(osSettings, false);
 const EYE_SHAPES = [
   ['default', 'Обычные'],
   ['retro', 'Точки'],
-  ['stars', 'Звёздочки'],
-  ['cat', 'Кошачьи']
+  ['stars', 'Звёздочки']
 ];
 const VALID_EYE_SHAPES = new Set(EYE_SHAPES.map(x => x[0]));
 const normalizeEyeShape = s => VALID_EYE_SHAPES.has(s) ? s : 'default';
+const PUPIL_STYLES = [
+  ['default', 'Обычные'],
+  ['slit', 'Кошачьи'],
+  ['star', 'Звёздочки'],
+  ['heart', 'Сердечки'],
+  ['spark', 'Искры']
+];
+const VALID_PUPIL_STYLES = new Set(PUPIL_STYLES.map(x => x[0]));
+const normalizePupilStyle = s => VALID_PUPIL_STYLES.has(s) ? s : 'default';
 const EYE_COLORS = ['#ffffff', '#6ee7d2', '#ff5a1f', '#ff5f87', '#ffd60a', '#34c759', '#bf5af2'];
 const PUPIL_COLORS = ['#050609', '#1e293b', '#ff5a1f', '#34c759', '#38bdf8', '#bf5af2', '#ff375f'];
 let eyeShape = normalizeEyeShape(store.get('keypet.eyeShape') || 'default');
+let pupilStyle = normalizePupilStyle(store.get('keypet.pupilStyle') || 'default');
+let autoPupilStyle = store.get('keypet.autoPupilStyle') === '1';
 let eyeColor = store.get('keypet.eyeColor') || '#ffffff';
 let pupilColor = /^#[0-9a-f]{6}$/i.test(store.get('keypet.pupilColor') || '') ? store.get('keypet.pupilColor') : '#050609';
 let eyeGlow = store.get('keypet.eyeGlow') !== '0';
@@ -6564,7 +7081,8 @@ function applyClockCfgLocal(next) {
   };
 }
 
-function getEyeStyle() { return { shape: eyeShape, color: eyeColor, pupilColor, glow: eyeGlow }; }
+function getEyeStyle() { return { shape: eyeShape, color: eyeColor, pupilColor, pupilStyle, autoPupil: autoPupilStyle, glow: eyeGlow }; }
+function isAutoPupilStyle() { return autoPupilStyle; }
 function getMoodIntervalSec() { return moodIntervalSec; }
 function getLookIntervalSec() { return lookIntervalSec; }
 function isMoodRandom() { return moodRandom; }
@@ -6575,6 +7093,8 @@ const eyeColorsEl = document.getElementById('eyeColors');
 const eyePicker = document.getElementById('eyeColorPicker');
 const pupilColorsEl = document.getElementById('pupilColors');
 const pupilPicker = document.getElementById('pupilColorPicker');
+const pupilStylesEl = document.getElementById('pupilStyles');
+const autoPupilBtn = document.getElementById('autoPupilBtn');
 const eyeGlowBtn = document.getElementById('eyeGlowBtn');
 const moodIntervalRange = document.getElementById('moodIntervalRange');
 const moodIntervalOut = document.getElementById('moodIntervalOut');
@@ -6623,6 +7143,13 @@ lookRandomBtn.onclick = () => {
 
 function syncEyeUi() {
   [...eyeShapesEl.children].forEach(b => b.classList.toggle('on', b.dataset.shape === eyeShape));
+  if (pupilStylesEl) {
+    [...pupilStylesEl.children].forEach(b => b.classList.toggle('on', b.dataset.pupilStyle === pupilStyle));
+  }
+  if (autoPupilBtn) {
+    autoPupilBtn.classList.toggle('on', autoPupilStyle);
+    autoPupilBtn.textContent = autoPupilStyle ? 'Сам меняет зрачки: вкл' : 'Сам меняет зрачки: выкл';
+  }
   [...eyeColorsEl.querySelectorAll('button')].forEach(b => {
     b.style.outline = b.dataset.color.toLowerCase() === eyeColor.toLowerCase() ? '2px solid #fff' : 'none';
     b.style.outlineOffset = '2px';
@@ -6641,6 +7168,47 @@ function syncEyeUi() {
   }
 }
 
+function setPupilStyle(nextStyle, manual = true, broadcast = true) {
+  pupilStyle = normalizePupilStyle(nextStyle);
+  store.set('keypet.pupilStyle', pupilStyle);
+  if (manual) {
+    autoPupilStyle = false;
+    store.set('keypet.autoPupilStyle', '0');
+  }
+  if (typeof window._pipOnPupilChange === 'function') window._pipOnPupilChange();
+  syncEyeUi();
+  if (broadcast) {
+    const payload = { pupilStyle };
+    if (manual) payload.autoPupilStyle = false;
+    notifyParentSync(payload);
+  }
+}
+
+function setAutoPupilStyle(on, broadcast = true) {
+  autoPupilStyle = !!on;
+  store.set('keypet.autoPupilStyle', autoPupilStyle ? '1' : '0');
+  if (autoPupilStyle && typeof window._pipScheduleAutoPupil === 'function') {
+    window._pipScheduleAutoPupil(true);
+  }
+  syncEyeUi();
+  if (broadcast) notifyParentSync({ autoPupilStyle });
+}
+
+function pickNextAutoPupilStyle(moodNow) {
+  const all = PUPIL_STYLES.map(x => x[0]);
+  let next = pupilStyle;
+  for (let i = 0; i < 6 && next === pupilStyle; i++) {
+    const r = Math.random();
+    if (moodNow === 'love' && r < 0.45) next = 'heart';
+    else if ((moodNow === 'surprised' || moodNow === 'amazed' || moodNow === 'shocked') && r < 0.50) next = Math.random() < 0.5 ? 'star' : 'spark';
+    else if ((moodNow === 'angry' || moodNow === 'furious' || moodNow === 'suspicious' || moodNow === 'curious') && r < 0.45) next = 'slit';
+    else next = all[Math.floor(Math.random() * all.length)];
+  }
+  if (next !== pupilStyle) {
+    setPupilStyle(next, false, true);
+  }
+}
+
 EYE_SHAPES.forEach(([id, label]) => {
   const b = document.createElement('button');
   b.textContent = label;
@@ -6653,6 +7221,19 @@ EYE_SHAPES.forEach(([id, label]) => {
   };
   eyeShapesEl.append(b);
 });
+
+if (pupilStylesEl) {
+  PUPIL_STYLES.forEach(([id, label]) => {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.dataset.pupilStyle = id;
+    b.onclick = () => setPupilStyle(id, true, true);
+    pupilStylesEl.append(b);
+  });
+}
+if (autoPupilBtn) {
+  autoPupilBtn.onclick = () => setAutoPupilStyle(!autoPupilStyle, true);
+}
 
 EYE_COLORS.forEach(hex => {
   const b = document.createElement('button');
@@ -6707,6 +7288,8 @@ if (eyeGlowBtn) {
 
 addEventListener('storage', e => {
   if (e.key === 'keypet.eyeShape' && e.newValue) { eyeShape = normalizeEyeShape(e.newValue); syncEyeUi(); }
+  if (e.key === 'keypet.pupilStyle' && e.newValue) { pupilStyle = normalizePupilStyle(e.newValue); syncEyeUi(); }
+  if (e.key === 'keypet.autoPupilStyle') { autoPupilStyle = e.newValue === '1'; syncEyeUi(); }
   if (e.key === 'keypet.eyeColor' && e.newValue) { eyeColor = e.newValue; syncEyeUi(); }
   if (e.key === 'keypet.pupilColor' && e.newValue) { pupilColor = e.newValue; syncEyeUi(); }
   if (e.key === 'keypet.eyeGlow') { eyeGlow = e.newValue !== '0'; syncEyeUi(); }
@@ -6739,6 +7322,16 @@ addEventListener('storage', e => {
 addEventListener('message', e => {
   if (e.data && e.data.type === 'pip-eyes') {
     if (e.data.shape) { eyeShape = normalizeEyeShape(e.data.shape); store.set('keypet.eyeShape', eyeShape); }
+    if (e.data.pupilStyle) {
+      pupilStyle = normalizePupilStyle(e.data.pupilStyle);
+      store.set('keypet.pupilStyle', pupilStyle);
+      if (typeof window._pipOnPupilChange === 'function') window._pipOnPupilChange();
+    }
+    if (e.data.autoPupilStyle !== undefined) {
+      autoPupilStyle = !!e.data.autoPupilStyle;
+      store.set('keypet.autoPupilStyle', autoPupilStyle ? '1' : '0');
+      if (autoPupilStyle && typeof window._pipScheduleAutoPupil === 'function') window._pipScheduleAutoPupil(true);
+    }
     if (e.data.color) { eyeColor = e.data.color; store.set('keypet.eyeColor', eyeColor); }
     if (e.data.pupilColor) { pupilColor = e.data.pupilColor; store.set('keypet.pupilColor', pupilColor); }
     const gVal = e.data.glow !== undefined ? e.data.glow : e.data.eyeGlow;
@@ -6907,7 +7500,7 @@ muteBtn.onclick = () => {
 /* ---------- main loop ---------- */
 const readout = document.getElementById('readout'), moodEl = document.getElementById('mood'), reactEl = document.getElementById('reaction');
 const accel = new THREE.Vector3(), viewVec = new THREE.Vector3(), qInv = new THREE.Quaternion(), qPrev = new THREE.Quaternion(), dq = new THREE.Quaternion();
-let last = performance.now(), msCarry = 0, wasmMs = 0, fps = 60, statusAt = 0;
+let last = performance.now(), msCarry = 0, wasmMs = 0, fps = 60, statusAt = 0, lastParentMood = '';
 
 function tick(now) {
   const dt = Math.min((now - last) / 1000, 0.1);
@@ -6973,6 +7566,11 @@ function tick(now) {
   if (now - statusAt > 100) {
     statusAt = now;
     const st = JSON.parse(M.UTF8ToString(M._sim_status()));
+    const curSimMood = st.reaction || st.mood || '';
+    if (curSimMood !== lastParentMood) {
+      lastParentMood = curSimMood;
+      notifyParentSync({ mood: curSimMood });
+    }
     moodEl.textContent = RU[st.mood] || st.mood;
     const rTxt = M._sim_react_text ? M.UTF8ToString(M._sim_react_text()) : '';
     reactEl.textContent = rTxt ? ('↳ ' + rTxt) : (st.reaction ? '↳ ' + (RU[st.reaction] || st.reaction) : '');

@@ -97,8 +97,10 @@ int settings_brightness(void) { return bright; }
 void settings_bright(int pct) { bright = pct < 10 ? 10 : pct > 100 ? 100 : pct, bright_changed = true; }
 
 static int eye_shape_saved = 0;
+static int pupil_style_saved = 0;
 static uint32_t eye_color_saved = 0xFFFFFF;
 static bool rand_look_saved = false;
+static bool auto_pupil_saved = false;
 
 void settings_save(void)
 {
@@ -107,19 +109,23 @@ void settings_save(void)
     uint8_t feat = 0;
     for (int f = 0; f < PIP_F_COUNT && f < 8; f++) feat |= (uint8_t)(pip_feature_on(f) << f);
     int es = pip_eye_shape();
+    int ps = pip_pupil_style();
     uint32_t ec = pip_eye_color();
     bool rl = pip_random_look_on();
+    bool ap = pip_auto_pupil_on();
     nvs_set_i16(h, "power", (int16_t)pip_power_after());
     nvs_set_u8(h, "feat", feat);
     nvs_set_u8(h, "bright", (uint8_t)bright);
     nvs_set_u8(h, "eco", pip_eco_on());
     nvs_set_i8(h, "privacy", (int8_t)phone_privacy());
     nvs_set_u8(h, "eye_shape", (uint8_t)es);
+    nvs_set_u8(h, "pupil_st", (uint8_t)ps);
     nvs_set_u32(h, "eye_color", ec);
     nvs_set_u8(h, "rand_look", rl ? 1 : 0);
+    nvs_set_u8(h, "auto_pup", ap ? 1 : 0);
     nvs_commit(h);
     nvs_close(h);
-    eye_shape_saved = es, eye_color_saved = ec, rand_look_saved = rl;
+    eye_shape_saved = es, pupil_style_saved = ps, eye_color_saved = ec, rand_look_saved = rl, auto_pupil_saved = ap;
 }
 
 static void profile_save(void)
@@ -135,7 +141,7 @@ static void settings_load(void)
     nvs_handle_t h;
     if (nvs_open("keypet", NVS_READONLY, &h) == ESP_OK) {
         int16_t power;
-        uint8_t feat, b, eco, es, rl;
+        uint8_t feat, b, eco, es, ps, rl, ap;
         uint32_t ec;
         size_t n = sizeof profile;
         if (nvs_get_i16(h, "power", &power) == ESP_OK) pip_power(power);
@@ -144,8 +150,10 @@ static void settings_load(void)
         if (nvs_get_u8(h, "bright", &b) == ESP_OK) bright = b < 10 ? 10 : b > 100 ? 100 : b;
         if (nvs_get_u8(h, "eco", &eco) == ESP_OK) pip_eco(eco);
         if (nvs_get_u8(h, "eye_shape", &es) == ESP_OK && es < FACE_SHAPE_COUNT) pip_set_eye_shape(es), eye_shape_saved = es;
+        if (nvs_get_u8(h, "pupil_st", &ps) == ESP_OK && ps < FACE_PUPIL_COUNT) pip_set_pupil_style(ps), pupil_style_saved = ps;
         if (nvs_get_u32(h, "eye_color", &ec) == ESP_OK) pip_set_eye_color(ec), eye_color_saved = ec & 0xFFFFFFu;
         if (nvs_get_u8(h, "rand_look", &rl) == ESP_OK) pip_random_look(rl != 0), rand_look_saved = (rl != 0);
+        if (nvs_get_u8(h, "auto_pup", &ap) == ESP_OK) pip_auto_pupil(ap != 0), auto_pupil_saved = (ap != 0);
         if (nvs_get_blob(h, "profile", &profile, &n) != ESP_OK || n != sizeof profile) n = 0; /* a size of its own: the defaults stay */
         nvs_close(h);
     }
@@ -165,15 +173,19 @@ static void theme_keep(void)
 static void eye_keep(void)
 {
     int es = pip_eye_shape();
+    int ps = pip_pupil_style();
     uint32_t ec = pip_eye_color();
     bool rl = pip_random_look_on();
-    if (es == eye_shape_saved && ec == eye_color_saved && rl == rand_look_saved) return;
+    bool ap = pip_auto_pupil_on();
+    if (es == eye_shape_saved && ps == pupil_style_saved && ec == eye_color_saved && rl == rand_look_saved && ap == auto_pupil_saved) return;
     nvs_handle_t h;
     if (nvs_open("keypet", NVS_READWRITE, &h) != ESP_OK) return;
     if (es != eye_shape_saved) nvs_set_u8(h, "eye_shape", (uint8_t)es);
+    if (ps != pupil_style_saved) nvs_set_u8(h, "pupil_st", (uint8_t)ps);
     if (ec != eye_color_saved) nvs_set_u32(h, "eye_color", ec);
     if (rl != rand_look_saved) nvs_set_u8(h, "rand_look", rl ? 1 : 0);
-    if (nvs_commit(h) == ESP_OK) eye_shape_saved = es, eye_color_saved = ec, rand_look_saved = rl;
+    if (ap != auto_pupil_saved) nvs_set_u8(h, "auto_pup", ap ? 1 : 0);
+    if (nvs_commit(h) == ESP_OK) eye_shape_saved = es, pupil_style_saved = ps, eye_color_saved = ec, rand_look_saved = rl, auto_pupil_saved = ap;
     nvs_close(h);
 }
 

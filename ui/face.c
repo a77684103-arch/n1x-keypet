@@ -119,6 +119,39 @@ static uint16_t mix565(uint16_t a, uint16_t b, float t)
     return (uint16_t)(r << 11 | g << 5 | bl);
 }
 
+/* Additive RGB565 blend with ordered dither for glowing particles and back-halo */
+static inline uint16_t add565(uint16_t dst, uint16_t src, float a, int x, int y)
+{
+    static const float bayer[4][4] = {{0.5f / 16, 8.5f / 16, 2.5f / 16, 10.5f / 16}, {12.5f / 16, 4.5f / 16, 14.5f / 16, 6.5f / 16},
+                                        {3.5f / 16, 11.5f / 16, 1.5f / 16, 9.5f / 16}, {15.5f / 16, 7.5f / 16, 13.5f / 16, 5.5f / 16}};
+    float d = bayer[y & 3][x & 3];
+    int r = ((dst >> 11) & 31) + (int)(((src >> 11) & 31) * a + d);
+    int g = ((dst >> 5) & 63) + (int)(((src >> 5) & 63) * a + d);
+    int b = (dst & 31) + (int)((src & 31) * a + d);
+    return (uint16_t)((r > 31 ? 31 : r) << 11 | (g > 63 ? 63 : g) << 5 | (b > 31 ? 31 : b));
+}
+
+/* Signed distance (negative inside) to normalized 6-vertex lightning bolt (x in -0.43..0.43, y in -0.72..0.72) */
+static inline float bolt_sdf(float px, float py)
+{
+    static const float vx[6] = { 0.1154f, -0.4231f, -0.0385f, -0.1731f,  0.4231f,  0.0385f};
+    static const float vy[6] = {-0.7000f,  0.0667f,  0.0667f,  0.7167f, -0.0667f, -0.0667f};
+    float d = 1e9f;
+    bool inside = false;
+    for (int i = 0, j = 5; i < 6; j = i++) {
+        float ex = vx[j] - vx[i], ey = vy[j] - vy[i];
+        float wx = px - vx[i], wy = py - vy[i];
+        float len2 = ex * ex + ey * ey;
+        float t = clamp01((wx * ex + wy * ey) / len2);
+        float dx = wx - ex * t, dy = wy - ey * t;
+        float d2 = dx * dx + dy * dy;
+        if (d2 < d) d = d2;
+        if ((vy[i] > py) != (vy[j] > py) && px < (vx[j] - vx[i]) * (py - vy[i]) / (vy[j] - vy[i]) + vx[i])
+            inside = !inside;
+    }
+    return (inside ? -1.0f : 1.0f) * sqrt_fast(d);
+}
+
 /* everything about an eye that is the same for every pixel of a frame */
 typedef struct {
     float cr, sr, A, B, C, ext_x, ext_y, a, b;
@@ -129,8 +162,12 @@ typedef struct {
     uint16_t pupil_color;
     float lid, smile, lid_y, lid_n, cut_r, cut_y, taper, grad_hint, inv_ext_y, inv_dd;
     float in_k, lit1_k, lit0_k; /* squared distance thresholds for the fast paths */
-    face_rect_t pupil;          /* screen box the pupil (and its glints, heart, spiral) can touch */
+    face_rect_t pupil;          /* screen box the pupil (and its glints, heart, spiral, bolt) can touch */
     float r_min, inv_A, wb;     /* the silhouette's minor semi-axis (model px), for the per-row spans */
+    bool arc_mode;
+    float arc_L, arc_rad, arc_top, arc_amp;
+    float bolt_a, bolt_rx, bolt_ry, bolt_grad;
+    uint16_t bolt_col;
     face_rect_t r;
 } eye_setup_t;
 
@@ -168,7 +205,9 @@ static void eye_prepare(const face_t *f, const eye_t *e, int w, int h, eye_setup
     v3 t2 = {g.y * t1.z - g.z * t1.y, g.z * t1.x - g.x * t1.z, g.x * t1.y - g.y * t1.x};
     float pw = fmaxf(e->pw, 0.01f), ph = fmaxf(e->ph, 0.01f), prr = (1 - clamp01(e->square)) * fminf(pw, ph);
     float hm = clamp01(e->heart), hs = fmaxf(pw, ph) * 2.1f;
-    uint16_t pupil_color = mix565(f->pupil_color, f->heart_color, hm);
+    uint16_t pupil_color = (f->pupil_style == FACE_PUPIL_HEART && hm <= 0.0f && f->pupil_color == 0)
+                           ? f->heart_color
+                           : mix565(f->pupil_color, f->heart_color, hm);
     s->g = g, s->t1 = t1, s->t2 = t2, s->pw = pw, s->ph = ph, s->prr = prr, s->hm = hm, s->hs = hs, s->inv_hs = 1.0f / hs;
     s->pupil_color = pupil_color;
 
@@ -192,15 +231,51 @@ static void eye_prepare(const face_t *f, const eye_t *e, int w, int h, eye_setup
         float ms = fmaxf(ext_x, ext_y) * 0.96f + pad;
         bx = fmaxf(bx, ms), by = fmaxf(by, ms);
     }
+    s->arc_mode = e->arc > 0.01f;
+    if (s->arc_mode) {
+        float ac = clamp01(e->arc);
+        float sc = fminf(1.35f, fmaxf(0.45f, e->w / 188.0f));
+        s->arc_L = fmaxf(e->w * 0.43f, 6.0f);
+        s->arc_rad = fmaxf(2.0f, (15.5f - 2.0f * ac) * 0.5f * (sc * 0.65f + 0.35f));
+        s->arc_top = ac * -9.0f * sc;
+        s->arc_amp = ac * 38.0f * sc;
+        float lx = s->arc_L + s->arc_rad + 2.5f;
+        float ly_top = fabsf(s->arc_top) + s->arc_rad + 2.5f;
+        float ly_bot = fabsf(s->arc_top + s->arc_amp) + s->arc_rad + 2.5f;
+        float ly = fmaxf(ly_top, ly_bot);
+        bx = lx * fabsf(cr) + ly * fabsf(sr) + 1.0f;
+        by = lx * fabsf(sr) + ly * fabsf(cr) + 1.0f;
+    }
     face_rect_t r = {maxi(0, (int)floorf(e->x - bx)), maxi(0, (int)floorf(e->y - by)),
                      mini(w - 1, (int)ceilf(e->x + bx)), mini(h - 1, (int)ceilf(e->y + by))};
     if (r.x2 - r.x1 >= MAX_W) r.x2 = r.x1 + MAX_W - 1;
     s->r = r;
     s->grad_hint = 1.0f / (fminf(a, b) * 0.5f);
-    /* the pupil's screen box: its outline (with room for the heart) taken onto the ball, through the eye's rotation and
-       scale to the screen, plus the egg taper; a few px of margin keep the antialiasing gradient honest */
-    {
-        float ex = fmaxf(pw, hm > 0 ? hs * 0.6f : 0) + 0.08f, ey = fmaxf(ph, hm > 0 ? hs * 0.6f : 0) + 0.08f;
+    s->bolt_a = e->bolt > 0.01f ? clamp01(e->bolt * 1.15f) : 0.0f;
+    if (s->bolt_a > 0.0f) {
+        float open = clamp01((e->bolt - 0.16f) / 0.84f);
+        float bs = 0.35f + 0.65f * open;
+        s->bolt_rx = fmaxf(ext_x * bs, 6.0f);
+        s->bolt_ry = fmaxf(ext_y * bs, 6.0f);
+        s->bolt_grad = 1.0f / fmaxf(fminf(s->bolt_rx, s->bolt_ry), 4.0f);
+        /* Pick contrasting lightning bolt fill (custom pupil color if far enough from eye ink, else dark/light) */
+        int er = ((f->color >> 11) & 31) << 3, eg = ((f->color >> 5) & 63) << 2, eb = (f->color & 31) << 3;
+        int pr = ((f->pupil_color >> 11) & 31) << 3, pg = ((f->pupil_color >> 5) & 63) << 2, pb = (f->pupil_color & 31) << 3;
+        int dr = er - pr, dg = eg - pg, db = eb - pb;
+        float lum = 0.299f * er + 0.587f * eg + 0.114f * eb;
+        s->bolt_col = (dr * dr + dg * dg + db * db >= 58 * 58) ? f->pupil_color : (lum > 118.0f ? 0x0021 : 0xFFFF);
+        float blx = s->bolt_rx * 0.48f + 4.0f, bly = s->bolt_ry * 0.78f + 4.0f;
+        float bbx = blx * fabsf(cr) + bly * fabsf(sr), bby = blx * fabsf(sr) + bly * fabsf(cr);
+        s->pupil = (face_rect_t){(int)floorf(e->x - bbx), (int)floorf(e->y - bby),
+                                 (int)ceilf(e->x + bbx), (int)ceilf(e->y + bby)};
+        s->pupil_color = s->bolt_col;
+    } else {
+        /* the pupil's screen box: its outline (with room for the heart / stylized pupil) taken onto the ball, through the eye's rotation and
+           scale to the screen, plus the egg taper; a few px of margin keep the antialiasing gradient honest */
+        float pad_p = (f->pupil_style == FACE_PUPIL_HEART || hm > 0) ? hs * 0.62f
+                    : (f->pupil_style == FACE_PUPIL_STAR || f->pupil_style == FACE_PUPIL_SPARK) ? fmaxf(pw, ph) * 1.18f
+                    : (f->pupil_style == FACE_PUPIL_SLIT) ? ph * 1.28f : 0.0f;
+        float ex = fmaxf(pw, pad_p) + 0.08f, ey = fmaxf(ph, pad_p) + 0.08f;
         float minx = 1e9f, miny = 1e9f, maxx = -1e9f, maxy = -1e9f;
         for (int k = 0; k < 24; k++) {
             float t = k * 6.2831853f / 24, ps = cosf(t) * ex, pt = sinf(t) * ey;
@@ -226,9 +301,59 @@ static inline bool span(const eye_setup_t *s, float y, float q, float *x0, float
     return true;
 }
 
+FACE_HOT static inline float pupil_sdf(uint8_t style, float ps, float pt, float pw, float ph, float prr, float hm, float hs, float inv_hs)
+{
+    float pd;
+    switch (style) {
+    case FACE_PUPIL_SLIT: {
+        /* Sharp pointed vertical cat slit via lens intersection of two offset circles */
+        float sw = mn(pw * 0.42f, ph * 0.34f);
+        float sh = ph * 1.24f;
+        float k_off = (sh * sh - sw * sw) / (2.0f * mx(sw, 0.01f));
+        float rad = sw + k_off;
+        float ax = fabsf(ps) + k_off;
+        pd = sqrt_fast(ax * ax + pt * pt) - rad;
+        break;
+    }
+    case FACE_PUPIL_STAR: {
+        float sr = mx(pw, ph) * 1.12f;
+        float inv_sr = 1.0f / mx(sr, 0.02f);
+        float sx = ps * inv_sr, sy = pt * inv_sr;
+        float r_len = sqrt_fast(sx * sx + sy * sy + 1e-8f);
+        float th = fabsf(atan2_fast(sx, -sy));
+        if (th > 1.2566371f) th -= 1.2566371f * (float)(int)(th * 0.79577472f + 0.5f);
+        th = fabsf(th);
+        if (th > 0.62831853f) th = 1.2566371f - th;
+        float px_u = r_len * sin_fast(th), py_u = r_len * sin_fast(1.5707963f - th);
+        float pax = px_u, pay = py_u - 1.0f;
+        float hp = clamp01((pax * 0.2821369f + pay * -0.6116718f) * 2.203888f);
+        float dxe = pax - 0.2821369f * hp, dye = pay + 0.6116718f * hp;
+        float ed = sqrt_fast(dxe * dxe + dye * dye);
+        float sd = (pax * -0.6116718f - pay * 0.2821369f) > 0.0f ? -ed : ed;
+        pd = sd * sr;
+        break;
+    }
+    case FACE_PUPIL_HEART:
+        pd = heart(ps * inv_hs, -pt * inv_hs + 0.5f) * hs;
+        break;
+    case FACE_PUPIL_SPARK: {
+        float rx = mx(pw * 1.12f, 0.02f), ry = mx(ph * 1.06f, 0.02f);
+        float r_mean = mn(rx, ry);
+        float ux = fabsf(ps) / rx, uy = fabsf(pt) / ry;
+        pd = (ux + uy + 1.85f * ux * uy - 0.94f) * r_mean * 0.45f;
+        break;
+    }
+    default:
+        pd = rbox(ps, pt, pw, ph, prr);
+        break;
+    }
+    if (hm > 0 && style != FACE_PUPIL_HEART) pd += (heart(ps * inv_hs, -pt * inv_hs + 0.5f) * hs - pd) * hm;
+    return pd;
+}
+
 /* the pupil's signed distance (ball units) and the nearest catchlight's, at a screen point; false where the ball
    faces away from the pupil (pd is then a stand-in) */
-static inline bool pupil_at(const eye_t *e, const eye_setup_t *s, float X, float Y, float *pd, float *gd)
+static inline bool pupil_at(const face_t *f, const eye_t *e, const eye_setup_t *s, float X, float Y, float *pd, float *gd)
 {
     float sy = Y - e->y, sx = (X - e->x) / (1 + s->taper * sy * s->inv_ext_y);
     float k = 1 - (s->A * sx * sx + 2 * s->B * sx * sy + s->C * sy * sy);
@@ -239,8 +364,7 @@ static inline bool pupil_at(const eye_t *e, const eye_setup_t *s, float X, float
     *pd = 1, *gd = 1;
     if (dot(p, s->g) <= 0) return false;
     float ps = dot(p, s->t1), pt = dot(p, s->t2);
-    *pd = rbox(ps, pt, s->pw, s->ph, s->prr);
-    if (s->hm > 0) *pd += (heart(ps * s->inv_hs, -pt * s->inv_hs + 0.5f) * s->hs - *pd) * s->hm; /* as eye_rows has it */
+    *pd = pupil_sdf(f->pupil_style, ps, pt, s->pw, s->ph, s->prr, s->hm, s->hs, s->inv_hs);
     if (e->glint > 0) {
         float m = mn(s->pw, s->ph) * clamp01(e->glint), ax1 = ps + 0.35f * s->pw, ay1 = pt + 0.38f * s->ph, ax2 = ps - 0.30f * s->pw, ay2 = pt - 0.32f * s->ph;
         *gd = mn(sqrt_fast(ax1 * ax1 + ay1 * ay1) - 0.32f * m, sqrt_fast(ax2 * ax2 + ay2 * ay2) - 0.14f * m);
@@ -283,7 +407,7 @@ FACE_HOT static void eye_rows(const face_t *f, const eye_t *e, const eye_setup_t
     pupil_line_t *lines = band->lines;
     const face_rect_t P = s->pupil;
     const int pbw = (P.x2 - P.x1 + 2) / 2;
-    const bool blocks = e->spiral <= 0 && pbw <= PB_MAX;
+    const bool blocks = e->spiral <= 0 && s->bolt_a <= 0.0f && f->pupil_style == FACE_PUPIL_DEFAULT && pbw <= PB_MAX;
     lines[0].y = lines[1].y = -100000;
 
     const float inv_dd = s->inv_dd;
@@ -346,7 +470,7 @@ FACE_HOT static void eye_rows(const face_t *f, const eye_t *e, const eye_setup_t
                 if (!l) { /* refill the slot that does not hold the other line this row needs */
                     l = lines[0].y == other ? &lines[1] : &lines[0];
                     l->y = want;
-                    for (int b = 0; b <= pbw; b++) l->real[b] = pupil_at(e, s, (float)(P.x1 + 2 * b), (float)want, &l->pd[b], &l->gd[b]);
+                    for (int b = 0; b <= pbw; b++) l->real[b] = pupil_at(f, e, s, (float)(P.x1 + 2 * b), (float)want, &l->pd[b], &l->gd[b]);
                 }
                 if (n == 0) L0 = l; else L1 = l;
             }
@@ -444,37 +568,42 @@ FACE_HOT static void eye_rows(const face_t *f, const eye_t *e, const eye_setup_t
             float shade = 1 - f->shading * 0.24f * (1 - lit);
 
             float pd = 1.0f, ps = 0, pt = 0;
-            bool real = near_pupil && dot(p, g) > 0; /* elsewhere pd is a stand-in: no gradient may be taken from it */
+            bool real = s->bolt_a <= 0.0f && near_pupil && dot(p, g) > 0; /* elsewhere pd is a stand-in: no gradient may be taken from it */
             if (real) {
                 ps = dot(p, t1), pt = dot(p, t2);
-                pd = rbox(ps, pt, pw, ph, prr);
-                if (hm > 0) pd += (heart(ps * inv_hs, -pt * inv_hs + 0.5f) * hs - pd) * hm;
+                pd = pupil_sdf(f->pupil_style, ps, pt, pw, ph, prr, hm, hs, inv_hs);
             }
-            float gl = isnan(left) ? NAN : pd - left, gu = isnan(prev_row[i]) ? NAN : pd - prev_row[i];
-            /* far from the pupil's edge the answer is 0 or 1 without the exact gradient (it is at most 1.42 x the larger step) */
-            float m = isnan(gl) ? (isnan(gu) ? grad_hint : fabsf(gu)) : isnan(gu) ? fabsf(gl) : mx(fabsf(gl), fabsf(gu));
             float grad = -1, pc;
-            if (pd > 0.75f * m) pc = 0;
-            else if (pd < -0.75f * m) pc = 1;
-            else {
-                grad = isnan(gl) ? (isnan(gu) ? grad_hint : fabsf(gu)) : isnan(gu) ? fabsf(gl) : sqrt_fast(gl * gl + gu * gu);
-                float gg = mx(grad, 1e-4f);
-                pc = clamp01(0.5f - pd * rsqrt(gg * gg));
-            }
-            if (pc > 0 && grad < 0 && (e->glint > 0 || e->spiral > 0))
-                grad = isnan(gl) ? (isnan(gu) ? grad_hint : fabsf(gu)) : isnan(gu) ? fabsf(gl) : sqrt_fast(gl * gl + gu * gu);
-            prev_row[i] = left = real ? pd : NAN;
-            if (pc > 0 && e->spiral > 0) { /* two arms winding in, turning with the eye's clock */
-                float ang = atan2_fast(pt, ps), rr_ = sqrt_fast(ps * ps + pt * pt) / mx(pw, ph);
-                float st = sin_fast(2 * ang + rr_ * 14 - e->wob_t * 6);
-                pc *= 1 - clamp01(e->spiral) * clamp01(0.5f + st * 2.5f) * clamp01(rr_ * 3);
-            }
-            if (pc > 0 && e->glint > 0) { /* catchlights stay up-left, toward the light */
-                float m = mn(pw, ph) * clamp01(e->glint), ax1 = ps + 0.35f * pw, ay1 = pt + 0.38f * ph, ax2 = ps - 0.30f * pw, ay2 = pt - 0.32f * ph;
-                float d1 = sqrt_fast(ax1 * ax1 + ay1 * ay1) - 0.32f * m;
-                float d2 = sqrt_fast(ax2 * ax2 + ay2 * ay2) - 0.14f * m;
-                float gg = mx(grad, 1e-4f);
-                pc *= 1 - clamp01(0.5f - mn(d1, d2) * rsqrt(gg * gg));
+            if (s->bolt_a > 0.0f && near_pupil) {
+                float bsd = bolt_sdf(eu / s->bolt_rx, ev / s->bolt_ry);
+                pc = clamp01(0.5f - bsd / s->bolt_grad) * s->bolt_a;
+                prev_row[i] = left = NAN;
+            } else {
+                float gl = isnan(left) ? NAN : pd - left, gu = isnan(prev_row[i]) ? NAN : pd - prev_row[i];
+                /* far from the pupil's edge the answer is 0 or 1 without the exact gradient (it is at most 1.42 x the larger step) */
+                float m = isnan(gl) ? (isnan(gu) ? grad_hint : fabsf(gu)) : isnan(gu) ? fabsf(gl) : mx(fabsf(gl), fabsf(gu));
+                if (pd > 0.75f * m) pc = 0;
+                else if (pd < -0.75f * m) pc = 1;
+                else {
+                    grad = isnan(gl) ? (isnan(gu) ? grad_hint : fabsf(gu)) : isnan(gu) ? fabsf(gl) : sqrt_fast(gl * gl + gu * gu);
+                    float gg = mx(grad, 1e-4f);
+                    pc = clamp01(0.5f - pd * rsqrt(gg * gg));
+                }
+                if (pc > 0 && grad < 0 && (e->glint > 0 || e->spiral > 0))
+                    grad = isnan(gl) ? (isnan(gu) ? grad_hint : fabsf(gu)) : isnan(gu) ? fabsf(gl) : sqrt_fast(gl * gl + gu * gu);
+                prev_row[i] = left = real ? pd : NAN;
+                if (pc > 0 && e->spiral > 0) { /* two arms winding in, turning with the eye's clock */
+                    float ang = atan2_fast(pt, ps), rr_ = sqrt_fast(ps * ps + pt * pt) / mx(pw, ph);
+                    float st = sin_fast(2 * ang + rr_ * 14 - e->wob_t * 6);
+                    pc *= 1 - clamp01(e->spiral) * clamp01(0.5f + st * 2.5f) * clamp01(rr_ * 3);
+                }
+                if (pc > 0 && e->glint > 0) { /* catchlights stay up-left, toward the light */
+                    float m = mn(pw, ph) * clamp01(e->glint), ax1 = ps + 0.35f * pw, ay1 = pt + 0.38f * ph, ax2 = ps - 0.30f * pw, ay2 = pt - 0.32f * ph;
+                    float d1 = sqrt_fast(ax1 * ax1 + ay1 * ay1) - 0.32f * m;
+                    float d2 = sqrt_fast(ax2 * ax2 + ay2 * ay2) - 0.14f * m;
+                    float gg = mx(grad, 1e-4f);
+                    pc *= 1 - clamp01(0.5f - mn(d1, d2) * rsqrt(gg * gg));
+                }
             }
 
             if (plain && cov >= 1 && shade >= 1 && (pc <= 0 || pc >= 1)) { /* the flat inside of the white or the pupil */
@@ -612,7 +741,7 @@ static face_rect_t retro_snap_rect(face_rect_t r, int w, int h)
     };
 }
 
-static inline void retro_sample_eye(const eye_t *e, const eye_setup_t *s, float X, float Y, float *cov_out, float *pc_out)
+static inline void retro_sample_eye(const face_t *f, const eye_t *e, const eye_setup_t *s, float X, float Y, float *cov_out, float *pc_out)
 {
     *cov_out = 0, *pc_out = 0;
     if (X < s->r.x1 || X > s->r.x2 + 1 || Y < s->r.y1 || Y > s->r.y2 + 1) return;
@@ -632,7 +761,7 @@ static inline void retro_sample_eye(const eye_t *e, const eye_setup_t *s, float 
     *cov_out = cov;
     if (X >= s->pupil.x1 && X <= s->pupil.x2 + 1 && Y >= s->pupil.y1 && Y <= s->pupil.y2 + 1) {
         float pd, gd;
-        if (pupil_at(e, s, X, Y, &pd, &gd)) {
+        if (pupil_at(f, e, s, X, Y, &pd, &gd)) {
             float pc = clamp01(0.5f - pd / (s->grad_hint * 1.8f + 1e-4f));
             if (pc > 0 && e->glint > 0) pc *= 1 - clamp01(0.5f - gd / (s->grad_hint * 1.8f + 1e-4f));
             *pc_out = pc;
@@ -640,15 +769,146 @@ static inline void retro_sample_eye(const eye_t *e, const eye_setup_t *s, float 
     }
 }
 
+/* Smooth curved closed charge/sleep arc (capsule SDF along cosine arch, zero pinched ends) */
+FACE_HOT static void arc_eye_rows(const face_t *f, const eye_t *e, const eye_setup_t *s, uint16_t *buf, int w, int y0, int y1)
+{
+    const float cr = s->cr, sr = s->sr, L = s->arc_L, rad = s->arc_rad, top = s->arc_top, amp = s->arc_amp;
+    const float inv_L = 1.0f / L, slope_k = amp * 1.5707963f * inv_L;
+    const bool sw = f->swapped;
+    const uint16_t ink = swap_if(f->color, sw);
+    face_rect_t r = s->r;
+    if (y0 < r.y1) y0 = r.y1;
+    if (y1 > r.y2 + 1) y1 = r.y2 + 1;
+    if (y0 >= y1) return;
+
+    for (int y = y0; y < y1; y++) {
+        float v = y + 0.5f - e->y;
+        for (int x = r.x1; x <= r.x2; x++) {
+            float u = x + 0.5f - e->x;
+            float eu = cr * u + sr * v, ev = -sr * u + cr * v;
+            float aeu = fabsf(eu), d;
+            if (aeu <= L) {
+                float nx = eu * inv_L;
+                float sag = sin_fast((1.0f - fabsf(nx)) * 1.5707963f);
+                float yc = top + amp * sag;
+                float sl = -slope_k * sin_fast(nx * 1.5707963f);
+                d = fabsf(ev - yc) * rsqrt(1.0f + sl * sl) - rad;
+            } else {
+                float dx = aeu - L, dy = ev - top;
+                d = sqrt_fast(dx * dx + dy * dy) - rad;
+            }
+            float cov = clamp01(0.5f - d);
+            if (cov <= 0) continue;
+            buf[y * w + x] = cov >= 1 ? ink : swap_if(pixel(f->color, 0, 1, 0, cov, swap_if(buf[y * w + x], sw), x, y), sw);
+        }
+    }
+}
+
+typedef struct {
+    uint8_t kind;
+    float x, y, size, inv_size, thick, inv_thick, cr, sr, alpha;
+    uint16_t color;
+    face_rect_t r;
+} part_setup_t;
+
 /* one frame: what to clear, what to paint, in which order; shared by the bands */
 typedef struct {
     face_t *f;
     uint16_t *buf;
     int w, h, first, y_start;
-    bool blush;
-    face_rect_t clear[4], retro_dirty;
+    bool blush, has_glow;
+    face_rect_t clear[4], clear_fx, retro_dirty;
     eye_setup_t eye[2];
+    face_rect_t glow_r[2];
+    float glow_irx[2], glow_iry[2];
+    uint16_t glow_col;
+    int n_parts;
+    part_setup_t parts[FACE_MAX_PARTS];
 } frame_t;
+
+/* Soft additive elliptical halo behind active eyes during burst/pop transitions */
+FACE_HOT static void glow_rows(const frame_t *fr, int i, int y0, int y1)
+{
+    const eye_t *e = &fr->f->eye[i];
+    face_rect_t r = fr->glow_r[i];
+    if (r.x2 < r.x1) return;
+    int ys = maxi(r.y1, y0), ye = mini(r.y2 + 1, y1);
+    if (ys >= ye) return;
+    const float cx = e->x, cy = e->y, irx = fr->glow_irx[i], iry = fr->glow_iry[i];
+    const float gstr = clamp01(fr->f->glow) * 0.30f;
+    const uint16_t gcol = fr->glow_col;
+    const bool sw = fr->f->swapped;
+    for (int y = ys; y < ye; y++) {
+        float ny = (y + 0.5f - cy) * iry, ny2 = ny * ny;
+        for (int x = r.x1; x <= r.x2; x++) {
+            float nx = (x + 0.5f - cx) * irx;
+            float rr2 = nx * nx + ny2;
+            if (rr2 >= 1.0f) continue;
+            float f2 = (1.0f - rr2) * (1.0f - rr2);
+            float a = gstr * f2;
+            if (a <= 0.008f) continue;
+            uint16_t dst = swap_if(fr->buf[y * fr->w + x], sw);
+            fr->buf[y * fr->w + x] = swap_if(add565(dst, gcol, a, x, y), sw);
+        }
+    }
+}
+
+/* Additive glowing particles clipped to row band [y0, y1) */
+FACE_HOT static void part_rows(const frame_t *fr, int y0, int y1)
+{
+    const bool sw = fr->f->swapped;
+    const int w = fr->w;
+    for (int k = 0; k < fr->n_parts; k++) {
+        const part_setup_t *p = &fr->parts[k];
+        int ys = maxi(p->r.y1, y0), ye = mini(p->r.y2 + 1, y1);
+        if (ys >= ye || p->r.x2 < p->r.x1) continue;
+        const float px = p->x, py = p->y, cr = p->cr, sr = p->sr;
+        const float sz = p->size, isz = p->inv_size, ith = p->inv_thick, al = p->alpha;
+        const uint8_t kind = p->kind;
+        const uint16_t col = p->color;
+        for (int y = ys; y < ye; y++) {
+            float dy = y + 0.5f - py;
+            for (int x = p->r.x1; x <= p->r.x2; x++) {
+                float dx = x + 0.5f - px;
+                float a = 0.0f;
+                if (kind == FACE_PART_DOT) {
+                    float r = sqrt_fast(dx * dx + dy * dy) * isz;
+                    if (r < 1.0f) {
+                        float u = 1.0f - r;
+                        a = u * u * (0.45f + 0.55f * u);
+                    }
+                } else if (kind == FACE_PART_RING) {
+                    float d = fabsf(sqrt_fast(dx * dx + dy * dy) - sz) * ith;
+                    if (d < 1.0f) a = (1.0f - d) * 0.92f;
+                } else {
+                    float rx = cr * dx + sr * dy, ry = -sr * dx + cr * dy;
+                    if (kind == FACE_PART_SPARK4) {
+                        float arx = fabsf(rx), ary = fabsf(ry);
+                        float d1 = (arx + ary * 3.8f) - sz;
+                        float d2 = (ary + arx * 3.8f) - sz;
+                        float cov = clamp01(0.5f - mn(d1, d2) * 0.25f);
+                        float gr = clamp01(1.0f - sqrt_fast(dx * dx + dy * dy) * isz * 1.25f);
+                        a = mx(cov, gr * gr * 0.45f);
+                    } else if (kind == FACE_PART_RAY) {
+                        float u = fabsf(rx) * isz;
+                        float v = fabsf(ry) * ith;
+                        if (u < 1.0f && v < 1.0f) a = (1.0f - u) * (1.0f - v);
+                    } else if (kind == FACE_PART_HEART) {
+                        float d = heart(rx * isz, 0.48f - ry * isz) * sz;
+                        a = clamp01(0.5f - d);
+                    } else if (kind == FACE_PART_BOLT) {
+                        float d = bolt_sdf(rx * isz, ry * isz) * sz;
+                        a = clamp01(0.5f - d);
+                    }
+                }
+                a *= al;
+                if (a <= 0.008f) continue;
+                uint16_t dst = swap_if(fr->buf[y * w + x], sw);
+                fr->buf[y * w + x] = swap_if(add565(dst, col, a, x, y), sw);
+            }
+        }
+    }
+}
 
 FACE_HOT static void retro_rows(const frame_t *fr, int y0, int y1)
 {
@@ -708,7 +968,7 @@ FACE_HOT static void retro_rows(const frame_t *fr, int y0, int y1)
                 for (int sy = -1; sy <= 1; sy += 2)
                     for (int sx = -1; sx <= 1; sx += 2) {
                         float ec, pc;
-                        retro_sample_eye(e, es, cx + sx * 2.2f, cy + sy * 2.2f, &ec, &pc);
+                        retro_sample_eye(f, e, es, cx + sx * 2.2f, cy + sy * 2.2f, &ec, &pc);
                         csum += ec;
                         psum += ec * pc;
                     }
@@ -748,15 +1008,22 @@ FACE_HOT static void frame_rows(void *ctx, int y0, int y1)
         face_rect_t r = fr->clear[i];
         for (int y = maxi(r.y1, y0); r.x2 >= r.x1 && y <= r.y2 && y < y1; y++) memset(&fr->buf[y * fr->w + r.x1], 0, (r.x2 - r.x1 + 1) * 2);
     }
+    if (fr->clear_fx.x2 >= fr->clear_fx.x1) {
+        face_rect_t r = fr->clear_fx;
+        for (int y = maxi(r.y1, y0); y <= r.y2 && y < y1; y++) memset(&fr->buf[y * fr->w + r.x1], 0, (r.x2 - r.x1 + 1) * 2);
+    }
     PE(4);
     if (fr->f->shape == FACE_SHAPE_RETRO) {
         PS
         retro_rows(fr, y0, y1);
+        if (fr->n_parts > 0) part_rows(fr, y0, y1);
         PE(6);
         return;
     }
     {
     PS
+    if (fr->has_glow)
+        for (int i = 0; i < 2; i++) glow_rows(fr, i, y0, y1);
     if (fr->blush)
         for (int i = 0; i < 2; i++) blush_rows(fr->f, &fr->f->eye[i], fr->buf, fr->w, fr->h, y0, y1);
     PE(5);
@@ -766,9 +1033,11 @@ FACE_HOT static void frame_rows(void *ctx, int y0, int y1)
     bool shaped = fr->f->shape == FACE_SHAPE_HEARTS || fr->f->shape == FACE_SHAPE_STARS;
     for (int n = 0; n < 2; n++) { /* the smaller (farther) eye first, so the near one overlaps it */
         int i = n ? 1 - fr->first : fr->first;
-        if (shaped) shape_eye_rows(fr->f, &fr->f->eye[i], &fr->eye[i], fr->buf, fr->w, y0, y1);
+        if (fr->eye[i].arc_mode) arc_eye_rows(fr->f, &fr->f->eye[i], &fr->eye[i], fr->buf, fr->w, y0, y1);
+        else if (shaped) shape_eye_rows(fr->f, &fr->f->eye[i], &fr->eye[i], fr->buf, fr->w, y0, y1);
         else eye_rows(fr->f, &fr->f->eye[i], &fr->eye[i], fr->buf, fr->w, y0, y1, band);
     }
+    if (fr->n_parts > 0) part_rows(fr, y0, y1);
     PE(6);
     }
 }
@@ -785,7 +1054,9 @@ face_rect_t face_draw(face_t *f, uint16_t *buf, int w, int h)
     fr.blush = f->blush > 0.01f;
     fr.first = f->eye[0].w * f->eye[0].h < f->eye[1].w * f->eye[1].h ? 0 : 1;
     for (int i = 0; i < 4; i++) fr.clear[i] = f->drawn[i], dirty = rect_union(dirty, f->drawn[i]);
-    face_rect_t retro_d = none;
+    fr.clear_fx = f->fx_valid ? f->fx_rect : none;
+    dirty = rect_union(dirty, fr.clear_fx);
+    face_rect_t retro_d = none, new_fx = none;
     for (int i = 0; i < 2; i++) {
         float rx, ry, cx, cy;
         f->drawn[2 + i] = fr.blush ? blush_rect(&f->eye[i], w, h, &rx, &ry, &cx, &cy) : none;
@@ -798,8 +1069,48 @@ face_rect_t face_draw(face_t *f, uint16_t *buf, int w, int h)
             retro_d = rect_union(retro_d, f->drawn[2 + i]);
         }
     }
+    fr.has_glow = f->glow > 0.01f && f->shape != FACE_SHAPE_RETRO;
+    fr.glow_col = f->glow_color ? f->glow_color : f->color;
+    for (int i = 0; i < 2; i++) {
+        fr.glow_r[i] = none;
+        if (!fr.has_glow || fr.eye[i].r.x2 < fr.eye[i].r.x1) continue;
+        float grx = fmaxf(fr.eye[i].arc_mode ? fr.eye[i].arc_L * 1.45f : fr.eye[i].ext_x * 1.48f, 36.0f);
+        float gry = fmaxf(fr.eye[i].arc_mode ? 46.0f : fr.eye[i].ext_y * 1.48f, 36.0f);
+        fr.glow_irx[i] = 1.0f / grx, fr.glow_iry[i] = 1.0f / gry;
+        face_rect_t gr = {maxi(0, (int)floorf(f->eye[i].x - grx)), maxi(0, (int)floorf(f->eye[i].y - gry)),
+                          mini(w - 1, (int)ceilf(f->eye[i].x + grx)), mini(h - 1, (int)ceilf(f->eye[i].y + gry))};
+        if (gr.x2 >= gr.x1 && gr.y2 >= gr.y1) {
+            fr.glow_r[i] = gr;
+            new_fx = rect_union(new_fx, gr);
+        }
+    }
+    int np = 0, pc = mini((int)f->part_count, FACE_MAX_PARTS);
+    for (int k = 0; k < pc; k++) {
+        const face_part_t *p = &f->parts[k];
+        if (p->kind == FACE_PART_NONE || p->alpha <= 0.01f || p->size <= 0.5f) continue;
+        float pad = p->size + (p->kind == FACE_PART_RING ? p->thick : 2.5f) + 2.0f;
+        face_rect_t pr = {maxi(0, (int)floorf(p->x - pad)), maxi(0, (int)floorf(p->y - pad)),
+                          mini(w - 1, (int)ceilf(p->x + pad)), mini(h - 1, (int)ceilf(p->y + pad))};
+        if (pr.x2 < pr.x1 || pr.y2 < pr.y1) continue;
+        part_setup_t *ps = &fr.parts[np++];
+        ps->kind = p->kind;
+        ps->x = p->x, ps->y = p->y;
+        ps->size = p->size, ps->inv_size = 1.0f / p->size;
+        float th = p->thick > 0.5f ? p->thick : 2.2f;
+        ps->thick = th, ps->inv_thick = 1.0f / th;
+        ps->cr = p->rot != 0 ? cosf(p->rot) : 1.0f;
+        ps->sr = p->rot != 0 ? sinf(p->rot) : 0.0f;
+        ps->alpha = clamp01(p->alpha);
+        ps->color = p->color ? p->color : f->color;
+        ps->r = pr;
+        new_fx = rect_union(new_fx, pr);
+    }
+    fr.n_parts = np;
+    f->fx_rect = new_fx;
+    f->fx_valid = (new_fx.x2 >= new_fx.x1 && new_fx.y2 >= new_fx.y1) ? 1 : 0;
     fr.retro_dirty = retro_d;
     for (int i = 0; i < 4; i++) dirty = rect_union(dirty, f->drawn[i]);
+    dirty = rect_union(dirty, new_fx);
     if (dirty.x2 < dirty.x1) return dirty;
     fr.y_start = dirty.y1;
     if (face_parallel) face_parallel(frame_rows, &fr, dirty.y1, dirty.y2 + 1);
