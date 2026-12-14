@@ -12,7 +12,7 @@
    Layout: a sticky rail (Pip, the link, the tabs) beside a wide grid of cards; one column under 900px. */
 :root{
   --bg:#000000; --panel:#111113; --raised:#1b1b1e; --line:#29292d; --text:#efede8; --dim:#99968e;
-  --acc:#ff5a1f; --good:#34c759; --bad:#ff453a;
+  --acc:#ff5a1f; --acc-fg:#000000; --good:#34c759; --bad:#ff453a;
   --mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
   --sans:"IBM Plex Sans",-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
   color-scheme:dark;
@@ -58,11 +58,11 @@ main{min-width:0}
 .card h3{font:600 12px/1 var(--mono);margin:0;color:var(--dim);text-transform:uppercase;letter-spacing:.1em}
 .card h3 b{color:var(--acc);font-weight:600}
 .muted{color:var(--dim);font-size:14px;margin:0}
-.notice{border:1px solid #5a3018;background:#22150e;color:#ffb28f;border-radius:12px;padding:12px 14px;margin:0 0 16px}
+.notice{border:1px solid color-mix(in srgb,var(--acc) 45%,#000);background:color-mix(in srgb,var(--acc) 15%,#000);color:color-mix(in srgb,var(--acc) 42%,#fff);border-radius:12px;padding:12px 14px;margin:0 0 16px}
 
 button{font:600 15px var(--sans);border-radius:12px;padding:10px 16px;border:1px solid var(--line);background:var(--raised);color:var(--text);cursor:pointer;min-height:46px;display:inline-flex;align-items:center;justify-content:center;gap:8px}
 button:hover{border-color:var(--dim)}
-button.main{background:var(--acc);border-color:var(--acc);color:#000}
+button.main{background:var(--acc);border-color:var(--acc);color:var(--acc-fg)}
 button.main:hover{filter:brightness(1.08)}
 button:disabled{opacity:.45;cursor:default}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
@@ -92,7 +92,7 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 .range input[type=range]:disabled{opacity:.35;cursor:not-allowed}
 .range output{font:600 14px var(--mono);min-width:54px;text-align:right;font-variant-numeric:tabular-nums}
 .range .rnd-btn{min-height:32px;padding:5px 10px;font-size:12px;border-radius:8px;flex:0 0 auto}
-.range .rnd-btn.on{background:var(--acc);border-color:var(--acc);color:#000}
+.range .rnd-btn.on{background:var(--acc);border-color:var(--acc);color:var(--acc-fg)}
 .toggles{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}
 .toggle{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
 .toggle small{display:block;color:var(--dim);font-size:13px;line-height:1.35}
@@ -107,7 +107,7 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 /* flashing: three steps across, then the button and the bar */
 .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;counter-reset:s;margin:0;padding:0;list-style:none}
 .steps li{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;counter-increment:s}
-.steps li:before{content:counter(s);display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--acc);color:#000;font:600 15px var(--mono);margin-bottom:10px}
+.steps li:before{content:counter(s);display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--acc);color:var(--acc-fg);font:600 15px var(--mono);margin-bottom:10px}
 .steps b{display:block;margin-bottom:2px}
 .flashbox{display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px;align-items:center}
 .bar{height:10px;background:#222225;border-radius:5px;overflow:hidden}
@@ -228,7 +228,13 @@ details p{margin:8px 0 0}
           <div><label for="bright">Яркость</label>
             <div class="range"><input type="range" id="bright" min="10" max="100" step="5" value="80"><output id="brightOut">80%</output></div></div>
           <div><label for="theme">Оформление</label>
-            <select id="theme"><option value="1">Приборка — строгое, с оранжевым</option><option value="3">Диагностика — ретро-терминал</option><option value="4">Nothing OS — матрица точек</option></select></div>
+            <select id="theme"><option value="1">Приборка — строгое, с акцентом</option><option value="3">Диагностика — ретро-терминал</option><option value="4">Nothing OS — матрица точек</option></select></div>
+          <div><label for="uiColorInput">Цвет интерфейса</label>
+            <div class="row" style="gap:8px;min-height:40px">
+              <div id="panelUiSwatches" class="row" style="gap:6px"></div>
+              <input type="color" id="uiColorInput" value="#ff5a1f" style="width:42px;height:36px;padding:2px;background:#0d0d0f;border:1px solid var(--line);border-radius:8px;cursor:pointer;">
+            </div>
+          </div>
         </div>
 
         <div class="card">
@@ -264,6 +270,17 @@ details p{margin:8px 0 0}
                     <input type="color" id="eyeColorInput" value="#ffffff" style="width:42px;height:36px;padding:2px;background:#0d0d0f;border:1px solid var(--line);border-radius:8px;cursor:pointer;">
                   </div>
                 </div>
+              </div>
+              <div style="margin-top:12px">
+                <label for="pupilColorInput">Цвет зрачков</label>
+                <div class="row" style="gap:8px;min-height:40px">
+                  <div id="panelPupilSwatches" class="row" style="gap:6px"></div>
+                  <input type="color" id="pupilColorInput" value="#050609" style="width:42px;height:36px;padding:2px;background:#0d0d0f;border:1px solid var(--line);border-radius:8px;cursor:pointer;">
+                </div>
+              </div>
+              <div class="toggle" style="margin-top:12px">
+                <div><label for="eyeGlowToggle" style="margin:0;color:var(--text);font-size:15px;font-weight:500">Неоновое свечение</label><small>Мягкая подсветка позади глаз Пипа</small></div>
+                <label class="switch"><input type="checkbox" id="eyeGlowToggle" checked><span></span></label>
               </div>
               <div style="margin-top:12px">
                 <label for="moodIntervalInput">Смена эмоции каждые</label>
@@ -571,8 +588,10 @@ function readLocalSettings() {
       for (const [f] of FEATS) if (f in rawF) feats[f] = !!rawF[f];
     }
   } catch {}
+  const rawUi = localStorage.getItem('keypet.uiColor');
   return {
     theme: [1, 3, 4].includes(num('keypet.theme', 1)) ? num('keypet.theme', 1) : 1,
+    uiColor: /^#[0-9a-f]{6}$/i.test(rawUi || '') ? rawUi : '#ff5a1f',
     power: [15, 30, 60, 120, 300, 0].includes(num('keypet.power', 30)) ? num('keypet.power', 30) : 30,
     bright: Math.max(10, Math.min(100, num('keypet.bright', 80))),
     eco: localStorage.getItem('keypet.eco') === '1',
@@ -596,6 +615,7 @@ function collectFeatsFromUi() {
 function syncAllOsSettingsToSim(saveLocal = true) {
   const tv = Number($('theme').value);
   const theme = [1, 3, 4].includes(tv) ? tv : 1;
+  const uiColor = curUiColor || '#ff5a1f';
   const power = Number($('power').value);
   const bright = Math.max(10, Math.min(100, Number($('bright').value) || 80));
   const eco = !!$('eco').checked;
@@ -604,6 +624,7 @@ function syncAllOsSettingsToSim(saveLocal = true) {
   const feats = collectFeatsFromUi();
   if (saveLocal) {
     localStorage.setItem('keypet.theme', String(theme));
+    localStorage.setItem('keypet.uiColor', uiColor);
     localStorage.setItem('keypet.power', String(power));
     localStorage.setItem('keypet.bright', String(bright));
     localStorage.setItem('keypet.eco', eco ? '1' : '0');
@@ -611,11 +632,12 @@ function syncAllOsSettingsToSim(saveLocal = true) {
     localStorage.setItem('keypet.qrLinks', JSON.stringify(links));
     localStorage.setItem('keypet.feats', JSON.stringify(feats));
   }
-  postToSim({ type: 'pip-os-settings', theme, power, bright, eco, privacy, links, feats });
+  postToSim({ type: 'pip-os-settings', theme, uiColor, power, bright, eco, privacy, links, feats });
 }
 function applyLocalSettingsToUi() {
   const s = readLocalSettings();
   $('theme').value = String(s.theme);
+  if (typeof applyUiColor === 'function') applyUiColor(s.uiColor, false);
   $('power').value = String(s.power);
   $('bright').value = String(s.bright);
   $('brightOut').textContent = s.bright + '%';
@@ -688,14 +710,37 @@ $('feats').onchange = e => { syncAllOsSettingsToSim(true); send(`feat ${e.target
 
 /* ---------- Eye customization (synced with 3D simulator) ---------- */
 const EYE_PRESETS = ['#ffffff', '#6ee7d2', '#ff5a1f', '#ff5f87', '#ffd60a', '#34c759', '#bf5af2'];
+const PUPIL_PRESETS = ['#050609', '#1e293b', '#ff5a1f', '#34c759', '#38bdf8', '#bf5af2', '#ff375f'];
+const UI_PRESETS = ['#ff5a1f', '#38bdf8', '#34c759', '#bf5af2', '#ff375f', '#ffd60a', '#ffffff'];
 const VALID_EYE_SHAPES = new Set(['default', 'retro', 'stars', 'cat']);
 const normalizeEyeShape = s => VALID_EYE_SHAPES.has(s) ? s : 'default';
 let curEyeShape = normalizeEyeShape(localStorage.getItem('keypet.eyeShape') || 'default');
 let curEyeColor = localStorage.getItem('keypet.eyeColor') || '#ffffff';
+let curPupilColor = /^#[0-9a-f]{6}$/i.test(localStorage.getItem('keypet.pupilColor') || '') ? localStorage.getItem('keypet.pupilColor') : '#050609';
+let curEyeGlow = localStorage.getItem('keypet.eyeGlow') !== '0';
+let curUiColor = /^#[0-9a-f]{6}$/i.test(localStorage.getItem('keypet.uiColor') || '') ? localStorage.getItem('keypet.uiColor') : '#ff5a1f';
 let curMoodIntervalSec = Math.max(1, Math.min(30, Number(localStorage.getItem('keypet.moodIntervalSec')) || 5));
 let curLookIntervalSec = Math.max(1, Math.min(30, Number(localStorage.getItem('keypet.lookIntervalSec')) || 2));
 let curMoodRandom = localStorage.getItem('keypet.moodRandom') === '1';
 let curLookRandom = localStorage.getItem('keypet.lookRandom') === '1';
+
+function applyUiColor(col, broadcast = true) {
+  curUiColor = /^#[0-9a-f]{6}$/i.test(col || '') ? col : '#ff5a1f';
+  localStorage.setItem('keypet.uiColor', curUiColor);
+  const r = parseInt(curUiColor.slice(1, 3), 16), g = parseInt(curUiColor.slice(3, 5), 16), b = parseInt(curUiColor.slice(5, 7), 16);
+  const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+  document.documentElement.style.setProperty('--acc', curUiColor);
+  document.documentElement.style.setProperty('--acc-fg', lum > 118 ? '#000000' : '#ffffff');
+  if ($('uiColorInput')) $('uiColorInput').value = curUiColor;
+  if ($('panelUiSwatches')) {
+    [...$('panelUiSwatches').children].forEach(btn => {
+      btn.style.outline = btn.dataset.color.toLowerCase() === curUiColor.toLowerCase() ? '2px solid #fff' : 'none';
+      btn.style.outlineOffset = '2px';
+    });
+  }
+  if (typeof drawClockPreview === 'function') drawClockPreview();
+  if (broadcast) postToSim({ type: 'pip-os-settings', uiColor: curUiColor });
+}
 
 function drawEyePreview() {
   const canvas = $('eyePreview');
@@ -716,54 +761,110 @@ function drawEyePreview() {
     }
   }
 
+  const parseGlowRgb = col => {
+    let h = (col || '#ffffff').trim();
+    if (h.startsWith('#')) h = h.slice(1);
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    if (/^[0-9a-f]{6}$/i.test(h)) {
+      return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+    }
+    return [255, 255, 255];
+  };
+  const glowRgb = parseGlowRgb(curEyeColor);
+  const drawGlow = ex => {
+    if (!curEyeGlow || typeof ctx.createRadialGradient !== 'function') return;
+    const ey = H / 2;
+    const rxG = curEyeShape === 'stars' ? 40 : 38;
+    const ryG = curEyeShape === 'stars' ? 40 : 44;
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    ctx.translate(ex, ey);
+    ctx.scale(1, ryG / rxG);
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rxG);
+    g.addColorStop(0, `rgba(${glowRgb[0]},${glowRgb[1]},${glowRgb[2]},0.24)`);
+    g.addColorStop(0.38, `rgba(${glowRgb[0]},${glowRgb[1]},${glowRgb[2]},0.11)`);
+    g.addColorStop(0.72, `rgba(${glowRgb[0]},${glowRgb[1]},${glowRgb[2]},0.03)`);
+    g.addColorStop(1, `rgba(${glowRgb[0]},${glowRgb[1]},${glowRgb[2]},0)`);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, 0, rxG, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  };
+  if (curEyeGlow) {
+    drawGlow(W / 2 - 30);
+    drawGlow(W / 2 + 30);
+  }
+
   const drawOne = (ex, isRight) => {
     const ey = H / 2;
     if (curEyeShape === 'stars') {
       ctx.save(); ctx.translate(ex, ey);
       ctx.beginPath();
       for (let i = 0; i < 10; i++) {
-        const r = i % 2 === 0 ? 22 : 9.5;
+        const r = i % 2 === 0 ? 25 : 11;
         const a = -Math.PI / 2 + i * Math.PI / 5;
         if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
         else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
       }
       ctx.closePath(); ctx.fill(); ctx.restore();
     } else if (curEyeShape === 'retro') {
-      const step = 5, sx = Math.round((ex - 20) / step) * step, sy = Math.round((ey - 22) / step) * step;
-      for (let y = sy; y <= sy + 44; y += step) {
-        for (let x = sx; x <= sx + 40; x += step) {
-          const dx = (x - ex) / 19, dy = (y - ey) / 21;
+      const step = 5, sx = Math.round((ex - 24) / step) * step, sy = Math.round((ey - 27) / step) * step;
+      for (let y = sy; y <= sy + 54; y += step) {
+        for (let x = sx; x <= sx + 48; x += step) {
+          const dx = (x - ex) / 23, dy = (y - ey) / 26;
           if (dx * dx + dy * dy > 1) continue;
-          ctx.fillStyle = curEyeColor;
-          ctx.beginPath(); ctx.arc(x, y, 1.85, 0, Math.PI * 2); ctx.fill();
+          const pdx = (x - ex) / 10.2, pdy = (y - ey) / 15;
+          const inPupil = pdx * pdx + pdy * pdy <= 1;
+          if (inPupil && curPupilColor.toLowerCase() === '#050609') continue;
+          ctx.fillStyle = inPupil ? curPupilColor : curEyeColor;
+          ctx.beginPath(); ctx.arc(x, y, 1.95, 0, Math.PI * 2); ctx.fill();
         }
       }
     } else if (curEyeShape === 'cat') {
       ctx.save(); ctx.translate(ex, ey); ctx.rotate(isRight ? -0.18 : 0.18);
-      ctx.beginPath(); ctx.ellipse(0, 0, 18, 22, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = curEyeColor;
+      ctx.beginPath(); ctx.ellipse(0, 0, 22, 27, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = curPupilColor;
+      ctx.beginPath(); ctx.ellipse(0, 0, 6.2, 18, 0, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
     } else {
-      ctx.beginPath(); ctx.ellipse(ex, ey, 19, 21, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = curEyeColor;
+      ctx.beginPath(); ctx.ellipse(ex, ey, 23, 26, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = curPupilColor;
+      ctx.beginPath(); ctx.ellipse(ex, ey, 10.4, 15.2, 0, 0, Math.PI * 2); ctx.fill();
     }
   };
-  drawOne(W / 2 - 27, false);
-  drawOne(W / 2 + 27, true);
+  drawOne(W / 2 - 30, false);
+  drawOne(W / 2 + 30, true);
 }
 
-function applyEyeStyle(shape, color, broadcast = true) {
+function applyEyeStyle(shape, color, pupilCol = curPupilColor, broadcast = true, glow = curEyeGlow) {
   shape = normalizeEyeShape(shape);
   curEyeShape = shape;
   curEyeColor = color;
+  curPupilColor = /^#[0-9a-f]{6}$/i.test(pupilCol || '') ? pupilCol : '#050609';
+  curEyeGlow = glow !== undefined ? !!glow : curEyeGlow;
   localStorage.setItem('keypet.eyeShape', shape);
   localStorage.setItem('keypet.eyeColor', color);
+  localStorage.setItem('keypet.pupilColor', curPupilColor);
+  localStorage.setItem('keypet.eyeGlow', curEyeGlow ? '1' : '0');
   $('eyeShapeSelect').value = shape;
   $('eyeColorInput').value = /^#[0-9a-f]{6}$/i.test(color) ? color : '#ffffff';
   [...$('panelEyeSwatches').children].forEach(b => {
     b.style.outline = b.dataset.color.toLowerCase() === color.toLowerCase() ? '2px solid #fff' : 'none';
     b.style.outlineOffset = '2px';
   });
+  if ($('pupilColorInput')) $('pupilColorInput').value = curPupilColor;
+  if ($('panelPupilSwatches')) {
+    [...$('panelPupilSwatches').children].forEach(b => {
+      b.style.outline = b.dataset.color.toLowerCase() === curPupilColor.toLowerCase() ? '2px solid #fff' : 'none';
+      b.style.outlineOffset = '2px';
+    });
+  }
+  if ($('eyeGlowToggle')) $('eyeGlowToggle').checked = curEyeGlow;
   drawEyePreview();
-  if (broadcast) postToSim({ type: 'pip-eyes', shape, color });
+  if (broadcast) postToSim({ type: 'pip-eyes', shape, color, pupilColor: curPupilColor, glow: curEyeGlow });
 }
 
 EYE_PRESETS.forEach(hex => {
@@ -772,11 +873,32 @@ EYE_PRESETS.forEach(hex => {
   b.dataset.color = hex;
   b.title = hex;
   b.style.cssText = `width:26px;height:26px;min-height:26px;padding:0;border-radius:50%;background:${hex};border:1px solid var(--line);`;
-  b.onclick = () => applyEyeStyle(curEyeShape, hex);
+  b.onclick = () => applyEyeStyle(curEyeShape, hex, curPupilColor, true, curEyeGlow);
   $('panelEyeSwatches').append(b);
 });
-$('eyeShapeSelect').onchange = e => applyEyeStyle(e.target.value, curEyeColor);
-$('eyeColorInput').oninput = e => applyEyeStyle(curEyeShape, e.target.value);
+PUPIL_PRESETS.forEach(hex => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.dataset.color = hex;
+  b.title = hex;
+  b.style.cssText = `width:26px;height:26px;min-height:26px;padding:0;border-radius:50%;background:${hex};border:1px solid #4c5060;`;
+  b.onclick = () => applyEyeStyle(curEyeShape, curEyeColor, hex, true, curEyeGlow);
+  if ($('panelPupilSwatches')) $('panelPupilSwatches').append(b);
+});
+UI_PRESETS.forEach(hex => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.dataset.color = hex;
+  b.title = hex;
+  b.style.cssText = `width:26px;height:26px;min-height:26px;padding:0;border-radius:50%;background:${hex};border:1px solid #4c5060;`;
+  b.onclick = () => applyUiColor(hex);
+  if ($('panelUiSwatches')) $('panelUiSwatches').append(b);
+});
+$('eyeShapeSelect').onchange = e => applyEyeStyle(e.target.value, curEyeColor, curPupilColor, true, curEyeGlow);
+$('eyeColorInput').oninput = e => applyEyeStyle(curEyeShape, e.target.value, curPupilColor, true, curEyeGlow);
+if ($('pupilColorInput')) $('pupilColorInput').oninput = e => applyEyeStyle(curEyeShape, curEyeColor, e.target.value, true, curEyeGlow);
+if ($('eyeGlowToggle')) $('eyeGlowToggle').onchange = e => applyEyeStyle(curEyeShape, curEyeColor, curPupilColor, true, !!e.target.checked);
+if ($('uiColorInput')) $('uiColorInput').oninput = e => applyUiColor(e.target.value);
 function applyMoodInterval(sec, broadcast = true) {
   curMoodIntervalSec = Math.max(1, Math.min(30, Number(sec) || 5));
   localStorage.setItem('keypet.moodIntervalSec', String(curMoodIntervalSec));
@@ -813,6 +935,9 @@ $('moodRandomBtn').onclick = () => applyMoodRandom(!curMoodRandom);
 $('lookRandomBtn').onclick = () => applyLookRandom(!curLookRandom);
 function handleIncomingOsSettings(d) {
   if (!d || typeof d !== 'object') return;
+  if (typeof d.uiColor === 'string' && /^#[0-9a-f]{6}$/i.test(d.uiColor)) {
+    applyUiColor(d.uiColor, false);
+  }
   if (d.theme === 1 || d.theme === 3 || d.theme === 4) {
     $('theme').value = String(d.theme);
     localStorage.setItem('keypet.theme', String(d.theme));
@@ -926,7 +1051,9 @@ function drawClockPreview() {
   const p = getClockTimeParts(Date.now(), cfg);
   const col = cfg.color || '#ffffff';
   const themeVal = Number($('theme')?.value);
-  const acc = themeVal === 3 ? '#34c759' : '#ff5a1f';
+  const uiAcc = /^#[0-9a-f]{6}$/i.test(curUiColor || '') ? curUiColor : '#ff5a1f';
+  const acc = (themeVal === 3 && uiAcc.toLowerCase() === '#ff5a1f') ? '#34c759' : uiAcc;
+  const accSoft = `rgba(${parseInt(acc.slice(1,3),16)},${parseInt(acc.slice(3,5),16)},${parseInt(acc.slice(5,7),16)},0.45)`;
   if (themeVal === 4) {
     ctx.fillStyle = 'rgba(255,255,255,0.08)';
     for (let y = 6; y < H; y += 7) {
@@ -942,7 +1069,7 @@ function drawClockPreview() {
   const drawBatMini = (bx, by) => {
     if (!cfg.showBat) return;
     ctx.fillStyle = '#000';
-    ctx.strokeStyle = 'rgba(255,90,31,0.45)'; ctx.lineWidth = 0.8;
+    ctx.strokeStyle = accSoft; ctx.lineWidth = 0.8;
     ctx.beginPath(); ctx.roundRect(bx - 22, by - 7, 44, 14, 7); ctx.fill(); ctx.stroke();
     ctx.strokeStyle = acc; ctx.lineWidth = 1;
     ctx.strokeRect(bx - 16, by - 3.5, 11, 7);
@@ -960,7 +1087,7 @@ function drawClockPreview() {
     ctx.save();
     const w = Math.max(44, 24 + label.length * 5.2);
     ctx.fillStyle = '#000';
-    ctx.strokeStyle = 'rgba(255,90,31,0.45)'; ctx.lineWidth = 0.8;
+    ctx.strokeStyle = accSoft; ctx.lineWidth = 0.8;
     ctx.beginPath(); ctx.roundRect(sx - w / 2, sy - 7, w, 14, 7); ctx.fill(); ctx.stroke();
     ctx.fillStyle = acc;
     ctx.beginPath(); ctx.ellipse(sx - w / 2 + 10, sy - 1.5, 2, 3, -0.2, 0, Math.PI * 2); ctx.fill();
@@ -1139,7 +1266,9 @@ addEventListener('message', e => {
   const d = e.data;
   if (!d || typeof d !== 'object') return;
   if (d.type === 'pip-sim-sync') {
-    if (d.eyeShape || d.eyeColor) applyEyeStyle(d.eyeShape || curEyeShape, d.eyeColor || curEyeColor, false);
+    if (d.eyeShape || d.eyeColor || d.pupilColor || d.eyeGlow !== undefined) {
+      applyEyeStyle(d.eyeShape || curEyeShape, d.eyeColor || curEyeColor, d.pupilColor || curPupilColor, false, d.eyeGlow !== undefined ? d.eyeGlow : curEyeGlow);
+    }
     if (d.moodIntervalSec != null) applyMoodInterval(d.moodIntervalSec, false);
     if (d.lookIntervalSec != null) applyLookInterval(d.lookIntervalSec, false);
     if (d.moodRandom != null) applyMoodRandom(d.moodRandom, false);
@@ -1154,8 +1283,11 @@ addEventListener('message', e => {
   }
 });
 addEventListener('storage', e => {
-  if (e.key === 'keypet.eyeShape' && e.newValue) applyEyeStyle(e.newValue, curEyeColor, false);
-  if (e.key === 'keypet.eyeColor' && e.newValue) applyEyeStyle(curEyeShape, e.newValue, false);
+  if (e.key === 'keypet.eyeShape' && e.newValue) applyEyeStyle(e.newValue, curEyeColor, curPupilColor, false, curEyeGlow);
+  if (e.key === 'keypet.eyeColor' && e.newValue) applyEyeStyle(curEyeShape, e.newValue, curPupilColor, false, curEyeGlow);
+  if (e.key === 'keypet.pupilColor' && e.newValue) applyEyeStyle(curEyeShape, curEyeColor, e.newValue, false, curEyeGlow);
+  if (e.key === 'keypet.eyeGlow') applyEyeStyle(curEyeShape, curEyeColor, curPupilColor, false, e.newValue !== '0');
+  if (e.key === 'keypet.uiColor' && e.newValue) applyUiColor(e.newValue, false);
   if (e.key === 'keypet.moodIntervalSec' && e.newValue) applyMoodInterval(e.newValue, false);
   if (e.key === 'keypet.lookIntervalSec' && e.newValue) applyLookInterval(e.newValue, false);
   if (e.key === 'keypet.moodRandom') applyMoodRandom(e.newValue === '1', false);
@@ -1168,18 +1300,20 @@ addEventListener('storage', e => {
   if (['keypet.clockTz', 'keypet.clockStyle', 'keypet.clockColor', 'keypet.clock24h', 'keypet.clockShowSec', 'keypet.clockShowDate', 'keypet.clockShowBat', 'keypet.clockShowSteps'].includes(e.key)) {
     applyClockCfg(readClockCfg(), false);
   }
-  if (['keypet.theme', 'keypet.power', 'keypet.bright', 'keypet.eco', 'keypet.privacy', 'keypet.qrLinks', 'keypet.feats'].includes(e.key)) {
+  if (['keypet.theme', 'keypet.uiColor', 'keypet.power', 'keypet.bright', 'keypet.eco', 'keypet.privacy', 'keypet.qrLinks', 'keypet.feats'].includes(e.key)) {
     applyLocalSettingsToUi();
   }
 });
-applyEyeStyle(curEyeShape, curEyeColor);
+applyUiColor(curUiColor, false);
+applyEyeStyle(curEyeShape, curEyeColor, curPupilColor, true, curEyeGlow);
 applyMoodInterval(curMoodIntervalSec);
 applyLookInterval(curLookIntervalSec);
 applyClockCfg(curClockCfg);
 
 /* ---------- tabs ---------- */
 $('simFrame').addEventListener('load', () => {
-  applyEyeStyle(curEyeShape, curEyeColor);
+  applyUiColor(curUiColor, true);
+  applyEyeStyle(curEyeShape, curEyeColor, curPupilColor, true, curEyeGlow);
   applyMoodInterval(curMoodIntervalSec);
   applyLookInterval(curLookIntervalSec);
   applyClockCfg(curClockCfg);

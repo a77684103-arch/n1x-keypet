@@ -9,7 +9,8 @@
 <style>
   :root {
     --bg: #000000; --panel: #141416; --line: #27272c; --btn: #1c1c20; --btn-hover: #26262b;
-    --text: #ededf2; --dim: #8e8e96; --accent: #ff5a1f; --warn: #ff453a;
+    --text: #ededf2; --dim: #8e8e96; --accent: #ff5a1f; --accent-fg: #0b0c0e;
+    --accent-soft: rgba(255, 90, 31, 0.45); --accent-glow: rgba(255, 90, 31, 0.78); --warn: #ff453a;
   }
   * { box-sizing: border-box; }
   body { margin: 0; height: 100vh; display: flex; overflow: hidden; background: var(--bg); color: var(--text);
@@ -43,8 +44,8 @@
   .grid.two { grid-template-columns: repeat(2, 1fr); }
   button { background: var(--btn); color: var(--text); border: 1px solid #353844; border-radius: 8px; padding: 7px 6px;
            font: inherit; cursor: pointer; transition: background .1s; }
-  button:hover { background: var(--btn-hover); border-color: rgba(255, 90, 31, 0.45); }
-  button.on { background: var(--accent); border-color: var(--accent); color: #0b0c0e; font-weight: 600; }
+  button:hover { background: var(--btn-hover); border-color: var(--accent-soft); }
+  button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); font-weight: 600; }
   button.cur { border-color: var(--accent); }
   #mood { font-size: 22px; font-weight: 600; }
   #reaction { color: var(--accent); min-height: 18px; }
@@ -57,7 +58,7 @@
   #pad::before { left: 50%; top: 8px; bottom: 8px; width: 1px; }
   #pad::after { top: 50%; left: 8px; right: 8px; height: 1px; }
   #dot { position: absolute; width: 18px; height: 18px; margin: -9px; border-radius: 50%; background: var(--accent);
-         box-shadow: 0 0 12px rgba(255, 90, 31, 0.78); left: 50%; top: 50%; z-index: 1; }
+         box-shadow: 0 0 12px var(--accent-glow); left: 50%; top: 50%; z-index: 1; }
   .side { display: flex; flex-direction: column; gap: 6px; flex: 1; }
   .note { color: var(--dim); font-size: 12px; margin-top: 6px; }
   #err { color: var(--warn); }
@@ -108,14 +109,26 @@
 
   <h2>Стиль</h2>
   <div class="grid two" id="themes"></div>
+  <div class="note" style="margin-top:8px">Цвет интерфейса</div>
+  <div class="row" style="margin-top:4px;flex-wrap:wrap;gap:6px" id="uiColors">
+    <input type="color" id="uiColorPicker" value="#ff5a1f" title="Свой цвет интерфейса" style="width:36px;height:28px;padding:0;border:1px solid #353844;border-radius:6px;background:transparent;cursor:pointer;">
+  </div>
   <div class="note">Меняет меню и приложения (Пип остаётся прежним). На брелоке — приложение «Стиль» в меню.</div>
 
   <h2>Глаза Пипа</h2>
   <div class="grid" id="eyeShapes"></div>
-  <div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px" id="eyeColors">
+  <div class="note" style="margin-top:8px">Цвет глаз</div>
+  <div class="row" style="margin-top:4px;flex-wrap:wrap;gap:6px" id="eyeColors">
     <input type="color" id="eyeColorPicker" value="#ffffff" title="Свой цвет глаз" style="width:36px;height:28px;padding:0;border:1px solid #353844;border-radius:6px;background:transparent;cursor:pointer;">
   </div>
-  <div class="note">Форма и цвет сохраняются и синхронизируются с вкладкой «Настройки».</div>
+  <div class="note" style="margin-top:8px">Цвет зрачков</div>
+  <div class="row" style="margin-top:4px;flex-wrap:wrap;gap:6px" id="pupilColors">
+    <input type="color" id="pupilColorPicker" value="#050609" title="Свой цвет зрачков" style="width:36px;height:28px;padding:0;border:1px solid #353844;border-radius:6px;background:transparent;cursor:pointer;">
+  </div>
+  <div class="row" style="margin-top:8px">
+    <button id="eyeGlowBtn" type="button" class="on" style="flex:1">Неоновое свечение: вкл</button>
+  </div>
+  <div class="note">Форма и цвета сохраняются и синхронизируются с вкладкой «Настройки».</div>
 
   <h2>iPhone (поддельный)</h2>
   <div class="grid" id="phone">
@@ -218,7 +231,7 @@ const RU = {
   focused: 'Сосредоточен', grumpy: '33. Ворчливый', silly: '34. Дурашливый', nervous: '35. Нервный', annoyed: '36. Раздражённый',
   disappointed: '37. Разочарован', dreamy: '39. Мечтает', guilty: '40. Виноватый',
   calm: '41. Спокойный', cheerful: '42. Бодрый', glitch: '43. Глитч / Ошибка', pleading: '44. Просит ласки',
-  charging: '45. На зарядке ⚡',
+  charging: '45. На зарядке ⚡', shake_happy: 'Щурится от тряски',
   pet: 'гладят', yum: 'ням!', play: 'играем!', poke: 'тык', ouch: 'ай!',
   yes: 'согласие', no: 'отказ', puzzled: 'озадаченность', cheeky: 'шалит'
 };
@@ -255,6 +268,61 @@ function createJsFallbackPip() {
       }
     }
   }
+  const lastEyeGlows = [];
+  const parseCssRgb = col => {
+    if (!col || typeof col !== 'string') return [255, 255, 255];
+    const mRgb = col.match(/rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/i);
+    if (mRgb) return [Math.round(+mRgb[1]) || 0, Math.round(+mRgb[2]) || 0, Math.round(+mRgb[3]) || 0];
+    let hex = col.trim();
+    if (hex.startsWith('#')) hex = hex.slice(1);
+    if (hex.length === 3) hex = hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2];
+    if (/^[0-9a-f]{6}$/i.test(hex)) {
+      return [parseInt(hex.slice(0, 2), 16), parseInt(hex.slice(2, 4), 16), parseInt(hex.slice(4, 6), 16)];
+    }
+    return [255, 255, 255];
+  };
+  const accContrastInk = col => {
+    const [r, g, b] = parseCssRgb(col);
+    return (0.299 * r + 0.587 * g + 0.114 * b) > 118 ? '#09090a' : '#f2f2f5';
+  };
+  const accRgba = (col, a) => {
+    const [r, g, b] = parseCssRgb(col);
+    return `rgba(${r}, ${g}, ${b}, ${a})`;
+  };
+  const mixHexColor = (col, toRgb, t) => {
+    const [r, g, b] = parseCssRgb(col);
+    const mr = Math.round(r + (toRgb[0] - r) * t);
+    const mg = Math.round(g + (toRgb[1] - g) * t);
+    const mb = Math.round(b + (toRgb[2] - b) * t);
+    return `rgb(${mr}, ${mg}, ${mb})`;
+  };
+  const getEffectiveAcc = () => {
+    const raw = typeof getUiColor === 'function' ? getUiColor() : '#ff5a1f';
+    const uiAcc = /^#[0-9a-f]{6}$/i.test(raw || '') ? raw : '#ff5a1f';
+    return (st.theme === 3 && uiAcc.toLowerCase() === '#ff5a1f') ? '#34c759' : uiAcc;
+  };
+  const drawNeonEyeBackGlow = (targetCtx, gx, gy, rxGlow, ryGlow, rgb, alpha) => {
+    if (!targetCtx || typeof targetCtx.createRadialGradient !== 'function') return;
+    const rxG = Math.max(12, rxGlow);
+    const ryG = Math.max(10, ryGlow);
+    const a = Math.max(0, Math.min(0.60, alpha));
+    if (a < 0.006) return;
+    const r = rgb[0] | 0, g = rgb[1] | 0, b = rgb[2] | 0;
+    targetCtx.save();
+    targetCtx.globalCompositeOperation = 'screen';
+    targetCtx.translate(gx, gy);
+    targetCtx.scale(1, ryG / rxG);
+    const grad = targetCtx.createRadialGradient(0, 0, 0, 0, 0, rxG);
+    grad.addColorStop(0, `rgba(${r},${g},${b},${(a * 0.92).toFixed(3)})`);
+    grad.addColorStop(0.36, `rgba(${r},${g},${b},${(a * 0.45).toFixed(3)})`);
+    grad.addColorStop(0.70, `rgba(${r},${g},${b},${(a * 0.13).toFixed(3)})`);
+    grad.addColorStop(1, `rgba(${r},${g},${b},0)`);
+    targetCtx.fillStyle = grad;
+    targetCtx.beginPath();
+    targetCtx.arc(0, 0, rxG, 0, Math.PI * 2);
+    targetCtx.fill();
+    targetCtx.restore();
+  };
   const NDOT_5X7 = {
     '0': ['01110','10001','10011','10101','11001','10001','01110'],
     '1': ['00100','01100','00100','00100','00100','00100','01110'],
@@ -313,11 +381,11 @@ function createJsFallbackPip() {
     food: 0.82, energy: 0.78, fun: 0.74, love: 0.85, walk: 0.65, dayMood: 0.45,
     tilt: [0, 0], shake: 0, faceDown: false, steps: 0, charging: false, theme: 1, menuStyle: 0, volume: 0.8, eco: false
   };
-  let displayOn = true, idleBlanked = false, lastActivityAt = 0, tSec = 0, reactLeft = 0, menuIdx = 1, badgeLook = 0;
+  let displayOn = true, idleBlanked = false, lastActivityAt = 0, tSec = 0, reactLeft = 0, reactDurTotal = 2.4, menuIdx = 1, badgeLook = 0;
   let lastSimTime = null, currentSimNow = null, careFlashText = '', careFlashUntil = 0, carePressedBtn = null;
   let sleepMode = '', sleepWakeSimAt = 0, nextAutoNapSimAt = 0, prevFaceDown = false;
   let wakeTapCount = 0, lastWakeTapAt = -10, wakeTapFlashUntil = 0, wokeSleepyUntil = 0;
-  let chargeOverlayUntil = 0, chargeTickAcc = 0, chargeBatAcc = 0;
+  let chargeOverlayUntil = 0, chargeTickAcc = 0, chargeBatAcc = 0, chargeMoodStart = -10;
   let qrIndex = 0, notifyBannerText = '', notifyBannerUntil = 0;
   let settingsScroll = 0, settingsScrollTarget = 0, settingsVel = 0, settingsPressedId = null, settingsDragMoved = false;
   let gamePlaySec = 0, gameBonusUntil = 0;
@@ -327,7 +395,14 @@ function createJsFallbackPip() {
   let qrPressedKey = null, qrPressedAt = 0;
   let dinoHi = 0;
   try { dinoHi = +(localStorage.getItem('keypet.dinoHi') || 0) || 0; } catch {}
+  let flappyHi = 0;
+  try { flappyHi = +(localStorage.getItem('keypet.flappyHi') || 0) || 0; } catch {}
+  let g2048Hi = 0;
+  try { g2048Hi = +(localStorage.getItem('keypet.g2048Hi') || 0) || 0; } catch {}
   const dino = { y: 0, vy: 0, speed: 240, dist: 0, score: 0, legT: 0, legF: 0, running: false, dead: false, duck: false, obs: [], clouds: [{ x: 120, y: 146 }, { x: 320, y: 124 }], groundOff: 0, lastMile: 0 };
+  const flappy = { state: 'ready', y: 222, vy: 0, score: 0, pipes: [], spawnDist: 0, groundOff: 0, wingT: 0, deadAt: 0, stars: [{ x: 76, y: 118, r: 1.5 }, { x: 192, y: 88, r: 2 }, { x: 314, y: 132, r: 1.5 }, { x: 396, y: 98, r: 1.8 }, { x: 142, y: 162, r: 1.4 }], pressedBtn: null };
+  const g2048 = { grid: Array.from({ length: 4 }, () => [0, 0, 0, 0]), score: 0, won: false, wonAck: false, over: false, moves: [], spawns: [], animT: 1, pressedBtn: null };
+  const calcSt = { expr: '', disp: '0', acc: null, op: null, waitNext: false, lastOp: null, lastVal: null, error: false, pressed: null };
   const xoSt = { b: Array(9).fill(0), q: [[], []], turn: 0, won: -1, line: null, aiAt: -1, mode: 0, wins: [[0, 0], [0, 0]] };
   const ballSt = { x: 233, y: 233, vx: 0, vy: 0, tx: 310, ty: 170, score: 0 };
   const eightSt = { text: '', anim: 0, idle: true, dir: 1, idx: -1 };
@@ -354,6 +429,332 @@ function createJsFallbackPip() {
     if (dino.dead) { dinoReset(true); return; }
     if (!dino.running) dino.running = true;
     if (dino.y <= 1) { dino.vy = 545; M._sim_say(0); }
+  }
+  function flappyReset(startNow) {
+    flappy.state = startNow ? 'playing' : 'ready';
+    flappy.y = 222;
+    flappy.vy = startNow ? -355 : 0;
+    flappy.score = 0;
+    flappy.pipes = [];
+    flappy.spawnDist = 90;
+    flappy.groundOff = 0;
+    flappy.wingT = 0;
+    flappy.deadAt = 0;
+    flappy.pressedBtn = null;
+    if (startNow) M._sim_say(0);
+  }
+  function flappyFlap() {
+    if (flappy.state === 'dead') {
+      if (tSec - flappy.deadAt >= 0.32) flappyReset(true);
+      return;
+    }
+    if (flappy.state === 'ready') {
+      flappy.state = 'playing';
+      flappy.pipes = [];
+      flappy.spawnDist = 110;
+    }
+    flappy.vy = -355;
+    flappy.wingT = 0.16;
+    M._sim_say(0);
+  }
+  function getFlappyDeadButtons() {
+    const bw = 98, bh = 36, gap = 12, x0 = Math.round(S / 2 - bw - gap / 2), y = 266;
+    return [
+      { id: 'retry', label: 'Ещё раз', x: x0, y, w: bw, h: bh },
+      { id: 'exit', label: 'Выход', x: x0 + bw + gap, y, w: bw, h: bh }
+    ];
+  }
+  function hitFlappyDeadBtn(x, y) {
+    if (flappy.state !== 'dead') return null;
+    for (const b of getFlappyDeadButtons()) {
+      if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) return b;
+    }
+    return null;
+  }
+  function g2048Spawn() {
+    const empty = [];
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 4; c++) if (g2048.grid[r][c] === 0) empty.push([r, c]);
+    }
+    if (!empty.length) return null;
+    const [r, c] = empty[Math.floor(Math.random() * empty.length)];
+    const val = Math.random() < 0.9 ? 2 : 4;
+    g2048.grid[r][c] = val;
+    g2048.spawns.push([r, c]);
+    return [r, c];
+  }
+  function g2048HasMoves() {
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 4; c++) {
+        const v = g2048.grid[r][c];
+        if (v === 0) return true;
+        if (c < 3 && g2048.grid[r][c + 1] === v) return true;
+        if (r < 3 && g2048.grid[r + 1][c] === v) return true;
+      }
+    }
+    return false;
+  }
+  function g2048Reset() {
+    g2048.grid = Array.from({ length: 4 }, () => [0, 0, 0, 0]);
+    g2048.score = 0;
+    g2048.won = false;
+    g2048.wonAck = false;
+    g2048.over = false;
+    g2048.moves = [];
+    g2048.spawns = [];
+    g2048.animT = 0;
+    g2048.pressedBtn = null;
+    g2048Spawn();
+    g2048Spawn();
+  }
+  function g2048Move(dir) {
+    if (g2048.over || (g2048.won && !g2048.wonAck)) return false;
+    const next = Array.from({ length: 4 }, () => [0, 0, 0, 0]);
+    const moves = [];
+    let moved = false;
+    let gained = 0;
+    let justWon = false;
+    for (let line = 0; line < 4; line++) {
+      const cells = [];
+      for (let i = 0; i < 4; i++) {
+        const r = dir === 'up' ? i : dir === 'down' ? 3 - i : line;
+        const c = dir === 'left' ? i : dir === 'right' ? 3 - i : line;
+        if (g2048.grid[r][c] !== 0) cells.push({ r, c, val: g2048.grid[r][c] });
+      }
+      let outIdx = 0;
+      let k = 0;
+      while (k < cells.length) {
+        const toR = dir === 'up' ? outIdx : dir === 'down' ? 3 - outIdx : line;
+        const toC = dir === 'left' ? outIdx : dir === 'right' ? 3 - outIdx : line;
+        if (k + 1 < cells.length && cells[k].val === cells[k + 1].val) {
+          const sum = cells[k].val * 2;
+          next[toR][toC] = sum;
+          gained += sum;
+          if (sum === 2048 && !g2048.won) justWon = true;
+          moves.push({ fromR: cells[k].r, fromC: cells[k].c, toR, toC, val: cells[k].val, resultVal: sum, merged: true });
+          moves.push({ fromR: cells[k + 1].r, fromC: cells[k + 1].c, toR, toC, val: cells[k + 1].val, resultVal: sum, merged: true, secondary: true });
+          if (cells[k].r !== toR || cells[k].c !== toC || cells[k + 1].r !== toR || cells[k + 1].c !== toC) moved = true;
+          moved = true;
+          k += 2;
+        } else {
+          next[toR][toC] = cells[k].val;
+          moves.push({ fromR: cells[k].r, fromC: cells[k].c, toR, toC, val: cells[k].val, resultVal: cells[k].val, merged: false });
+          if (cells[k].r !== toR || cells[k].c !== toC) moved = true;
+          k += 1;
+        }
+        outIdx++;
+      }
+    }
+    if (!moved) return false;
+    g2048.grid = next;
+    g2048.moves = moves;
+    g2048.spawns = [];
+    g2048.animT = 0;
+    if (gained > 0) {
+      g2048.score += gained;
+      if (g2048.score > g2048Hi) {
+        g2048Hi = g2048.score;
+        try { localStorage.setItem('keypet.g2048Hi', String(g2048Hi)); } catch {}
+      }
+    }
+    if (justWon) g2048.won = true;
+    g2048Spawn();
+    if (!g2048HasMoves()) {
+      g2048.over = true;
+      M._sim_say(3);
+    } else if (justWon || gained >= 64) {
+      M._sim_say(1);
+    } else {
+      M._sim_say(0);
+    }
+    return true;
+  }
+  function getG2048Buttons() {
+    const bw = 96, bh = 34, gap = 12, x0 = Math.round(S / 2 - bw - gap / 2), y = 374;
+    return [
+      { id: 'restart', label: 'Заново', x: x0, y, w: bw, h: bh },
+      { id: 'exit', label: 'Выход', x: x0 + bw + gap, y, w: bw, h: bh }
+    ];
+  }
+  function getG2048OverlayButtons() {
+    if (g2048.won && !g2048.wonAck) {
+      const bw = 98, bh = 36, gap = 10, x0 = Math.round(S / 2 - bw - gap / 2), y = 250;
+      return [
+        { id: 'continue', label: 'Дальше', x: x0, y, w: bw, h: bh },
+        { id: 'restart', label: 'Заново', x: x0 + bw + gap, y, w: bw, h: bh }
+      ];
+    }
+    if (g2048.over) {
+      return [{ id: 'restart', label: 'Заново', x: Math.round(S / 2 - 58), y: 250, w: 116, h: 36 }];
+    }
+    return [];
+  }
+  function hitG2048Btn(x, y) {
+    for (const b of getG2048OverlayButtons()) {
+      if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) return b;
+    }
+    for (const b of getG2048Buttons()) {
+      if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) return b;
+    }
+    return null;
+  }
+  function calcReset() {
+    calcSt.expr = '';
+    calcSt.disp = '0';
+    calcSt.acc = null;
+    calcSt.op = null;
+    calcSt.waitNext = false;
+    calcSt.lastOp = null;
+    calcSt.lastVal = null;
+    calcSt.error = false;
+  }
+  function calcFormat(n) {
+    if (!Number.isFinite(n)) return null;
+    const z = Math.abs(n) < 1e-12 ? 0 : Number(n.toPrecision(10));
+    if (!Number.isFinite(z)) return null;
+    if (Math.abs(z) >= 1e10 || (z !== 0 && Math.abs(z) < 1e-6)) {
+      return z.toExponential(4).replace('+', '');
+    }
+    const str = String(z);
+    return str.length > 12 ? Number(z.toPrecision(8)).toString() : str;
+  }
+  function calcEval(a, b, op) {
+    if (op === '+') return a + b;
+    if (op === '−') return a - b;
+    if (op === '×') return a * b;
+    if (op === '÷') return b === 0 ? NaN : a / b;
+    return b;
+  }
+  function calcPress(key) {
+    M._sim_say(0);
+    if (key === 'C') { calcReset(); return; }
+    if (calcSt.error) {
+      if ((key >= '0' && key <= '9') || key === '.') calcReset();
+      else return;
+    }
+    if (key === '⌫') {
+      if (calcSt.waitNext) return;
+      if (calcSt.disp.length <= 1 || (calcSt.disp.length === 2 && calcSt.disp.startsWith('-'))) {
+        calcSt.disp = '0';
+      } else {
+        calcSt.disp = calcSt.disp.slice(0, -1);
+      }
+      return;
+    }
+    if (key === '±') {
+      if (calcSt.disp === '0' || calcSt.disp === '0.') return;
+      calcSt.disp = calcSt.disp.startsWith('-') ? calcSt.disp.slice(1) : '-' + calcSt.disp;
+      if (calcSt.waitNext && calcSt.acc !== null && calcSt.op === null) calcSt.acc = parseFloat(calcSt.disp);
+      return;
+    }
+    if (key === '%') {
+      const cur = parseFloat(calcSt.disp);
+      if (!Number.isFinite(cur)) return;
+      const res = (calcSt.acc !== null && (calcSt.op === '+' || calcSt.op === '−')) ? (calcSt.acc * cur) / 100 : cur / 100;
+      const fmt = calcFormat(res);
+      if (fmt === null) { calcSt.error = true; calcSt.disp = 'Ошибка'; }
+      else { calcSt.disp = fmt; calcSt.waitNext = false; }
+      return;
+    }
+    if (key >= '0' && key <= '9') {
+      if (calcSt.waitNext) {
+        calcSt.disp = key;
+        calcSt.waitNext = false;
+        if (calcSt.op === null) { calcSt.expr = ''; calcSt.acc = null; }
+      } else if (calcSt.disp === '0') {
+        calcSt.disp = key;
+      } else if (calcSt.disp === '-0') {
+        calcSt.disp = '-' + key;
+      } else if (calcSt.disp.replace('-', '').replace('.', '').length < 11) {
+        calcSt.disp += key;
+      }
+      return;
+    }
+    if (key === '.') {
+      if (calcSt.waitNext) {
+        calcSt.disp = '0.';
+        calcSt.waitNext = false;
+        if (calcSt.op === null) { calcSt.expr = ''; calcSt.acc = null; }
+      } else if (!calcSt.disp.includes('.')) {
+        calcSt.disp += '.';
+      }
+      return;
+    }
+    if (key === '+' || key === '−' || key === '×' || key === '÷') {
+      const cur = parseFloat(calcSt.disp);
+      if (!Number.isFinite(cur)) return;
+      if (calcSt.op !== null && !calcSt.waitNext && calcSt.acc !== null) {
+        const res = calcEval(calcSt.acc, cur, calcSt.op);
+        const fmt = calcFormat(res);
+        if (fmt === null) { calcSt.error = true; calcSt.disp = 'Ошибка'; calcSt.expr = ''; calcSt.op = null; calcSt.acc = null; return; }
+        calcSt.acc = res;
+        calcSt.disp = fmt;
+      } else {
+        calcSt.acc = cur;
+      }
+      calcSt.op = key;
+      calcSt.waitNext = true;
+      calcSt.lastOp = null;
+      const accFmt = calcFormat(calcSt.acc);
+      calcSt.expr = `${accFmt !== null ? accFmt : calcSt.disp} ${key}`;
+      return;
+    }
+    if (key === '=') {
+      const cur = parseFloat(calcSt.disp);
+      if (!Number.isFinite(cur)) return;
+      if (calcSt.op !== null && calcSt.acc !== null) {
+        const rhs = cur;
+        const lhsFmt = calcFormat(calcSt.acc);
+        const rhsFmt = calcFormat(rhs);
+        const res = calcEval(calcSt.acc, rhs, calcSt.op);
+        const fmt = calcFormat(res);
+        if (fmt === null) { calcSt.error = true; calcSt.disp = 'Ошибка'; calcSt.expr = ''; calcSt.op = null; calcSt.acc = null; return; }
+        calcSt.expr = `${lhsFmt} ${calcSt.op} ${rhsFmt} =`;
+        calcSt.lastOp = calcSt.op;
+        calcSt.lastVal = rhs;
+        calcSt.op = null;
+        calcSt.acc = res;
+        calcSt.disp = fmt;
+        calcSt.waitNext = true;
+      } else if (calcSt.lastOp !== null && calcSt.lastVal !== null) {
+        const lhsFmt = calcFormat(cur);
+        const rhsFmt = calcFormat(calcSt.lastVal);
+        const res = calcEval(cur, calcSt.lastVal, calcSt.lastOp);
+        const fmt = calcFormat(res);
+        if (fmt === null) { calcSt.error = true; calcSt.disp = 'Ошибка'; calcSt.expr = ''; return; }
+        calcSt.expr = `${lhsFmt} ${calcSt.lastOp} ${rhsFmt} =`;
+        calcSt.acc = res;
+        calcSt.disp = fmt;
+        calcSt.waitNext = true;
+      }
+    }
+  }
+  function getCalcButtons() {
+    const rows = [
+      ['C', '⌫', '%', '÷'],
+      ['7', '8', '9', '×'],
+      ['4', '5', '6', '−'],
+      ['1', '2', '3', '+'],
+      ['±', '0', '.', '=']
+    ];
+    const bw = 60, bh = 42, gx = 7, gy = 7;
+    const x0 = Math.round((S - (bw * 4 + gx * 3)) / 2);
+    const y0 = 156;
+    const out = [];
+    for (let r = 0; r < rows.length; r++) {
+      for (let c = 0; c < 4; c++) {
+        const label = rows[r][c];
+        const kind = label === '=' ? 'eq' : (c === 3 ? 'op' : (r === 0 ? 'fn' : 'num'));
+        out.push({ id: label, label, kind, x: x0 + c * (bw + gx), y: y0 + r * (bh + gy), w: bw, h: bh });
+      }
+    }
+    return out;
+  }
+  function hitCalcBtn(x, y) {
+    for (const b of getCalcButtons()) {
+      if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) return b;
+    }
+    return null;
   }
   function xoReset() {
     xoSt.b.fill(0); xoSt.q = [[], []]; xoSt.turn = 0; xoSt.won = -1; xoSt.line = null; xoSt.aiAt = -1;
@@ -518,8 +919,12 @@ function createJsFallbackPip() {
   let touchDown = false, didPet = false, touchStart = null, touchLast = null, eyeOffset = [0, 0], eyeVel = [0, 0];
   let tapCount = 0, lastTapAt = -10, pokeAlt = 0;
   let lookOffset = [0, 0], lookVel = [0, 0], lookTarget = [0, 0], lastLookAt = 0, lastMoodAt = 0;
-  let lookSmoothTime = 0.30;
-  let microOffset = [0, 0], microVel = [0, 0], microTarget = [0, 0], nextMicroAt = 0.8;
+  let lookSmoothTime = 0.24;
+  let facePose = [0, 0], facePoseVel = [0, 0], facePoseTarget = [0, 0], faceSmoothTime = 0.46;
+  let microOffset = [0, 0], microVel = [0, 0], microSaccadeTarget = [0, 0], nextMicroAt = 0.8;
+  let nextGazeAt = 2.1, gazeMode = 'user', gazeDriftSeed = Math.random() * 100;
+  let gazeBeatPending = false, gazeBeatTarget = [0, 0];
+  let saccadePop = 0, saccadePopV = 0;
   let pupilLive = [1, 1], pupilLiveVel = [0, 0];
   let headRoll = 0, headRollVel = 0, idleRollTarget = 0, blinkDur = 0.21;
   let hoverGazeUntil = 0, lastHoverPos = [-1, -1];
@@ -569,15 +974,16 @@ function createJsFallbackPip() {
     'exhausted', 'cheeky', 'poke', 'ouch', 'no'
   ]);
   const AUTO_MOODS = [
-    'curious', 'curious', 'neutral', 'content', 'dreamy', 'shy',
-    'happy', 'joyful', 'playful', 'modest', 'amazed', 'calm', 'cheerful'
+    'curious', 'neutral', 'cheerful', 'happy', 'joyful', 'playful',
+    'surprised', 'thinking', 'skeptical', 'dreamy', 'shy', 'content',
+    'amazed', 'calm', 'modest', 'proud', 'silly', 'determined', 'sad'
   ];
   function getCareStatus() {
     const urgents = [];
-    if (st.energy < 0.10) urgents.push({ key: 'energy', sev: (0.10 - st.energy) / 0.10, moods: ['sleepy'], hint: 'Сонный · мало энергии' });
-    if (st.love < 0.15) urgents.push({ key: 'love', sev: (0.15 - st.love) / 0.15, moods: ['pleading'], hint: 'Просит погладить!' });
-    if (st.food < 0.25) urgents.push({ key: 'food', sev: (0.25 - st.food) / 0.25, moods: ['pleading', 'sad'], hint: 'Грустный · хочет кушать' });
-    if (st.fun < 0.20) urgents.push({ key: 'fun', sev: (0.20 - st.fun) / 0.20, moods: ['sad'], hint: 'Грустный · хочет играть' });
+    if (st.energy < 0.10) urgents.push({ key: 'energy', sev: (0.10 - st.energy) / 0.10, moods: ['sleepy', 'bored', 'calm', 'exhausted'], hint: 'Сонный · мало энергии' });
+    if (st.love < 0.15) urgents.push({ key: 'love', sev: (0.15 - st.love) / 0.15, moods: ['pleading', 'shy', 'modest', 'sad'], hint: 'Просит погладить!' });
+    if (st.food < 0.25) urgents.push({ key: 'food', sev: (0.25 - st.food) / 0.25, moods: ['pleading', 'sad', 'disappointed', 'grumpy'], hint: 'Грустный · хочет кушать' });
+    if (st.fun < 0.20) urgents.push({ key: 'fun', sev: (0.20 - st.fun) / 0.20, moods: ['sad', 'bored', 'annoyed', 'disappointed'], hint: 'Грустный · хочет играть' });
     urgents.sort((a, b) => b.sev - a.sev);
     return urgents;
   }
@@ -635,24 +1041,25 @@ function createJsFallbackPip() {
     if (!st.auto || st.asleep || tSec < wokeSleepyUntil) return;
     const urgents = getCareStatus();
     if (urgents.length > 0) {
-      const pool = urgents.flatMap(u => u.moods);
-      if (!pool.includes(st.mood)) {
-        st.mood = pool[0];
+      const needPool = urgents.flatMap(u => u.moods);
+      if (forceCycle) {
+        const pool = (Math.random() < 0.72) ? needPool : AUTO_MOODS;
+        const choices = pool.filter(m => m !== st.mood);
+        const src = choices.length ? choices : AUTO_MOODS.filter(m => m !== st.mood);
+        st.mood = src[Math.floor(Math.random() * src.length)] || 'curious';
+      } else if (!needPool.includes(st.mood) && !AUTO_MOODS.includes(st.mood)) {
+        st.mood = needPool[0];
         lastMoodAt = tSec;
-      } else if (forceCycle) {
-        if (pool.length > 1) {
-          const idx = pool.indexOf(st.mood);
-          st.mood = pool[(idx + 1) % pool.length];
-        } else {
-          st.mood = pool[0];
-        }
       }
       if (st.mood === 'angry' || st.mood === 'skeptical') {
-        lookTarget = [(Math.random() < 0.5 ? -1 : 1) * (0.35 + Math.random() * 0.45), (Math.random() - 0.5) * 0.35];
+        const s = Math.random() < 0.5 ? -1 : 1;
+        facePoseTarget = [s * (0.42 + Math.random() * 0.36), (Math.random() - 0.5) * 0.24];
+        lookTarget = [s * (0.55 + Math.random() * 0.35), (Math.random() - 0.5) * 0.32];
       } else if (st.mood === 'pleading') {
+        facePoseTarget = [0, -0.05];
         lookTarget = [0, -0.06];
       }
-    } else if (forceCycle || ['angry', 'skeptical', 'sleepy', 'sad', 'pleading'].includes(st.mood)) {
+    } else if (forceCycle || ['angry', 'furious'].includes(st.mood)) {
       const pool = AUTO_MOODS.filter(m => m !== st.mood);
       st.mood = pool[Math.floor(Math.random() * pool.length)];
     }
@@ -686,14 +1093,17 @@ function createJsFallbackPip() {
     { id: 'badge', label: 'Бейдж', sub: 'Имя владельца', badge: '#ff5a1f', icon: 'badge' },
     { id: 'timer', label: 'Таймер', sub: 'Обратный отсчёт', badge: '#ff5a1f', icon: 'timer' },
     { id: 'stopwatch', label: 'Секундомер', sub: 'Точный замер', badge: '#ff5a1f', icon: 'stopwatch' },
+    { id: 'calc', label: 'Калькулятор', sub: 'Базовые расчёты', badge: '#ff5a1f', icon: 'calc' },
     { id: 'noise', label: 'Шумомер', sub: 'Уровень вокруг', badge: '#ff5a1f', icon: 'noise' },
     { id: 'torch', label: 'Фонарик', sub: 'Яркий белый свет', badge: '#ff5a1f', icon: 'torch' },
     { id: 'qr', label: 'Quick QR', sub: 'Код и визитка', badge: '#ff5a1f', icon: 'qr' },
-    { id: 'games', label: 'Игры', sub: 'Динозаврик и ещё 6', badge: '#ff5a1f', icon: 'games' },
+    { id: 'games', label: 'Игры', sub: 'Динозаврик и ещё 8', badge: '#ff5a1f', icon: 'games' },
     { id: 'settings', label: 'Настройки', sub: 'Экран, глаза, сон и др.', badge: '#ff5a1f', icon: 'settings' }
   ];
   const GAME_ITEMS = [
     { id: 'dino', label: 'Динозаврик', sub: 'Бег и кактусы', badge: '#ff5a1f', icon: 'dino' },
+    { id: 'flappy', label: 'Flappy Bird', sub: 'Птичка и трубы', badge: '#ff5a1f', icon: 'flappy' },
+    { id: 'g2048', label: '2048', sub: 'Сложи плитку 2048', badge: '#ff5a1f', icon: 'g2048' },
     { id: 'xo', label: 'Крестики-нолики', sub: 'Партия против Пипа', badge: '#ff5a1f', icon: 'xo' },
     { id: 'ball', label: 'Шарик', sub: 'Наклон и баланс', badge: '#ff5a1f', icon: 'games' },
     { id: 'eight', label: 'Шар-восьмёрка', sub: 'Предсказание', badge: '#ff5a1f', icon: 'eight' },
@@ -703,13 +1113,14 @@ function createJsFallbackPip() {
   ];
   const GAME_IDS = new Set(GAME_ITEMS.map(x => x.id));
   function getQrBadgeColor() {
-    return '#ff5a1f';
+    return getEffectiveAcc();
   }
   function getQrItems() {
     const os = typeof getOsSettings === 'function' ? getOsSettings() : { links: [] };
     const active = (os.links || []).filter(l => l && (l[0] || l[1] || l[2]));
+    const effAcc = getEffectiveAcc();
     if (!active.length) {
-      return [{ id: 'qr_empty', label: 'Ссылки не заданы', sub: 'Настройки → Quick QR на сайте', badge: '#7c3014', icon: 'qr', isEmpty: true, qrIdx: 0 }];
+      return [{ id: 'qr_empty', label: 'Ссылки не заданы', sub: 'Настройки → Quick QR на сайте', badge: mixHexColor(effAcc, [0, 0, 0], 0.55), icon: 'qr', isEmpty: true, qrIdx: 0 }];
     }
     return active.map((l, i) => {
       const t = (l[0] || '').trim();
@@ -768,11 +1179,12 @@ function createJsFallbackPip() {
     return null;
   }
   function drawMedallionGlyph(c, icon, cx, cy, badgeColor = '#A7E860') {
+    const glyphInk = accContrastInk(badgeColor);
     c.save();
     c.translate(cx, cy);
     c.scale(1.28, 1.28);
-    c.strokeStyle = '#141416';
-    c.fillStyle = '#141416';
+    c.strokeStyle = glyphInk;
+    c.fillStyle = glyphInk;
     c.lineWidth = 2.3;
     c.lineCap = 'round';
     c.lineJoin = 'round';
@@ -814,7 +1226,7 @@ function createJsFallbackPip() {
       c.beginPath(); c.arc(0, 0, 9.5, 0, Math.PI * 2); c.fill();
       c.fillStyle = badgeColor;
       c.beginPath(); c.arc(0, -1, 4.8, 0, Math.PI * 2); c.fill();
-      c.strokeStyle = '#141416'; c.lineWidth = 1.6;
+      c.strokeStyle = glyphInk; c.lineWidth = 1.6;
       c.beginPath(); c.arc(0, -2.4, 1.5, 0, Math.PI * 2); c.stroke();
       c.beginPath(); c.arc(0, 0.6, 1.8, 0, Math.PI * 2); c.stroke();
     } else if (icon === 'coin') {
@@ -894,6 +1306,33 @@ function createJsFallbackPip() {
     } else if (icon === 'music') {
       c.beginPath(); c.arc(-4.5, 5, 2.8, 0, Math.PI * 2); c.arc(4.5, 3, 2.8, 0, Math.PI * 2); c.fill();
       c.beginPath(); c.moveTo(-2, 5); c.lineTo(-2, -6.5); c.lineTo(7, -8.5); c.lineTo(7, 3); c.stroke();
+    } else if (icon === 'calc') {
+      c.beginPath(); c.roundRect(-7, -9, 14, 18, 2.5); c.fill();
+      c.fillStyle = badgeColor;
+      c.beginPath(); c.roundRect(-4.6, -6.5, 9.2, 3.6, 1); c.fill();
+      for (const ry of [0.2, 4.4]) {
+        for (const rx of [-3.4, 0, 3.4]) {
+          c.beginPath(); c.arc(rx, ry, 1.25, 0, Math.PI * 2); c.fill();
+        }
+      }
+    } else if (icon === 'flappy') {
+      c.beginPath(); c.ellipse(-1, 0.5, 7.2, 5.8, 0, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.moveTo(5.5, -1); c.lineTo(10.5, 0.8); c.lineTo(5.5, 3); c.closePath(); c.fill();
+      c.fillStyle = badgeColor;
+      c.beginPath(); c.arc(2.5, -1.6, 1.8, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.ellipse(-3.2, 1.2, 3.1, 1.9, -0.25, 0, Math.PI * 2); c.fill();
+      c.fillStyle = glyphInk;
+      c.beginPath(); c.arc(3.0, -1.6, 0.8, 0, Math.PI * 2); c.fill();
+    } else if (icon === 'g2048') {
+      c.beginPath();
+      c.roundRect(-7.5, -7.5, 6.4, 6.4, 1.6);
+      c.roundRect(1.1, -7.5, 6.4, 6.4, 1.6);
+      c.roundRect(-7.5, 1.1, 6.4, 6.4, 1.6);
+      c.fill();
+      c.lineWidth = 1.9;
+      c.beginPath();
+      c.roundRect(1.6, 1.6, 5.4, 5.4, 1.4);
+      c.stroke();
     } else if (icon === 'settings') {
       c.beginPath(); c.arc(0, 0, 4.2, 0, Math.PI * 2); c.stroke();
       for (let i = 0; i < 6; i++) {
@@ -925,7 +1364,11 @@ function createJsFallbackPip() {
     } else if (item.id === 'games') {
       gamesScroll = gamesScrollTarget = 0;
       gamesIdx = GAME_ITEMS.length > 1 ? 1 : 0;
+    } else if (item.id === 'calc') {
+      calcSt.pressed = null;
     } else if (item.id === 'dino') dinoReset(false);
+    else if (item.id === 'flappy') flappyReset(false);
+    else if (item.id === 'g2048') g2048Reset();
     else if (item.id === 'xo') xoReset();
     else if (item.id === 'ball') { ballSt.x = S / 2; ballSt.y = S / 2; ballSt.vx = 0; ballSt.vy = 0; ballSt.score = 0; ballNextTarget(); }
     else if (item.id === 'eight') { eightSt.text = ''; eightSt.anim = 0; eightSt.idle = true; }
@@ -962,7 +1405,8 @@ function createJsFallbackPip() {
       return p;
     }
     if (m === 'happy' || m === 'laughing' || m === 'yes') { p.kind = 'arcs_up'; return p; }
-    if (m === 'charging') { p.kind = 'arcs_up'; p.blush = true; p.extra = 'charging_sparks'; return p; }
+    if (m === 'charging') { p.kind = 'charging_bolts'; return p; }
+    if (m === 'shake_happy') { p.kind = 'arcs_up'; p.closedEyes = true; return p; }
     if (m === 'pet') { p.kind = 'arcs_up'; p.closedEyes = true; p.blush = true; p.extra = 'pet_hearts'; return p; }
     if (m === 'joyful' || m === 'yum' || m === 'play') {
       p.kind = 'd_shape'; p.gazeY = 0.25; p.sy = 0.94; p.pupilScale = 1.14;
@@ -1110,10 +1554,28 @@ function createJsFallbackPip() {
   function setReact(r, dur = 2.4, text = '') {
     st.reaction = r;
     reactLeft = dur;
+    reactDurTotal = dur;
     if (text) {
       reactText = text;
       reactTextUntil = tSec + Math.max(dur, 1.5);
     }
+  }
+  function getChargePhase() {
+    if (st.reaction === 'charging') {
+      const durC = Math.max(0.5, reactDurTotal || 3.8);
+      const ce = Math.max(0, durC - reactLeft);
+      if (ce < 0.42) return { stage: 'squint', sq: Math.min(1, ce / 0.42), popScale: 0, pulse: 1, green: false };
+      if (ce < 0.72) return { stage: 'arc', sq: 1, popScale: 0, pulse: 1, green: true };
+      if (ce >= 3.05) return { stage: 'arc', sq: 1, popScale: 0, pulse: 1, green: ce < 3.42 };
+      const openU = Math.min(1, (ce - 0.72) / 0.22);
+      const closeU = ce > 2.86 ? Math.max(0, 1 - (ce - 2.86) / 0.19) : 1;
+      return { stage: 'bolts', sq: 1, popScale: Math.min(openU, closeU), pulse: 1 + Math.sin((ce - 0.72) * 8.0) * 0.045, green: true };
+    }
+    const me = Math.max(0, tSec - chargeMoodStart);
+    if (me < 0.24) return { stage: 'squint', sq: Math.min(1, me / 0.24), popScale: 0, pulse: 1, green: false };
+    if (me < 0.44) return { stage: 'arc', sq: 1, popScale: 0, pulse: 1, green: true };
+    const openU = Math.min(1, (me - 0.44) / 0.20);
+    return { stage: 'bolts', sq: 1, popScale: openU, pulse: 1 + Math.sin((me - 0.44) * 7.0) * 0.05, green: true };
   }
   function renderPillListScreen(listScr, font) {
     const hoveredRow = menuHover.active ? hitListRow(menuHover.x, menuHover.y, listScr) : null;
@@ -1139,14 +1601,13 @@ function createJsFallbackPip() {
       ctx.scale(scale, scale);
       ctx.translate(-S / 2, -r.cy);
       const isNothing = st.theme === 4;
-      const isDiag = st.theme === 3;
-      const itemAcc = isDiag ? '#34c759' : '#ff5a1f';
+      const itemAcc = getEffectiveAcc();
       const fill = isNothing
-        ? (isPress ? '#1a0f0a' : isHover ? '#130b08' : isBtnFocus ? '#100a07' : '#050506')
-        : (isPress ? '#1e0f09' : isHover ? '#120a07' : isBtnFocus ? '#0d0705' : '#000000');
+        ? (isPress ? mixHexColor(itemAcc, [0, 0, 0], 0.89) : isHover ? mixHexColor(itemAcc, [0, 0, 0], 0.93) : isBtnFocus ? mixHexColor(itemAcc, [0, 0, 0], 0.95) : '#050506')
+        : (isPress ? mixHexColor(itemAcc, [0, 0, 0], 0.88) : isHover ? mixHexColor(itemAcc, [0, 0, 0], 0.93) : isBtnFocus ? mixHexColor(itemAcc, [0, 0, 0], 0.95) : '#000000');
       const border = isNothing
-        ? (isHover || isBtnFocus ? itemAcc : 'rgba(255, 90, 31, 0.35)')
-        : (isHover || isBtnFocus ? itemAcc : (isDiag ? 'rgba(52, 199, 89, 0.25)' : 'rgba(255, 90, 31, 0.26)'));
+        ? (isHover || isBtnFocus ? itemAcc : accRgba(itemAcc, 0.35))
+        : (isHover || isBtnFocus ? itemAcc : accRgba(itemAcc, 0.26));
       ctx.fillStyle = fill;
       ctx.strokeStyle = border;
       ctx.lineWidth = isNothing ? 1.4 : (isHover || isBtnFocus ? 1.5 : 1.1);
@@ -1168,7 +1629,7 @@ function createJsFallbackPip() {
       const medR = 30;
       const medCx = r.x + 12 + medR;
       const medCy = r.y + r.h / 2;
-      const badgeCol = isDiag ? '#34c759' : (r.item.isEmpty ? '#7c3014' : '#ff5a1f');
+      const badgeCol = r.item.isEmpty ? mixHexColor(itemAcc, [0, 0, 0], 0.55) : itemAcc;
       ctx.fillStyle = badgeCol;
       ctx.beginPath();
       ctx.arc(medCx, medCy, medR, 0, Math.PI * 2);
@@ -1211,23 +1672,46 @@ function createJsFallbackPip() {
     '#34c759': 'Зелёный',
     '#bf5af2': 'Фиолетовый'
   };
+  const PUPIL_COLOR_NAMES = {
+    '#050609': 'Чёрный',
+    '#1e293b': 'Графит',
+    '#ff5a1f': 'Оранжевый',
+    '#34c759': 'Зелёный',
+    '#38bdf8': 'Голубой',
+    '#bf5af2': 'Фиолетовый',
+    '#ff375f': 'Алый'
+  };
+  const UI_COLOR_NAMES = {
+    '#ff5a1f': 'Оранжевый',
+    '#38bdf8': 'Голубой',
+    '#34c759': 'Зелёный',
+    '#bf5af2': 'Фиолетовый',
+    '#ff375f': 'Алый',
+    '#ffd60a': 'Жёлтый',
+    '#ffffff': 'Белый'
+  };
   const EYE_SHAPE_NAMES = { default: 'Обычные', retro: 'Точки', stars: 'Звёздочки', cat: 'Кошачьи' };
   const CLOCK_STYLE_NAMES = { digital: 'Цифровые', compact: 'Компакт', analog: 'Стрелки', minimal: 'Миним.' };
   const POWER_NAMES = { 15: '15 с', 30: '30 с', 60: '1 мин', 120: '2 мин', 300: '5 мин', 0: 'Никогда' };
   function getOsSettingsMaxScroll() {
-    const count = 14;
+    const count = 17;
     return Math.max(0, 108 + count * 56 + 44 - S);
   }
   function getOsSettingsRows() {
-    const os = typeof getOsSettings === 'function' ? getOsSettings() : { theme: st.theme, eco: st.eco, bright: 80, power: 30, privacy: 1, feats: { 0: true, 2: true, 3: st.volume > 0, 4: true } };
-    const curEye = typeof getEyeStyle === 'function' ? getEyeStyle() : { shape: 'default', color: '#ffffff' };
+    const os = typeof getOsSettings === 'function' ? getOsSettings() : { theme: st.theme, uiColor: '#ff5a1f', eco: st.eco, bright: 80, power: 30, privacy: 1, feats: { 0: true, 2: true, 3: st.volume > 0, 4: true } };
+    const curEye = typeof getEyeStyle === 'function' ? getEyeStyle() : { shape: 'default', color: '#ffffff', pupilColor: '#050609', glow: true };
     const curClk = typeof getClockCfg === 'function' ? getClockCfg() : { style: 'digital', h24: true };
     const soundOn = st.volume > 0 && os.feats[3] !== false;
     const hexLow = String(curEye.color || '#ffffff').toLowerCase();
+    const pHexLow = String(curEye.pupilColor || '#050609').toLowerCase();
+    const uiHexLow = String(os.uiColor || (typeof getUiColor === 'function' ? getUiColor() : '#ff5a1f')).toLowerCase();
     const rows = [
       { id: 'theme', label: 'Тема', val: st.theme === 4 ? 'Nothing OS' : st.theme === 3 ? 'Диагностика' : 'Приборка', on: true },
+      { id: 'uiColor', label: 'Цвет интерфейса', val: UI_COLOR_NAMES[uiHexLow] || uiHexLow.toUpperCase(), on: true, swatch: uiHexLow },
       { id: 'eyeShape', label: 'Глаза', val: EYE_SHAPE_NAMES[curEye.shape] || 'Обычные', on: curEye.shape !== 'default' },
       { id: 'eyeColor', label: 'Цвет глаз', val: EYE_COLOR_NAMES[hexLow] || hexLow.toUpperCase(), on: true, swatch: curEye.color },
+      { id: 'pupilColor', label: 'Цвет зрачков', val: PUPIL_COLOR_NAMES[pHexLow] || pHexLow.toUpperCase(), on: true, swatch: curEye.pupilColor || '#050609' },
+      { id: 'eyeGlow', label: 'Неон. свечение', val: curEye.glow !== false ? 'Вкл' : 'Выкл', on: curEye.glow !== false },
       { id: 'autoMood', label: 'Авто-эмоции', val: st.auto ? 'Вкл' : 'Выкл', on: !!st.auto },
       { id: 'sound', label: 'Звук', val: soundOn ? 'Вкл' : 'Выкл', on: soundOn },
       { id: 'bright', label: 'Яркость', val: `${Math.round(os.bright || 80)}%`, on: true },
@@ -1529,12 +2013,12 @@ function createJsFallbackPip() {
   function drawClockBatteryPill(cx, cy, bat, font) {
     const pct = Math.max(0, Math.min(100, Math.round(bat && typeof bat.level === 'number' ? bat.level : 86)));
     const charging = !!(bat && bat.charging);
-    const pillAcc = st.theme === 3 ? '#34c759' : '#ff5a1f';
+    const pillAcc = getEffectiveAcc();
     const fillCol = pct > 10 ? pillAcc : '#ff453a';
     const w = charging ? 116 : 104, h = 28;
     ctx.save();
     ctx.fillStyle = 'rgba(0, 0, 0, 0.94)';
-    ctx.strokeStyle = charging ? pillAcc : (st.theme === 3 ? 'rgba(52, 199, 89, 0.45)' : 'rgba(255, 90, 31, 0.45)');
+    ctx.strokeStyle = charging ? pillAcc : accRgba(pillAcc, 0.45);
     ctx.lineWidth = 1.2;
     if (st.theme === 4) ctx.setLineDash([2, 3]);
     ctx.beginPath();
@@ -1569,14 +2053,14 @@ function createJsFallbackPip() {
   function drawClockStepsPill(cx, cy, stepsCount, font) {
     const steps = Math.max(0, Math.round(Number(stepsCount) || 0));
     const txt = `${steps.toLocaleString('ru-RU')} шаг.`;
-    const pillAcc = st.theme === 3 ? '#34c759' : '#ff5a1f';
+    const pillAcc = getEffectiveAcc();
     ctx.save();
     ctx.font = `700 13.5px ${font}`;
     const textW = ctx.measureText(txt).width;
     const w = Math.max(106, Math.round(textW + 46));
     const h = 28;
     ctx.fillStyle = 'rgba(0, 0, 0, 0.94)';
-    ctx.strokeStyle = st.theme === 3 ? 'rgba(52, 199, 89, 0.45)' : 'rgba(255, 90, 31, 0.45)';
+    ctx.strokeStyle = accRgba(pillAcc, 0.45);
     ctx.lineWidth = 1.2;
     if (st.theme === 4) ctx.setLineDash([2, 3]);
     ctx.beginPath();
@@ -1599,6 +2083,10 @@ function createJsFallbackPip() {
   function drawNothingDotMatrixOutput(aodDim = false) {
     ctx = mainCtx;
     ctx.drawImage(nothingLatticeCanvas, 0, 0);
+    for (let i = 0; i < lastEyeGlows.length; i++) {
+      const g = lastEyeGlows[i];
+      drawNeonEyeBackGlow(ctx, g.x, g.y, g.rx, g.ry, g.rgb, aodDim ? g.alpha * 0.58 : g.alpha * 0.92);
+    }
     nothingSampleCtx.clearRect(0, 0, NOTHING_G, NOTHING_G);
     nothingSampleCtx.imageSmoothingEnabled = true;
     nothingSampleCtx.imageSmoothingQuality = 'high';
@@ -1630,17 +2118,18 @@ function createJsFallbackPip() {
     const fade = rem < 0.5 ? rem / 0.5 : 1;
     const pulse = 0.72 + 0.28 * Math.sin(tSec * 7.5);
     const cx0 = S / 2, cy0 = S / 2;
+    const bezAcc = getEffectiveAcc();
     ctx.save();
     ctx.globalAlpha = fade;
     if (showRing) {
-      ctx.strokeStyle = 'rgba(255, 90, 31, 0.20)';
+      ctx.strokeStyle = accRgba(bezAcc, 0.20);
       ctx.lineWidth = 7;
       ctx.beginPath();
       ctx.arc(cx0, cy0, 222, 0, Math.PI * 2);
       ctx.stroke();
 
       const sweep = Math.max(0.08, pct / 100) * Math.PI * 2;
-      ctx.strokeStyle = `rgba(255, 90, 31, ${(0.92 * pulse).toFixed(3)})`;
+      ctx.strokeStyle = accRgba(bezAcc, (0.92 * pulse).toFixed(3));
       ctx.lineWidth = 7;
       ctx.lineCap = 'round';
       ctx.beginPath();
@@ -1651,7 +2140,7 @@ function createJsFallbackPip() {
     if (showPill) {
       const w = 136, h = 32, py = 382;
       ctx.fillStyle = 'rgba(0, 0, 0, 0.94)';
-      ctx.strokeStyle = '#ff5a1f';
+      ctx.strokeStyle = bezAcc;
       ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.roundRect(cx0 - w / 2, py - h / 2, w, h, h / 2);
@@ -1685,7 +2174,7 @@ function createJsFallbackPip() {
         if (notifyBannerUntil > tSec && notifyBannerText) {
           ctx.save();
           ctx.fillStyle = 'rgba(16, 16, 20, 0.95)';
-          ctx.strokeStyle = '#ff5a1f';
+          ctx.strokeStyle = getEffectiveAcc();
           ctx.lineWidth = 1.5;
           ctx.beginPath(); ctx.roundRect(76, 44, S - 152, 42, 21); ctx.fill(); ctx.stroke();
           ctx.fillStyle = '#f2f2f5';
@@ -1724,8 +2213,9 @@ function createJsFallbackPip() {
       ctx.fillText('AOD · 3 тапа чтобы разбудить', S / 2, S - 78 - yShift * 0.5);
     }
     if (wakeTapCount > 0 && wakeTapFlashUntil > tSec) {
+      const tapAcc = getEffectiveAcc();
       for (let i = 0; i < 3; i++) {
-        ctx.fillStyle = i < wakeTapCount ? '#ff5a1f' : 'rgba(148, 163, 184, 0.25)';
+        ctx.fillStyle = i < wakeTapCount ? tapAcc : 'rgba(148, 163, 184, 0.25)';
         ctx.beginPath();
         ctx.arc(S / 2 + (i - 1) * 14, S - 56, 3.5, 0, Math.PI * 2);
         ctx.fill();
@@ -1735,6 +2225,7 @@ function createJsFallbackPip() {
   }
   function renderScreenBody(targetCtx, dotMatrixPass = false) {
     ctx = targetCtx || mainCtx;
+    lastEyeGlows.length = 0;
     if (st.theme === 4 && !dotMatrixPass && st.screen !== 'pip') {
       ctx.drawImage(nothingLatticeCanvas, 0, 0);
     } else {
@@ -1742,7 +2233,8 @@ function createJsFallbackPip() {
       ctx.fillRect(0, 0, S, S);
     }
     const osCfg = typeof getOsSettings === 'function' ? getOsSettings() : { theme: 1, bright: 80, eco: false, power: 30, privacy: 1, links: [], feats: { 0: true, 1: true, 2: true, 3: true, 4: true, 6: true } };
-    const acc = st.theme === 3 ? '#34c759' : '#ff5a1f';
+    const acc = getEffectiveAcc();
+    const accInk = accContrastInk(acc);
     const font = (st.theme === 3 || st.theme === 4) ? '"Courier New", monospace' : '"Plus Jakarta Sans", system-ui, sans-serif';
     if (isListScreen(st.screen)) {
       renderPillListScreen(st.screen, font);
@@ -1919,19 +2411,14 @@ function createJsFallbackPip() {
           ctx.scale(0.96, 0.96);
           ctx.translate(-(b.x + b.w / 2), -(b.y + b.h / 2));
         }
-        if (st.theme === 3) {
-          ctx.fillStyle = isPress ? '#28a346' : isHover ? '#3ed464' : '#34c759';
-          ctx.strokeStyle = '#52e677';
-        } else {
-          ctx.fillStyle = isPress ? '#d94814' : isHover ? '#ff7440' : '#ff5a1f';
-          ctx.strokeStyle = '#ff8c5a';
-        }
+        ctx.fillStyle = isPress ? mixHexColor(acc, [0, 0, 0], 0.16) : isHover ? mixHexColor(acc, [255, 255, 255], 0.16) : acc;
+        ctx.strokeStyle = mixHexColor(acc, [255, 255, 255], 0.28);
         ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.roundRect(b.x, b.y, b.w, b.h, 24);
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = '#09090a';
+        ctx.fillStyle = accInk;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.font = `700 16px ${font}`;
@@ -2022,7 +2509,7 @@ function createJsFallbackPip() {
     }
     if (st.screen !== 'pip') {
       const meta = MENU_ITEMS.find(x => x.id === st.screen) || GAME_ITEMS.find(x => x.id === st.screen);
-      if (st.screen !== 'dino' && st.screen !== 'qr_view' && st.screen !== 'ball' && st.screen !== 'eight' && st.screen !== 'xo' && st.screen !== 'coin' && st.screen !== 'dice' && st.screen !== 'timer' && st.screen !== 'settings') {
+      if (st.screen !== 'dino' && st.screen !== 'flappy' && st.screen !== 'g2048' && st.screen !== 'calc' && st.screen !== 'qr_view' && st.screen !== 'ball' && st.screen !== 'eight' && st.screen !== 'xo' && st.screen !== 'coin' && st.screen !== 'dice' && st.screen !== 'timer' && st.screen !== 'settings') {
         ctx.textAlign = 'center';
         ctx.fillStyle = acc;
         ctx.font = `600 15px ${font}`;
@@ -2047,25 +2534,23 @@ function createJsFallbackPip() {
         for (const b of getStopwatchButtons()) {
           const isHover = hoveredBtn && hoveredBtn.id === b.id;
           const isPress = swPressedBtn === b.id;
-          let fill = '#000000', border = 'rgba(255, 90, 31, 0.28)', ink = '#f2f2f5';
+          let fill = '#000000', border = accRgba(acc, 0.28), ink = '#f2f2f5';
           if (b.id === 'start') {
             if (swRunning) {
-              fill = st.theme === 3 ? '#1b3824' : '#261006'; border = acc; ink = st.theme === 3 ? '#6ef28f' : '#ff8c5a';
+              fill = mixHexColor(acc, [0, 0, 0], 0.82); border = acc; ink = mixHexColor(acc, [255, 255, 255], 0.35);
             } else {
-              fill = st.theme === 3
-                ? (isPress ? '#28a346' : isHover ? '#3ed464' : '#34c759')
-                : (isPress ? '#d94814' : isHover ? '#ff7440' : '#ff5a1f');
-              border = st.theme === 3 ? '#4be070' : '#ff8c5a'; ink = '#09090a';
+              fill = isPress ? mixHexColor(acc, [0, 0, 0], 0.16) : isHover ? mixHexColor(acc, [255, 255, 255], 0.16) : acc;
+              border = mixHexColor(acc, [255, 255, 255], 0.28); ink = accInk;
             }
           } else if (b.id === 'pause') {
             if (pausedWithTime) {
-              fill = '#2a1308'; border = acc; ink = '#ff8c5a';
+              fill = mixHexColor(acc, [0, 0, 0], 0.80); border = acc; ink = mixHexColor(acc, [255, 255, 255], 0.35);
             } else if (swRunning) {
-              fill = isPress ? '#1f1009' : isHover ? '#160b06' : '#0a0705';
+              fill = isPress ? mixHexColor(acc, [0, 0, 0], 0.86) : isHover ? mixHexColor(acc, [0, 0, 0], 0.90) : mixHexColor(acc, [0, 0, 0], 0.95);
               border = acc; ink = acc;
             } else {
               fill = isPress ? '#141418' : isHover ? '#0d0d10' : '#000000';
-              border = 'rgba(255, 90, 31, 0.22)'; ink = '#6e6e75';
+              border = accRgba(acc, 0.22); ink = '#6e6e75';
             }
           } else if (b.id === 'reset') {
             if (el > 0 || swRunning) {
@@ -2073,7 +2558,7 @@ function createJsFallbackPip() {
               border = 'rgba(255, 69, 58, 0.55)'; ink = '#ff6961';
             } else {
               fill = isPress ? '#141418' : isHover ? '#0d0d10' : '#000000';
-              border = 'rgba(255, 90, 31, 0.22)'; ink = '#6e6e75';
+              border = accRgba(acc, 0.22); ink = '#6e6e75';
             }
           }
           ctx.save();
@@ -2104,7 +2589,7 @@ function createJsFallbackPip() {
         const ss = String(showSecs % 60).padStart(2, '0');
         const cx = S / 2, cy = S / 2;
 
-        ctx.strokeStyle = st.theme === 3 ? 'rgba(52, 199, 89, 0.16)' : 'rgba(255, 90, 31, 0.16)';
+        ctx.strokeStyle = accRgba(acc, 0.16);
         ctx.lineWidth = 6;
         ctx.beginPath(); ctx.arc(cx, cy, 212, 0, Math.PI * 2); ctx.stroke();
 
@@ -2160,18 +2645,18 @@ function createJsFallbackPip() {
           }
           if (c.kind === 'preset') {
             const isSel = Math.round(timerPresetSec) === c.sec && Math.round(rem) === c.sec;
-            ctx.fillStyle = isSel ? acc : (isH ? '#160b06' : '#000000');
-            ctx.strokeStyle = isSel || isH ? acc : (st.theme === 3 ? 'rgba(52, 199, 89, 0.28)' : 'rgba(255, 90, 31, 0.30)');
+            ctx.fillStyle = isSel ? acc : (isH ? mixHexColor(acc, [0, 0, 0], 0.90) : '#000000');
+            ctx.strokeStyle = isSel || isH ? acc : accRgba(acc, 0.30);
             ctx.lineWidth = 1.2;
             ctx.beginPath(); ctx.roundRect(c.x, c.y, c.w, c.h, c.r); ctx.fill(); ctx.stroke();
-            ctx.fillStyle = isSel ? '#09090a' : '#efede8';
+            ctx.fillStyle = isSel ? accInk : '#efede8';
             ctx.font = `600 13.5px ${font}`;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.fillText(c.label, c.x + c.w / 2, c.y + c.h / 2 + 0.5);
           } else if (c.kind === 'adj') {
-            ctx.fillStyle = isP ? '#1e0f09' : isH ? '#120a07' : '#000000';
-            ctx.strokeStyle = isH ? acc : (st.theme === 3 ? 'rgba(52, 199, 89, 0.35)' : 'rgba(255, 90, 31, 0.38)');
+            ctx.fillStyle = isP ? mixHexColor(acc, [0, 0, 0], 0.86) : isH ? mixHexColor(acc, [0, 0, 0], 0.92) : '#000000';
+            ctx.strokeStyle = isH ? acc : accRgba(acc, 0.36);
             ctx.lineWidth = 1.4;
             ctx.beginPath(); ctx.roundRect(c.x, c.y, c.w, c.h, c.r); ctx.fill(); ctx.stroke();
             ctx.fillStyle = acc;
@@ -2180,15 +2665,13 @@ function createJsFallbackPip() {
             ctx.textBaseline = 'middle';
             ctx.fillText(c.label, c.x + c.w / 2, c.y + c.h / 2 + 1);
           } else {
-            let fill = '#000000', border = 'rgba(255, 90, 31, 0.28)', ink = '#efede8';
+            let fill = '#000000', border = accRgba(acc, 0.28), ink = '#efede8';
             if (c.id === 'start' || c.id === 'restart') {
-              fill = st.theme === 3
-                ? (isP ? '#28a346' : isH ? '#3ed464' : '#34c759')
-                : (isP ? '#d94814' : isH ? '#ff7440' : '#ff5a1f');
-              border = st.theme === 3 ? '#4be070' : '#ff8c5a';
-              ink = '#09090a';
+              fill = isP ? mixHexColor(acc, [0, 0, 0], 0.16) : isH ? mixHexColor(acc, [255, 255, 255], 0.16) : acc;
+              border = mixHexColor(acc, [255, 255, 255], 0.28);
+              ink = accInk;
             } else if (c.id === 'pause') {
-              fill = isP ? '#1f1009' : isH ? '#160b06' : '#0a0705';
+              fill = isP ? mixHexColor(acc, [0, 0, 0], 0.86) : isH ? mixHexColor(acc, [0, 0, 0], 0.90) : mixHexColor(acc, [0, 0, 0], 0.95);
               border = acc;
               ink = acc;
             } else if (c.id === 'stop') {
@@ -2198,7 +2681,7 @@ function createJsFallbackPip() {
             } else if (c.id === 'reset') {
               const hasDiff = timerRunning || Math.abs(rem - timerPresetSec) > 0.2;
               fill = isP ? '#141418' : isH ? '#0d0d10' : '#000000';
-              border = hasDiff ? acc : 'rgba(255, 90, 31, 0.24)';
+              border = hasDiff ? acc : accRgba(acc, 0.24);
               ink = hasDiff ? '#f2f2f5' : '#6e6e75';
             }
             ctx.fillStyle = fill;
@@ -2219,6 +2702,393 @@ function createJsFallbackPip() {
         ctx.fillStyle = '#f2f2f5';
         ctx.font = `700 68px ${font}`;
         ctx.fillText(`${db} дБ`, S / 2, 245);
+      } else if (st.screen === 'calc') {
+        const cx = S / 2;
+        ctx.textAlign = 'center';
+        ctx.fillStyle = acc;
+        ctx.font = `700 14px ${font}`;
+        ctx.fillText('КАЛЬКУЛЯТОР', cx, 66);
+
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#8e8e93';
+        ctx.font = `500 14px ${font}`;
+        if (calcSt.expr) ctx.fillText(calcSt.expr, 362, 95, 252);
+
+        const dLen = calcSt.disp.length;
+        const dSize = dLen <= 7 ? 42 : dLen <= 10 ? 34 : 26;
+        ctx.fillStyle = calcSt.error ? '#ff6961' : '#f2f2f5';
+        ctx.font = `700 ${dSize}px ${font}`;
+        ctx.fillText(calcSt.disp, 363, 136, 258);
+
+        ctx.fillStyle = 'rgba(255,255,255,0.10)';
+        ctx.fillRect(103, 147, 260, 1);
+
+        const hovC = menuHover.active ? hitCalcBtn(menuHover.x, menuHover.y) : null;
+        for (const b of getCalcButtons()) {
+          const isH = hovC && hovC.id === b.id;
+          const isP = calcSt.pressed === b.id;
+          const isActiveOp = b.kind === 'op' && calcSt.op === b.label && calcSt.waitNext;
+          ctx.save();
+          if (isP) {
+            ctx.translate(b.x + b.w / 2, b.y + b.h / 2);
+            ctx.scale(0.94, 0.94);
+            ctx.translate(-(b.x + b.w / 2), -(b.y + b.h / 2));
+          }
+          let fill = '#0b0c10', border = 'rgba(255,255,255,0.14)', ink = '#f2f2f5';
+          if (b.kind === 'eq') {
+            fill = isP ? mixHexColor(acc, [0, 0, 0], 0.16) : isH ? mixHexColor(acc, [255, 255, 255], 0.16) : acc;
+            border = mixHexColor(acc, [255, 255, 255], 0.28);
+            ink = accInk;
+          } else if (b.kind === 'op') {
+            if (isActiveOp) {
+              fill = acc;
+              border = '#ffffff';
+              ink = accInk;
+            } else {
+              fill = isP ? mixHexColor(acc, [0, 0, 0], 0.84) : isH ? mixHexColor(acc, [0, 0, 0], 0.88) : mixHexColor(acc, [0, 0, 0], 0.93);
+              border = isH ? acc : accRgba(acc, 0.45);
+              ink = acc;
+            }
+          } else if (b.kind === 'fn') {
+            fill = isP ? '#252730' : isH ? '#1d1f27' : '#14151b';
+            border = isH ? acc : 'rgba(255,255,255,0.14)';
+            ink = b.id === 'C' ? '#ff6961' : '#d1d5db';
+          } else {
+            fill = isP ? '#1c1d24' : isH ? '#14151b' : '#090a0e';
+            border = isH ? acc : 'rgba(255,255,255,0.13)';
+            ink = '#f2f2f5';
+          }
+          ctx.fillStyle = fill;
+          ctx.strokeStyle = border;
+          ctx.lineWidth = isH || isActiveOp ? 1.5 : 1.1;
+          ctx.beginPath();
+          ctx.roundRect(b.x, b.y, b.w, b.h, 19);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = ink;
+          ctx.font = `700 ${b.kind === 'op' || b.kind === 'eq' ? 21 : 18}px ${font}`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(b.label, b.x + b.w / 2, b.y + b.h / 2 + 1);
+          ctx.restore();
+        }
+        ctx.textBaseline = 'alphabetic';
+      } else if (st.screen === 'flappy') {
+        const GY = 368;
+        const pipeW = 52;
+        ctx.save();
+        ctx.beginPath(); ctx.arc(S / 2, S / 2, S / 2, 0, Math.PI * 2); ctx.clip();
+        if (st.theme !== 4) {
+          ctx.fillStyle = '#000000';
+          ctx.fillRect(0, 0, S, S);
+        }
+        for (const sr of flappy.stars) {
+          ctx.fillStyle = 'rgba(255,255,255,0.22)';
+          ctx.beginPath(); ctx.arc(sr.x, sr.y, sr.r, 0, Math.PI * 2); ctx.fill();
+        }
+        for (const p of flappy.pipes) {
+          const px = Math.round(p.x);
+          const topH = Math.max(0, Math.round(p.gapY - p.gapH / 2));
+          const botY = Math.round(p.gapY + p.gapH / 2);
+          const botH = Math.max(0, GY - botY);
+          const pipeFill = mixHexColor(acc, [0, 0, 0], 0.90);
+          const drawPipeSeg = (rx, ry, rw, rh, capAtBottom) => {
+            if (rh <= 0) return;
+            ctx.fillStyle = pipeFill;
+            ctx.strokeStyle = acc;
+            ctx.lineWidth = 2;
+            ctx.fillRect(rx, ry, rw, rh);
+            ctx.strokeRect(rx, ry, rw, rh);
+            ctx.fillStyle = 'rgba(255,255,255,0.10)';
+            ctx.fillRect(rx + 6, ry + 1, 6, Math.max(0, rh - 2));
+            const capH = Math.min(13, rh);
+            const capY = capAtBottom ? (ry + rh - capH) : ry;
+            ctx.fillStyle = acc;
+            ctx.beginPath();
+            ctx.roundRect(rx - 4, capY, rw + 8, capH, 4);
+            ctx.fill();
+          };
+          drawPipeSeg(px, -4, pipeW, topH + 4, true);
+          drawPipeSeg(px, botY, pipeW, botH, false);
+        }
+        // Ground strip
+        ctx.fillStyle = '#0c0d11';
+        ctx.fillRect(0, GY, S, S - GY);
+        ctx.fillStyle = acc;
+        ctx.fillRect(0, GY, S, 3);
+        ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+        ctx.lineWidth = 3;
+        const gOff = Math.round(flappy.groundOff % 28);
+        for (let gx = -28; gx < S + 28; gx += 28) {
+          ctx.beginPath();
+          ctx.moveTo(gx - gOff, GY + 5);
+          ctx.lineTo(gx - gOff - 10, GY + 19);
+          ctx.stroke();
+        }
+        // Bird sprite
+        const birdY = flappy.state === 'ready' ? (222 + Math.sin(tSec * 4.5) * 7) : flappy.y;
+        const birdTilt = flappy.state === 'ready'
+          ? Math.sin(tSec * 4.5) * 0.08
+          : Math.max(-0.48, Math.min(1.2, flappy.vy / 460));
+        ctx.save();
+        ctx.translate(148, birdY);
+        ctx.rotate(birdTilt);
+        ctx.fillStyle = flappy.state === 'dead' ? '#fca5a5' : '#ffd60a';
+        ctx.strokeStyle = flappy.state === 'dead' ? '#ef4444' : '#d98a00';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(0, 0, 16, 13, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,0.35)';
+        ctx.beginPath(); ctx.ellipse(-2, -5, 9, 4.5, -0.15, 0, Math.PI * 2); ctx.fill();
+        const wingAngle = flappy.wingT > 0 ? -0.45 : (flappy.state === 'ready' ? Math.sin(tSec * 9) * 0.25 : 0.15);
+        ctx.save();
+        ctx.translate(-5, 1);
+        ctx.rotate(wingAngle);
+        ctx.fillStyle = '#ff9f0a';
+        ctx.beginPath(); ctx.ellipse(0, 2, 8.5, 5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+        // Eye & Beak
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(6.5, -4, 4.8, 0, Math.PI * 2); ctx.fill();
+        if (flappy.state === 'dead') {
+          ctx.strokeStyle = '#141416'; ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(4.5, -6); ctx.lineTo(8.5, -2);
+          ctx.moveTo(8.5, -6); ctx.lineTo(4.5, -2);
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = '#141416';
+          ctx.beginPath(); ctx.arc(7.8, -4, 2.2, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.fillStyle = '#ff5a1f';
+        ctx.beginPath();
+        ctx.moveTo(12, -2); ctx.lineTo(22, 1.5); ctx.lineTo(12, 5.5); ctx.closePath(); ctx.fill();
+        ctx.restore();
+
+        // HUD
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#8e8e93';
+        ctx.font = `600 13px ${font}`;
+        ctx.fillText(`HI ${String(flappyHi).padStart(3, '0')}`, S / 2, 46);
+        ctx.fillStyle = '#f2f2f5';
+        ctx.font = `800 34px ${font}`;
+        ctx.fillText(String(flappy.score), S / 2, 84);
+        if (gameBonusUntil > tSec) {
+          ctx.fillStyle = acc;
+          ctx.font = `600 13px ${font}`;
+          ctx.fillText('+10% ВЕСЕЛЬЯ!', S / 2, 108);
+        }
+        if (flappy.state === 'ready') {
+          ctx.fillStyle = acc;
+          ctx.font = `700 16px ${font}`;
+          ctx.fillText('FLAPPY BIRD', S / 2, 134);
+          ctx.fillStyle = '#c7c9d3';
+          ctx.font = `600 15px ${font}`;
+          ctx.fillText('НАЖМИ ДЛЯ ПОЛЁТА', S / 2, 322);
+        } else if (flappy.state === 'dead') {
+          ctx.fillStyle = 'rgba(8, 9, 12, 0.92)';
+          ctx.strokeStyle = acc;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.roundRect(102, 148, 262, 174, 22); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#ff6961';
+          ctx.font = `800 22px ${font}`;
+          ctx.fillText('GAME OVER', S / 2, 186);
+          ctx.fillStyle = '#f2f2f5';
+          ctx.font = `600 16px ${font}`;
+          ctx.fillText(`Счёт: ${flappy.score}`, S / 2, 218);
+          ctx.fillStyle = '#8e8e93';
+          ctx.font = `500 13.5px ${font}`;
+          ctx.fillText(`Рекорд: ${flappyHi}`, S / 2, 242);
+          const hovF = menuHover.active ? hitFlappyDeadBtn(menuHover.x, menuHover.y) : null;
+          for (const b of getFlappyDeadButtons()) {
+            const isH = hovF && hovF.id === b.id;
+            const isP = flappy.pressedBtn === b.id;
+            ctx.save();
+            if (isP) {
+              ctx.translate(b.x + b.w / 2, b.y + b.h / 2);
+              ctx.scale(0.95, 0.95);
+              ctx.translate(-(b.x + b.w / 2), -(b.y + b.h / 2));
+            }
+            if (b.id === 'retry') {
+              ctx.fillStyle = acc;
+              ctx.strokeStyle = mixHexColor(acc, [255, 255, 255], 0.26);
+            } else {
+              ctx.fillStyle = isH ? '#191a22' : '#0e0f14';
+              ctx.strokeStyle = isH ? acc : 'rgba(255,255,255,0.22)';
+            }
+            ctx.lineWidth = 1.3;
+            ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 18); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = b.id === 'retry' ? accInk : '#f2f2f5';
+            ctx.font = `700 14px ${font}`;
+            ctx.textBaseline = 'middle';
+            ctx.fillText(b.label, b.x + b.w / 2, b.y + b.h / 2 + 1);
+            ctx.restore();
+          }
+          ctx.textBaseline = 'alphabetic';
+        }
+        ctx.restore();
+      } else if (st.screen === 'g2048') {
+        const cx = S / 2;
+        ctx.save();
+        ctx.beginPath(); ctx.arc(cx, S / 2, S / 2, 0, Math.PI * 2); ctx.clip();
+        ctx.textAlign = 'center';
+        ctx.fillStyle = acc;
+        ctx.font = `800 18px ${font}`;
+        ctx.fillText('2048', cx, 46);
+        if (gameBonusUntil > tSec) {
+          ctx.fillStyle = acc;
+          ctx.font = `600 12px ${font}`;
+          ctx.fillText('+10% ВЕСЕЛЬЯ!', cx, S - 36);
+        }
+        const drawStatBox = (bx0, label, val) => {
+          ctx.fillStyle = '#0d0e13';
+          ctx.strokeStyle = accRgba(acc, 0.30);
+          ctx.lineWidth = 1.1;
+          ctx.beginPath(); ctx.roundRect(bx0, 56, 98, 38, 12); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#8e8e93';
+          ctx.font = `600 10px ${font}`;
+          ctx.fillText(label, bx0 + 49, 70);
+          ctx.fillStyle = '#f2f2f5';
+          ctx.font = `700 16px ${font}`;
+          ctx.fillText(String(val), bx0 + 49, 87);
+        };
+        drawStatBox(cx - 104, 'СЧЁТ', g2048.score);
+        drawStatBox(cx + 6, 'РЕКОРД', g2048Hi);
+
+        const bx = 105, by = 106, bw = 256, pad = 7, gap = 6, cell = 56;
+        ctx.fillStyle = '#090a0e';
+        ctx.strokeStyle = accRgba(acc, 0.35);
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.roundRect(bx, by, bw, bw, 16); ctx.fill(); ctx.stroke();
+        for (let r = 0; r < 4; r++) {
+          for (let c = 0; c < 4; c++) {
+            const tx = bx + pad + c * (cell + gap);
+            const ty = by + pad + r * (cell + gap);
+            ctx.fillStyle = '#14161d';
+            ctx.beginPath(); ctx.roundRect(tx, ty, cell, cell, 9); ctx.fill();
+          }
+        }
+        const TILE_STYLE = {
+          2: ['#1f222c', '#f2f2f5'],
+          4: ['#2d2824', '#ffe9d6'],
+          8: ['#c74d1b', '#ffffff'],
+          16: [acc, accInk],
+          32: ['#e63946', '#ffffff'],
+          64: ['#ff2d55', '#ffffff'],
+          128: ['#d99b1e', '#09090a'],
+          256: ['#f0b429', '#09090a'],
+          512: ['#ffd60a', '#09090a'],
+          1024: ['#34c759', '#09090a'],
+          2048: ['#ffffff', '#09090a']
+        };
+        const drawTileCell = (px, py, val, scale = 1) => {
+          if (!val) return;
+          const pal = TILE_STYLE[val] || [acc, accInk];
+          const cxT = px + cell / 2, cyT = py + cell / 2;
+          ctx.save();
+          if (scale !== 1) {
+            ctx.translate(cxT, cyT);
+            ctx.scale(scale, scale);
+            ctx.translate(-cxT, -cyT);
+          }
+          ctx.fillStyle = pal[0];
+          ctx.beginPath(); ctx.roundRect(px, py, cell, cell, 9); ctx.fill();
+          if (val >= 2048) {
+            ctx.strokeStyle = acc; ctx.lineWidth = 2; ctx.stroke();
+          }
+          const len = String(val).length;
+          const fSz = len <= 2 ? 24 : len === 3 ? 20 : 16;
+          ctx.fillStyle = pal[1];
+          ctx.font = `800 ${fSz}px ${font}`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(String(val), cxT, cyT + 1);
+          ctx.restore();
+        };
+        const tAnim = g2048.animT;
+        if (tAnim < 0.72 && g2048.moves.length) {
+          const u = Math.min(1, tAnim / 0.72);
+          const ease = 1 - Math.pow(1 - u, 2.4);
+          for (const mv of g2048.moves) {
+            const rr = mv.fromR + (mv.toR - mv.fromR) * ease;
+            const cc = mv.fromC + (mv.toC - mv.fromC) * ease;
+            drawTileCell(bx + pad + cc * (cell + gap), by + pad + rr * (cell + gap), mv.val, 1);
+          }
+        } else {
+          const popU = tAnim < 1 ? Math.max(0, (tAnim - 0.72) / 0.28) : 1;
+          const mergedSet = new Set(g2048.moves.filter(m => m.merged).map(m => `${m.toR},${m.toC}`));
+          const spawnSet = new Set(g2048.spawns.map(([r, c]) => `${r},${c}`));
+          for (let r = 0; r < 4; r++) {
+            for (let c = 0; c < 4; c++) {
+              const val = g2048.grid[r][c];
+              if (!val) continue;
+              const key = `${r},${c}`;
+              let sc = 1;
+              if (popU < 1) {
+                if (spawnSet.has(key)) sc = 0.45 + 0.55 * popU;
+                else if (mergedSet.has(key)) sc = 1 + Math.sin(popU * Math.PI) * 0.14;
+              }
+              drawTileCell(bx + pad + c * (cell + gap), by + pad + r * (cell + gap), val, sc);
+            }
+          }
+        }
+        ctx.textBaseline = 'alphabetic';
+
+        if ((g2048.won && !g2048.wonAck) || g2048.over) {
+          ctx.fillStyle = 'rgba(6, 7, 10, 0.84)';
+          ctx.beginPath(); ctx.roundRect(bx, by, bw, bw, 16); ctx.fill();
+          ctx.textAlign = 'center';
+          ctx.fillStyle = g2048.over ? '#ff6961' : acc;
+          ctx.font = `800 26px ${font}`;
+          ctx.fillText(g2048.over ? 'НЕТ ХОДОВ' : 'ПОБЕДА 2048!', cx, 198);
+          ctx.fillStyle = '#c7c9d3';
+          ctx.font = `600 14px ${font}`;
+          ctx.fillText(`Счёт: ${g2048.score}`, cx, 226);
+          const hovO = menuHover.active ? hitG2048Btn(menuHover.x, menuHover.y) : null;
+          for (const b of getG2048OverlayButtons()) {
+            const isH = hovO && hovO.id === b.id;
+            const isP = g2048.pressedBtn === b.id;
+            ctx.save();
+            if (isP) {
+              ctx.translate(b.x + b.w / 2, b.y + b.h / 2);
+              ctx.scale(0.95, 0.95);
+              ctx.translate(-(b.x + b.w / 2), -(b.y + b.h / 2));
+            }
+            ctx.fillStyle = b.id === 'continue' || g2048.over ? acc : (isH ? '#191b22' : '#0f1015');
+            ctx.strokeStyle = isH ? acc : 'rgba(255,255,255,0.22)';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 18); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = (b.id === 'continue' || g2048.over) ? accInk : '#f2f2f5';
+            ctx.font = `700 14px ${font}`;
+            ctx.textBaseline = 'middle';
+            ctx.fillText(b.label, b.x + b.w / 2, b.y + b.h / 2 + 1);
+            ctx.restore();
+          }
+          ctx.textBaseline = 'alphabetic';
+        }
+
+        const hovG = menuHover.active ? hitG2048Btn(menuHover.x, menuHover.y) : null;
+        for (const b of getG2048Buttons()) {
+          const isH = hovG && hovG.id === b.id;
+          const isP = g2048.pressedBtn === b.id;
+          ctx.save();
+          if (isP) {
+            ctx.translate(b.x + b.w / 2, b.y + b.h / 2);
+            ctx.scale(0.95, 0.95);
+            ctx.translate(-(b.x + b.w / 2), -(b.y + b.h / 2));
+          }
+          ctx.fillStyle = isP ? mixHexColor(acc, [0, 0, 0], 0.88) : isH ? mixHexColor(acc, [0, 0, 0], 0.92) : '#0a0b0e';
+          ctx.strokeStyle = isH ? acc : accRgba(acc, 0.35);
+          ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 17); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = b.id === 'restart' ? acc : '#f2f2f5';
+          ctx.font = `600 13.5px ${font}`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(b.label, b.x + b.w / 2, b.y + b.h / 2 + 1);
+          ctx.restore();
+        }
+        ctx.textBaseline = 'alphabetic';
+        ctx.restore();
       } else if (st.screen === 'dino') {
         const GY = 304;
         ctx.save();
@@ -2261,7 +3131,7 @@ function createJsFallbackPip() {
         for (const o of dino.obs) {
           if (o.kind === 'ptero') {
             const x = Math.round(o.x), y = Math.round(o.y);
-            ctx.fillStyle = st.theme === 3 ? '#a1e8af' : '#ff8c5a';
+            ctx.fillStyle = mixHexColor(acc, [255, 255, 255], 0.28);
             ctx.fillRect(x, y + 8, 28, 7);
             ctx.fillRect(x - 6, y + 6, 8, 5);
             ctx.fillRect(x + 26, y + 10, 6, 3);
@@ -2347,10 +3217,10 @@ function createJsFallbackPip() {
         for (const ch of chips) {
           const active = xoSt.mode === ch.id;
           ctx.fillStyle = active ? acc : '#000000';
-          ctx.strokeStyle = active ? acc : 'rgba(255, 90, 31, 0.28)';
+          ctx.strokeStyle = active ? acc : accRgba(acc, 0.28);
           ctx.lineWidth = 1.2;
           ctx.beginPath(); ctx.roundRect(ch.x, ch.y, ch.w, ch.h, 16); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = active ? '#09090a' : '#9ca3af';
+          ctx.fillStyle = active ? accInk : '#9ca3af';
           ctx.font = `600 13.5px ${font}`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
@@ -2407,14 +3277,14 @@ function createJsFallbackPip() {
         ctx.beginPath(); ctx.arc(S / 2, S / 2, S / 2, 0, Math.PI * 2); ctx.clip();
         ctx.fillStyle = '#000000';
         ctx.fillRect(0, 0, S, S);
-        ctx.strokeStyle = 'rgba(255, 90, 31, 0.14)';
+        ctx.strokeStyle = accRgba(acc, 0.14);
         ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.arc(S / 2, S / 2, 146, 0, Math.PI * 2); ctx.stroke();
         ctx.beginPath(); ctx.arc(S / 2, S / 2, 72, 0, Math.PI * 2); ctx.stroke();
-        ctx.strokeStyle = 'rgba(255, 90, 31, 0.35)'; ctx.lineWidth = 2.5;
+        ctx.strokeStyle = accRgba(acc, 0.35); ctx.lineWidth = 2.5;
         ctx.beginPath(); ctx.arc(S / 2, S / 2, 222, 0, Math.PI * 2); ctx.stroke();
         const pulse = 0.78 + 0.22 * Math.sin(tSec * 4.5);
-        ctx.fillStyle = `rgba(255, 90, 31, ${(0.16 * pulse).toFixed(3)})`;
+        ctx.fillStyle = accRgba(acc, (0.16 * pulse).toFixed(3));
         ctx.beginPath(); ctx.arc(ballSt.tx, ballSt.ty, 30, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = acc; ctx.lineWidth = 3;
         ctx.beginPath(); ctx.arc(ballSt.tx, ballSt.ty, 22, 0, Math.PI * 2); ctx.stroke();
@@ -2423,9 +3293,9 @@ function createJsFallbackPip() {
         ctx.fillStyle = 'rgba(0,0,0,0.42)';
         ctx.beginPath(); ctx.ellipse(ballSt.x + 3, ballSt.y + 6, 16, 13, 0, 0, Math.PI * 2); ctx.fill();
         const orbGrad = ctx.createRadialGradient(ballSt.x - 5, ballSt.y - 5, 2, ballSt.x, ballSt.y, 17);
-        orbGrad.addColorStop(0, '#ffe3d6');
-        orbGrad.addColorStop(0.55, '#ff5a1f');
-        orbGrad.addColorStop(1, '#a83208');
+        orbGrad.addColorStop(0, mixHexColor(acc, [255, 255, 255], 0.72));
+        orbGrad.addColorStop(0.55, acc);
+        orbGrad.addColorStop(1, mixHexColor(acc, [0, 0, 0], 0.45));
         ctx.fillStyle = orbGrad;
         ctx.beginPath(); ctx.arc(ballSt.x, ballSt.y, 17, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#f2f2f5'; ctx.font = `700 17px ${font}`; ctx.textAlign = 'center';
@@ -2669,9 +3539,9 @@ function createJsFallbackPip() {
           ctx.scale(sc, sc);
           ctx.translate(-S / 2, -r.cy);
           ctx.fillStyle = isNothingS
-            ? (isP ? '#1a0f0a' : isH ? '#120a07' : '#050506')
-            : (isP ? '#1e0f09' : isH ? '#120a07' : '#000000');
-          ctx.strokeStyle = isH ? acc : (st.theme === 3 ? 'rgba(52, 199, 89, 0.25)' : 'rgba(255, 90, 31, 0.28)');
+            ? (isP ? mixHexColor(acc, [0, 0, 0], 0.90) : isH ? mixHexColor(acc, [0, 0, 0], 0.94) : '#050506')
+            : (isP ? mixHexColor(acc, [0, 0, 0], 0.88) : isH ? mixHexColor(acc, [0, 0, 0], 0.93) : '#000000');
+          ctx.strokeStyle = isH ? acc : accRgba(acc, 0.28);
           ctx.lineWidth = 1.2;
           if (isNothingS) ctx.setLineDash([2, 4]);
           ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 22); ctx.fill(); ctx.stroke();
@@ -2790,8 +3660,11 @@ function createJsFallbackPip() {
     // Pip face screen (big expressive eyes adapted to every style)
     const carryActive = st.auto && !st.asleep && !st.reaction && st.screen === 'pip' && tSec < carryUntil;
     const activeMood = st.reaction || (carryActive ? 'focused' : st.mood);
-    const customColor = (typeof getEyeStyle === 'function' ? getEyeStyle().color : '#ffffff') || '#ffffff';
-    const customShape = (typeof getEyeStyle === 'function' ? getEyeStyle().shape : 'default') || 'default';
+    const customEye = typeof getEyeStyle === 'function' ? getEyeStyle() : { shape: 'default', color: '#ffffff', pupilColor: '#050609', glow: true };
+    const customColor = customEye.color || '#ffffff';
+    const customPupilColor = customEye.pupilColor || '#050609';
+    const customShape = customEye.shape || 'default';
+    const customGlow = customEye.glow !== false;
     const isSleepState = !!(st.aod || st.asleep || activeMood === 'asleep');
     const smooth01 = t => { const u = Math.max(0, Math.min(1, t)); return u * u * (3 - 2 * u); };
     const drawAodTextAndZzz = (clockAlpha, extraAlpha, yShift = 0) => {
@@ -2861,25 +3734,33 @@ function createJsFallbackPip() {
       const aBase = (customColor !== '#ffffff' ? 0.36 : 0.38) + tapPulse;
       const aL = 0.86 + (aBase - 0.86) * dimT;
       ctx.strokeStyle = `rgba(${rL},${gL},${bL},${aL.toFixed(3)})`;
-      ctx.lineWidth = 14 - 2 * dimT;
+      ctx.lineWidth = 15 - 2 * dimT;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-      const spacingSleep = 104 - 2 * curveT;
+      const spacingSleep = 116 - 2 * curveT;
+      if (customGlow) {
+        const sleepGlowA = 0.115 * (1 - dimT * 0.55) + tapPulse * 0.18;
+        for (const side of [-1, 1]) {
+          const exA = cxA + side * spacingSleep;
+          lastEyeGlows.push({ x: exA, y: cyA + 8, rx: 94, ry: 54, rgb: [rL, gL, bL], alpha: sleepGlowA });
+          if (!dotMatrixPass) drawNeonEyeBackGlow(ctx, exA, cyA + 8, 94, 54, [rL, gL, bL], sleepGlowA);
+        }
+      }
       const N_ARC = 22;
       for (const side of [-1, 1]) {
         const exA = cxA + side * spacingSleep;
         if (curveT >= 0.999) {
           ctx.beginPath();
-          ctx.arc(exA, cyA - 12, 50, Math.PI * 0.16, Math.PI * 0.84);
+          ctx.arc(exA, cyA - 12, 58, Math.PI * 0.16, Math.PI * 0.84);
           ctx.stroke();
         } else {
           ctx.beginPath();
           for (let i = 0; i <= N_ARC; i++) {
             const u = i / N_ARC;
             const ang = Math.PI * 0.84 - u * Math.PI * 0.68;
-            const ax = exA + Math.cos(ang) * 50;
-            const ay = (cyA - 12) + Math.sin(ang) * 50;
-            const fx = exA + (-44 + u * 88);
+            const ax = exA + Math.cos(ang) * 58;
+            const ay = (cyA - 12) + Math.sin(ang) * 58;
+            const fx = exA + (-50 + u * 100);
             const fy = cyA + 10;
             const px = fx + (ax - fx) * curveT;
             const py = fy + (ay - fy) * curveT;
@@ -2899,22 +3780,53 @@ function createJsFallbackPip() {
       ? Math.max(0, Math.sin((1 - blinkLeft / Math.max(0.12, blinkDur)) * Math.PI))
       : 0;
     const blink = blinkAmt >= 0.74;
-    const driftX = 0;
-    const driftY = 0;
-    const tiltFactor = osCfg.eco ? 0 : (tSec < lookAtUserUntil ? 0.30 : 0.65);
+    const wT = tSec + gazeDriftSeed;
+    const driftX = (isSleepState || osCfg.eco) ? 0 : (
+      Math.sin(wT * 0.43) * 0.028 +
+      Math.sin(wT * 1.17 + 1.3) * 0.016 +
+      Math.sin(wT * 2.13 + 0.7) * 0.008
+    );
+    const driftY = (isSleepState || osCfg.eco) ? 0 : (
+      Math.sin(wT * 0.37 + 2.1) * 0.024 +
+      Math.cos(wT * 0.94 + 0.4) * 0.014 +
+      Math.sin(wT * 1.89) * 0.007
+    );
+    const tiltFactor = osCfg.eco ? 0 : (tSec < lookAtUserUntil ? 0.25 : 0.55);
     const lookRelax = 1 - sleepClose;
-    const lookX = Math.max(-1, Math.min(1, eyeOffset[0] * tiltFactor * closedGazeScale + lookOffset[0] + driftX)) * lookRelax;
-    const lookY = Math.max(-1, Math.min(1, eyeOffset[1] * tiltFactor * closedGazeScale + lookOffset[1] + driftY)) * lookRelax;
+    const rawGazeX = eyeOffset[0] * tiltFactor * closedGazeScale + lookOffset[0] + microOffset[0] + driftX;
+    const rawGazeY = eyeOffset[1] * tiltFactor * closedGazeScale + lookOffset[1] + microOffset[1] + driftY;
+    const lookX = Math.max(-1, Math.min(1, rawGazeX)) * lookRelax;
+    const lookY = Math.max(-1, Math.min(1, rawGazeY)) * lookRelax;
     const lookLen = Math.hypot(lookX, lookY);
     const nx = lookLen > 1 ? lookX / lookLen : lookX;
     const ny = lookLen > 1 ? lookY / lookLen : lookY;
+
+    const rawFaceX = eyeOffset[0] * (tiltFactor * 0.65) * closedGazeScale + facePose[0] + driftX * 0.45;
+    const rawFaceY = eyeOffset[1] * (tiltFactor * 0.65) * closedGazeScale + facePose[1] + driftY * 0.45;
+    const faceX = Math.max(-1, Math.min(1, rawFaceX)) * lookRelax;
+    const faceY = Math.max(-1, Math.min(1, rawFaceY)) * lookRelax;
+    const faceYaw = faceX * 0.64;
+    const facePitch = faceY * 0.56;
+
     const breathWave = osCfg.eco ? 0 : Math.sin(tSec * 1.45);
     const breathSway = osCfg.eco ? 0 : Math.sin(tSec * 0.72 + 0.8);
-    const emoDx = breathSway * 2.6 * lookRelax;
+    const emoDx = breathSway * 2.4 * lookRelax;
     const emoDy = breathWave * (4.2 * (1 - sleepClose * 0.57)) + (-Math.abs(Math.sin(tSec * 2.8)) * 5.2 * emoBuoy * lookRelax) + emoHeavyY * lookRelax + 26 * sleepClose;
-    const cx = S / 2 + nx * 116 + emoDx, cy = S / 2 + ny * 118 + emoDy;
+    const R_FACE = 198;
+    const EYE_HALF_ANG = 0.60;
+    const thetaL = -EYE_HALF_ANG + faceYaw;
+    const thetaR = EYE_HALF_ANG + faceYaw;
+    const pitchSquash = 1 - 0.14 * Math.abs(Math.sin(facePitch));
+    const eyePosX = th => S / 2 + Math.sin(th) * R_FACE * pitchSquash + nx * 24 + emoDx;
+    const eyePosY = th => S / 2 + Math.sin(facePitch) * 124 + ny * 26 + emoDy + (1 - Math.cos(th)) * Math.sin(facePitch) * -28;
+    const exL = eyePosX(thetaL), eyL = eyePosY(thetaL);
+    const exR = eyePosX(thetaR), eyR = eyePosY(thetaR);
+    const cx = (exL + exR) / 2, cy = (eyL + eyR) / 2;
     const moodColor = `rgb(${Math.round(moodRgb[0])},${Math.round(moodRgb[1])},${Math.round(moodRgb[2])})`;
-    const color = customColor !== '#ffffff' ? customColor : moodColor;
+    const color = activeMood === 'shake_happy'
+      ? moodColor
+      : (customColor !== '#ffffff' ? customColor : moodColor);
+    const eyeGlowRgb = parseCssRgb(color);
     ctx.fillStyle = color;
     ctx.strokeStyle = color;
 
@@ -2966,7 +3878,7 @@ function createJsFallbackPip() {
       };
     }
 
-    const warpToBezel = (wx, wy, rSoft = 145, rMax = 230) => {
+    const warpToBezel = (wx, wy, rSoft = 158, rMax = 228) => {
       const cx0 = S / 2, cy0 = S / 2;
       const vx = wx - cx0, vy = wy - cy0;
       const r = Math.hypot(vx, vy);
@@ -3138,34 +4050,122 @@ function createJsFallbackPip() {
     };
 
     const drawLidCutPts = (ex, ey, w, h, prof, pt) => {
-      const subQuad = (corners, steps = 10) => {
-        const out = [];
-        for (let i = 0; i < 4; i++) {
-          const a = corners[i], b = corners[(i + 1) % 4];
-          for (let k = 0; k < steps; k++) {
-            const t = k / steps;
-            out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
-          }
-        }
-        return out;
-      };
       if (prof.lidTop > 0 || prof.lidTilt !== 0) {
         const cutY = -h / 2 + h * prof.lidTop;
         const ca = Math.cos(prof.lidTilt), sa = Math.sin(prof.lidTilt);
         const rot = (x, y) => [ex + x * ca - y * sa, ey + x * sa + y * ca];
+        const str = Math.min(1, prof.lidTop * 1.9 + Math.abs(prof.lidTilt) * 1.4);
+        const bow = (6.5 + 4.0 * str) * (h / 106);
+        const topEdge = [];
+        for (let i = 0; i <= 16; i++) {
+          const u = 1 - 2 * (i / 16);
+          const lx = u * w;
+          const ly = (cutY - bow * 0.22) + bow * (1 - u * u);
+          topEdge.push(rot(lx, ly));
+        }
         ctx.fillStyle = '#000';
-        fillPts(subQuad([rot(-w, -h), rot(w, -h), rot(w, cutY), rot(-w, cutY)]), pt);
+        fillPts([rot(-w, -h), rot(w, -h), ...topEdge], pt);
       }
       if (prof.lidBottom > 0) {
-        const cutY = ey + h / 2 - h * prof.lidBottom;
+        const cutY = h / 2 - h * prof.lidBottom;
+        const bow = (6.0 + 3.5 * Math.min(1, prof.lidBottom * 2)) * (h / 106);
+        const botEdge = [];
+        for (let i = 0; i <= 16; i++) {
+          const u = -1 + 2 * (i / 16);
+          botEdge.push([ex + u * w, ey + cutY + bow * 0.22 - bow * (1 - u * u)]);
+        }
         ctx.fillStyle = '#000';
-        fillPts(subQuad([[ex - w, cutY], [ex + w, cutY], [ex + w, ey + h], [ex - w, ey + h]]), pt);
+        fillPts([...botEdge, [ex + w, ey + h], [ex - w, ey + h]], pt);
       }
+    };
+
+    const drawRoundedLiddedEllipse = (cx0, cy0, rx0, ry0, lidTop, lidBottom, lidTilt, ptFn) => {
+      const M = 96;
+      const topY = -ry0 + 2 * ry0 * lidTop;
+      let botY = ry0 - 2 * ry0 * lidBottom;
+      if (botY < topY + 12) botY = topY + 12;
+      const cosT = Math.cos(lidTilt), sinT = Math.sin(lidTilt);
+      const hasTopCut = lidTop > 0.015 || Math.abs(lidTilt) > 0.015;
+      const hasBotCut = lidBottom > 0.015;
+      const isHappySquint = hasBotCut && lidBottom > 0.16 && Math.abs(lidTilt) < 0.12 && lidTop < 0.42;
+      const topStr = Math.min(1, lidTop * 1.9 + Math.abs(lidTilt) * 1.4);
+      const bowTop = (isHappySquint ? -7.5 : (7.0 + 4.8 * topStr)) * (ry0 / 60);
+      const tiltS = Math.abs(lidTilt) > 0.04 ? Math.sign(lidTilt) : 0;
+      const sWaveAmp = tiltS * (3.0 * topStr) * (ry0 / 60);
+      const botStr = Math.min(1, lidBottom * 2.2);
+      const bowBot = (6.5 + 4.0 * botStr) * (ry0 / 60);
+      const evalTop = lx => {
+        if (!hasTopCut) return -ry0 * 2.5;
+        const u = Math.max(-1, Math.min(1, lx / Math.max(1, rx0)));
+        const base = isHappySquint ? topY : (topY - bowTop * 0.22);
+        return base + bowTop * (1 - u * u) + sWaveAmp * u * (1 - u * u);
+      };
+      const evalBot = lx => {
+        if (!hasBotCut) return ry0 * 2.5;
+        const u = Math.max(-1, Math.min(1, lx / Math.max(1, rx0)));
+        return botY + bowBot * 0.22 - bowBot * (1 - u * u);
+      };
+      const raw = [];
+      for (let i = 0; i < M; i++) {
+        const a = (i / M) * Math.PI * 2;
+        const px0 = rx0 * Math.cos(a), py0 = ry0 * Math.sin(a);
+        const lx = px0 * cosT + py0 * sinT;
+        let ly = -px0 * sinT + py0 * cosT;
+        const tLim = evalTop(lx);
+        const bLim = Math.max(tLim + 10, evalBot(lx));
+        if (ly < tLim) ly = tLim;
+        if (ly > bLim) ly = bLim;
+        raw.push([
+          cx0 + (lx * cosT - ly * sinT),
+          cy0 + (lx * sinT + ly * cosT)
+        ]);
+      }
+      const poly = [];
+      for (let i = 0; i < raw.length; i++) {
+        const prev = poly[poly.length - 1];
+        if (!prev || Math.hypot(raw[i][0] - prev[0], raw[i][1] - prev[1]) > 1.5) poly.push(raw[i]);
+      }
+      if (poly.length > 2 && Math.hypot(poly[0][0] - poly[poly.length - 1][0], poly[0][1] - poly[poly.length - 1][1]) <= 1.5) {
+        poly.pop();
+      }
+      if (poly.length < 3) return;
+      const cum = [0];
+      for (let i = 0; i < poly.length; i++) {
+        const a = poly[i], b = poly[(i + 1) % poly.length];
+        cum.push(cum[i] + Math.hypot(b[0] - a[0], b[1] - a[1]));
+      }
+      const totalLen = cum[poly.length];
+      if (totalLen < 8) return;
+      const step = Math.max(7, Math.min(13, (botY - topY) * 0.35));
+      const count = Math.max(18, Math.round(totalLen / step));
+      let pts = [];
+      let seg = 0;
+      for (let k = 0; k < count; k++) {
+        const d = (k / count) * totalLen;
+        while (seg < poly.length - 1 && cum[seg + 1] < d) seg++;
+        const segLen = cum[seg + 1] - cum[seg];
+        const t = segLen > 1e-4 ? (d - cum[seg]) / segLen : 0;
+        const a = poly[seg], b = poly[(seg + 1) % poly.length];
+        pts.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+      }
+      for (let pass = 0; pass < 2; pass++) {
+        const next = [];
+        for (let i = 0; i < pts.length; i++) {
+          const a = pts[i], b = pts[(i + 1) % pts.length];
+          next.push([0.75 * a[0] + 0.25 * b[0], 0.75 * a[1] + 0.25 * b[1]]);
+          next.push([0.25 * a[0] + 0.75 * b[0], 0.25 * a[1] + 0.75 * b[1]]);
+        }
+        pts = next;
+      }
+      fillPts(pts, ptFn);
     };
 
     const drawEye = (ex, isRight, pt) => {
       const ey = cy;
       const prof = getEmotionProfile(activeMood, isRight);
+      const popAmt = (!prof.closedEyes && !blink) ? saccadePop : 0;
+      prof.sx *= (1 + popAmt * 0.045);
+      prof.sy *= (1 - popAmt * 0.035);
       if (!blink && blinkAmt > 0.01 && !prof.closedEyes) {
         prof.sy *= Math.max(0.14, 1 - blinkAmt * 0.88);
         prof.sx *= 1 + blinkAmt * 0.08;
@@ -3183,12 +4183,60 @@ function createJsFallbackPip() {
         if (prof.kind === 'arcs_up') {
           ctx.strokeStyle = color;
           strokePts(sampleArcPts(ex, ey + 14, 42, Math.PI * 1.12, Math.PI * 1.88, 22), ptMorph, 14);
+        } else if (prof.kind === 'charging_bolts') {
+          ctx.strokeStyle = color;
+          strokePts(sampleArcPts(ex, ey - 14, 44 * prof.sx, Math.PI * 0.17, Math.PI * 0.83, 24), ptMorph, 11);
         } else {
           ctx.fillStyle = color;
           fillPts(sampleRoundRectPts(ex - 48, ey - 7, 96, 14, 7, 7, 7, 7), pt);
         }
         if (prof.extra === 'pet_hearts') {
           drawPetHearts(ex, ey, isRight, pt);
+        }
+        return;
+      }
+      if (prof.kind === 'charging_bolts') {
+        const chp = getChargePhase();
+        if (chp.stage === 'squint') {
+          const sq = smooth01(chp.sq);
+          ctx.fillStyle = color;
+          drawRoundedLiddedEllipse(ex, ey, 52 * prof.sx, 60 * prof.sy, 0.14 + sq * 0.24, 0.06 + sq * 0.16, 0, ptMorph);
+          return;
+        }
+        if (chp.stage === 'arc') {
+          ctx.strokeStyle = color;
+          strokePts(sampleArcPts(ex, ey - 14, 44 * prof.sx, Math.PI * 0.17, Math.PI * 0.83, 24), ptMorph, 11);
+          return;
+        }
+        const popScale = chp.popScale;
+        const pulse = chp.pulse;
+        const ptBolt = (x, y) => ptMorph(ex + (x - ex) * 1.0, ey + (y - ey) * Math.max(0.14, popScale));
+        const rxB = 52 * prof.sx, ryB = 60 * prof.sy;
+        const ePts = [];
+        for (let i = 0; i < 48; i++) {
+          const a = (i / 48) * Math.PI * 2;
+          ePts.push([ex + rxB * Math.cos(a), ey + ryB * Math.sin(a)]);
+        }
+        ctx.fillStyle = color;
+        fillPts(ePts, ptBolt);
+        if (popScale > 0.35) {
+          const s = pulse * Math.min(1, popScale);
+          const boltRaw = [
+            [6, -42], [-22, 4], [-2, 4], [-9, 43], [22, -4], [2, -4]
+          ];
+          const bPts = [];
+          for (let i = 0; i < boltRaw.length; i++) {
+            const a = boltRaw[i], b = boltRaw[(i + 1) % boltRaw.length];
+            for (let k = 0; k < 4; k++) {
+              const t = k / 4;
+              bPts.push([ex + (a[0] + (b[0] - a[0]) * t) * s, ey + (a[1] + (b[1] - a[1]) * t) * s]);
+            }
+          }
+          const pRgb = parseCssRgb(customPupilColor);
+          const diff = Math.hypot(eyeGlowRgb[0] - pRgb[0], eyeGlowRgb[1] - pRgb[1], eyeGlowRgb[2] - pRgb[2]);
+          const eyeLum = 0.299 * eyeGlowRgb[0] + 0.587 * eyeGlowRgb[1] + 0.114 * eyeGlowRgb[2];
+          ctx.fillStyle = diff >= 58 ? customPupilColor : (eyeLum > 118 ? '#050609' : '#ffffff');
+          fillPts(bPts, ptBolt);
         }
         return;
       }
@@ -3283,65 +4331,6 @@ function createJsFallbackPip() {
         return;
       }
 
-      const drawRoundedLiddedEllipse = (cx0, cy0, rx0, ry0, lidTop, lidBottom, lidTilt, ptFn) => {
-        const M = 64;
-        const topY = -ry0 + 2 * ry0 * lidTop;
-        let botY = ry0 - 2 * ry0 * lidBottom;
-        if (botY < topY + 12) botY = topY + 12;
-        const cosT = Math.cos(lidTilt), sinT = Math.sin(lidTilt);
-        const raw = [];
-        for (let i = 0; i < M; i++) {
-          const a = (i / M) * Math.PI * 2;
-          const px0 = rx0 * Math.cos(a), py0 = ry0 * Math.sin(a);
-          const lx = px0 * cosT + py0 * sinT;
-          let ly = -px0 * sinT + py0 * cosT;
-          if (ly < topY) ly = topY;
-          if (ly > botY) ly = botY;
-          raw.push([
-            cx0 + (lx * cosT - ly * sinT),
-            cy0 + (lx * sinT + ly * cosT)
-          ]);
-        }
-        const poly = [];
-        for (let i = 0; i < raw.length; i++) {
-          const prev = poly[poly.length - 1];
-          if (!prev || Math.hypot(raw[i][0] - prev[0], raw[i][1] - prev[1]) > 1.5) poly.push(raw[i]);
-        }
-        if (poly.length > 2 && Math.hypot(poly[0][0] - poly[poly.length - 1][0], poly[0][1] - poly[poly.length - 1][1]) <= 1.5) {
-          poly.pop();
-        }
-        if (poly.length < 3) return;
-        const cum = [0];
-        for (let i = 0; i < poly.length; i++) {
-          const a = poly[i], b = poly[(i + 1) % poly.length];
-          cum.push(cum[i] + Math.hypot(b[0] - a[0], b[1] - a[1]));
-        }
-        const totalLen = cum[poly.length];
-        if (totalLen < 8) return;
-        const step = Math.max(10, Math.min(18, (botY - topY) * 0.45));
-        const count = Math.max(12, Math.round(totalLen / step));
-        let pts = [];
-        let seg = 0;
-        for (let k = 0; k < count; k++) {
-          const d = (k / count) * totalLen;
-          while (seg < poly.length - 1 && cum[seg + 1] < d) seg++;
-          const segLen = cum[seg + 1] - cum[seg];
-          const t = segLen > 1e-4 ? (d - cum[seg]) / segLen : 0;
-          const a = poly[seg], b = poly[(seg + 1) % poly.length];
-          pts.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
-        }
-        for (let pass = 0; pass < 2; pass++) {
-          const next = [];
-          for (let i = 0; i < pts.length; i++) {
-            const a = pts[i], b = pts[(i + 1) % pts.length];
-            next.push([0.75 * a[0] + 0.25 * b[0], 0.75 * a[1] + 0.25 * b[1]]);
-            next.push([0.25 * a[0] + 0.75 * b[0], 0.25 * a[1] + 0.75 * b[1]]);
-          }
-          pts = next;
-        }
-        fillPts(pts, ptFn);
-      };
-
       const rx = (customShape === 'cat' ? 54 : 52) * prof.sx;
       const ry = (customShape === 'cat' ? 62 : 60) * prof.sy;
       drawBlush(ex, ey, isRight, prof, pt, ry * (1 - prof.lidBottom));
@@ -3384,7 +4373,7 @@ function createJsFallbackPip() {
         fillPts(ePts, ptCat);
       }
 
-      // Black oval pupil with emotion-driven dilation/constriction & smooth organic life
+      // Oval pupil with customizable color, emotion-driven dilation/constriction & smooth upward/downward gaze
       ctx.save();
       ctx.clip();
       const pupilBreath = osCfg.eco ? 1 : (1 + Math.sin(tSec * 1.2 + (isRight ? 0.3 : 0)) * 0.025);
@@ -3392,38 +4381,45 @@ function createJsFallbackPip() {
       const dilateRound = effPupil > 1 ? 1 + (effPupil - 1) * 0.22 : 1 - (1 - effPupil) * 0.16;
       const camPt = camLookTarget();
       const pBaseY = prof.kind === 'd_shape' ? ey - ry * 0.12 : ey;
-      const pWorldX = ex + lookX * 11;
-      const pWorldY = pBaseY + lookY * 9;
-      const pCenterX = ex - lookX * 22 + camPt[0] * 14;
-      const pCenterY = pBaseY - lookY * 15 + camPt[1] * 10;
-      const pX = pWorldX + (pCenterX - pWorldX) * pupilCenterMix + prof.gazeX * 19;
-      const pY = pWorldY + (pCenterY - pWorldY) * pupilCenterMix + prof.gazeY * 16;
+      const relGazeX = Math.max(-1, Math.min(1, lookX - faceX * 0.36));
+      const relGazeY = Math.max(-1, Math.min(1, lookY - faceY * 0.34));
+      const pWorldX = ex + relGazeX * 16 + lookX * 7;
+      const pWorldY = pBaseY + relGazeY * 18 + lookY * 9;
+      const pCenterX = ex - faceX * 26 - lookX * 8 + camPt[0] * 12;
+      const pCenterY = pBaseY - faceY * 14 + camPt[1] * 10;
+      const pXRaw = pWorldX + (pCenterX - pWorldX) * pupilCenterMix + prof.gazeX * 19;
+      const pYRaw = pWorldY + (pCenterY - pWorldY) * pupilCenterMix + prof.gazeY * 16;
       const pRx = Math.min(rx * 0.84, (customShape === 'cat' ? 14 : 24) * effPupil * dilateRound);
       const pRy = Math.min(ry * 0.88, (customShape === 'cat' ? Math.min(ry * 0.84, 44) : 35) * effPupil);
+      const maxDx = Math.max(4, rx - pRx * 0.45);
+      const maxDy = Math.max(4, ry - pRy * 0.42);
+      const pX = ex + Math.max(-maxDx, Math.min(maxDx, pXRaw - ex));
+      const pY = pBaseY + Math.max(-maxDy, Math.min(maxDy, pYRaw - pBaseY));
       const pPts = [];
       for (let i = 0; i < 36; i++) {
         const a = (i / 36) * Math.PI * 2;
         pPts.push([pX + pRx * Math.cos(a), pY + pRy * Math.sin(a)]);
       }
-      ctx.fillStyle = '#050609';
+      ctx.fillStyle = customPupilColor;
       fillPts(pPts, ptCat);
       ctx.restore();
 
       drawDecorations(ex, ey, isRight, prof, pt, ry * (1 - prof.lidBottom));
     };
 
-    const drawProjectedEye = (ex, isRight) => {
-      const towardEdge = isRight ? lookX : -lookX;
-      const EYE_SCALE = 1.54;
+    const drawProjectedEye = (ex, eyBase, theta, isRight) => {
+      const facing = Math.max(0.15, Math.cos(theta));
+      const foreshortenX = Math.max(0.48, Math.pow(facing, 0.72));
+      const depthScale = 0.90 + 0.14 * facing * Math.cos(facePitch * 0.6);
+      const EYE_SCALE = 1.78;
       const vStretchX = 1 - breathWave * 0.011;
       const vStretchY = 1 + breathWave * 0.019;
-      const scaleX = (towardEdge >= 0 ? (1 - towardEdge * 0.25) : (1 - towardEdge * 0.13)) * EYE_SCALE * vStretchX;
-      const scaleY = (towardEdge >= 0 ? (1 - towardEdge * 0.15) : (1 - towardEdge * 0.12)) * EYE_SCALE * vStretchY;
-      const turnTilt = lookX * lookY * 0.18 + lookX * (isRight ? -0.09 : 0.09);
-      const eyArc = (isRight ? -lookX : lookX) * lookY * 8;
+      const scaleX = foreshortenX * depthScale * EYE_SCALE * vStretchX;
+      const scaleY = (0.94 + 0.08 * facing) * (1 - 0.12 * Math.abs(Math.sin(facePitch))) * depthScale * EYE_SCALE * vStretchY;
+      const turnTilt = Math.sin(faceYaw) * Math.sin(facePitch) * 0.28 + Math.sin(faceYaw) * (isRight ? -0.10 : 0.10);
       const cosR = Math.cos(turnTilt), sinR = Math.sin(turnTilt);
-      const skewY = lookX * 0.075 * (isRight ? -1 : 1);
-      const skewX = lookX * lookY * 0.06;
+      const skewY = Math.sin(faceYaw) * 0.13 * (isRight ? -1 : 1);
+      const skewX = Math.sin(faceYaw) * Math.sin(facePitch) * 0.08;
       const hr = headRoll;
       const cosH = Math.cos(hr), sinH = Math.sin(hr);
       const projectPt = (px, py) => {
@@ -3432,7 +4428,7 @@ function createJsFallbackPip() {
         const skx = sx + sy * skewX;
         const sky = sx * skewY + sy;
         const rxLocal = ex + (skx * cosR - sky * sinR);
-        const ryLocal = cy + eyArc + (skx * sinR + sky * cosR);
+        const ryLocal = eyBase + (skx * sinR + sky * cosR);
         const hx = rxLocal - cx, hy = ryLocal - cy;
         const wx = cx + (hx * cosH - hy * sinH);
         const wy = cy + (hx * sinH + hy * cosH);
@@ -3440,17 +4436,58 @@ function createJsFallbackPip() {
       };
       drawEye(ex, isRight, projectPt);
     };
-    const eyeSpacing = 104 * (1 - 0.13 * Math.abs(lookX));
-    drawProjectedEye(cx - eyeSpacing, false);
-    drawProjectedEye(cx + eyeSpacing, true);
+    const getProjectedGlowSpec = (ex, eyBase, theta, isRight) => {
+      const facing = Math.max(0.15, Math.cos(theta));
+      const foreshortenX = Math.max(0.48, Math.pow(facing, 0.72));
+      const depthScale = 0.90 + 0.14 * facing * Math.cos(facePitch * 0.6);
+      const EYE_SCALE = 1.78;
+      const vStretchX = 1 - breathWave * 0.011;
+      const vStretchY = 1 + breathWave * 0.019;
+      const scaleX = foreshortenX * depthScale * EYE_SCALE * vStretchX;
+      const scaleY = (0.94 + 0.08 * facing) * (1 - 0.12 * Math.abs(Math.sin(facePitch))) * depthScale * EYE_SCALE * vStretchY;
+      const [gx, gy] = warpToBezel(ex, eyBase);
+      const profG = getEmotionProfile(activeMood, isRight);
+      const closedNow = blink || profG.closedEyes;
+      let openFactor = closedNow ? 0.24 : Math.max(0.28, (profG.sy * (1 - profG.lidTop * 0.45 - profG.lidBottom * 0.35)) * (1 - blinkAmt * 0.72));
+      let glowAlpha = (0.14 + 0.10 * Math.min(1, openFactor)) * (1 - sleepClose * 0.45);
+      if (profG.kind === 'charging_bolts') {
+        const chp = getChargePhase();
+        if (chp.stage !== 'bolts') {
+          openFactor = 0.28;
+          glowAlpha = 0.14;
+        } else {
+          openFactor = Math.max(0.22, chp.popScale);
+          glowAlpha = 0.12 + 0.18 * chp.popScale;
+        }
+      }
+      return {
+        x: gx,
+        y: gy,
+        rx: 52 * profG.sx * scaleX * 1.62,
+        ry: 60 * scaleY * (0.48 + 1.08 * openFactor),
+        rgb: eyeGlowRgb,
+        alpha: glowAlpha
+      };
+    };
+    if (customGlow) {
+      const glowL = getProjectedGlowSpec(exL, eyL, thetaL, false);
+      const glowR = getProjectedGlowSpec(exR, eyR, thetaR, true);
+      lastEyeGlows.push(glowL, glowR);
+      if (!dotMatrixPass) {
+        drawNeonEyeBackGlow(ctx, glowL.x, glowL.y, glowL.rx, glowL.ry, glowL.rgb, glowL.alpha);
+        drawNeonEyeBackGlow(ctx, glowR.x, glowR.y, glowR.rx, glowR.ry, glowR.rgb, glowR.alpha);
+      }
+    }
+    drawProjectedEye(exL, eyL, thetaL, false);
+    drawProjectedEye(exR, eyR, thetaR, true);
 
     // Extra emotion overlays adapted around Pip's big eyes and circular bezel
     const extraType = getEmotionProfile(activeMood, true).extra;
-    const extraWarp = (x, y) => warpToBezel(x, y, 134, 206);
+    const extraWarp = (x, y) => warpToBezel(x, y, 148, 214);
     if (extraType === 'pleading_heart') {
       const bob = Math.sin(tSec * 2.8) * 5;
       const pulse = 0.42 + Math.sin(tSec * 3.4) * 0.04;
-      const [hx, hy] = extraWarp(cx, cy - 122 + bob);
+      const [hx, hy] = extraWarp(cx, cy - 134 + bob);
       ctx.save();
       ctx.globalAlpha = 0.90;
       ctx.fillStyle = '#ff6b98';
@@ -3460,7 +4497,7 @@ function createJsFallbackPip() {
       const qBob = Math.sin(tSec * 3.4) * 5;
       const qRot = Math.sin(tSec * 2.6) * 0.14;
       const qScale = 1 + Math.sin(tSec * 3.4) * 0.06;
-      const [qx, qy] = extraWarp(cx + 80, cy - 122 + qBob);
+      const [qx, qy] = extraWarp(cx + 88, cy - 134 + qBob);
       ctx.save();
       ctx.translate(qx, qy);
       ctx.rotate(qRot);
@@ -3471,7 +4508,7 @@ function createJsFallbackPip() {
     } else if (extraType === 'bang') {
       const pop = Math.abs(Math.sin(tSec * 5.2));
       const bScale = 0.94 + pop * 0.16;
-      const [bx, by] = extraWarp(cx + 82, cy - 124 - pop * 5);
+      const [bx, by] = extraWarp(cx + 90, cy - 136 - pop * 5);
       ctx.save();
       ctx.translate(bx, by);
       ctx.scale(bScale, bScale);
@@ -3513,16 +4550,16 @@ function createJsFallbackPip() {
     } else if (extraType === 'sparkles') {
       const s1 = 0.90 + 0.14 * Math.sin(tSec * 3.2);
       const s2 = 0.88 + 0.16 * Math.cos(tSec * 3.8);
-      const x1 = cx - 98 + Math.cos(tSec * 2.0) * 3;
-      const y1 = cy - 118 + Math.sin(tSec * 2.4) * 4;
-      const x2 = cx + 112 + Math.sin(tSec * 2.3) * 3;
-      const y2 = cy - 112 + Math.cos(tSec * 2.7) * 4;
+      const x1 = cx - 106 + Math.cos(tSec * 2.0) * 3;
+      const y1 = cy - 130 + Math.sin(tSec * 2.4) * 4;
+      const x2 = cx + 118 + Math.sin(tSec * 2.3) * 3;
+      const y2 = cy - 124 + Math.cos(tSec * 2.7) * 4;
       ctx.fillStyle = color;
       draw4Spark(x1, y1, 16 * s1, 24 * s1, 0.24, extraWarp);
       draw4Spark(x2, y2, 13 * s2, 19 * s2, 0.24, extraWarp);
     } else if (extraType === 'sweat') {
       const dropP = (tSec * 0.72) % 1;
-      const [sx, sy] = extraWarp(cx + 162, cy - 92 + dropP * 26);
+      const [sx, sy] = extraWarp(cx + 174, cy - 96 + dropP * 26);
       ctx.save();
       ctx.globalAlpha = dropP < 0.8 ? 1 : Math.max(0, 1 - (dropP - 0.8) / 0.2);
       ctx.fillStyle = '#56d1ff';
@@ -3571,14 +4608,14 @@ function createJsFallbackPip() {
           ctx.closePath();
           ctx.fill();
         } else {
-          ctx.fillStyle = '#ff5a1f';
+          ctx.fillStyle = acc;
           fillPts(sampleHeartPts(bx, by, 0.24 + a * 0.08), (x, y) => [x, y]);
         }
         ctx.restore();
       }
       const spS = 0.85 + 0.25 * Math.sin(tSec * 7.5);
       const [sxC, syC] = extraWarp(cx, cy - 118);
-      ctx.fillStyle = '#ff5a1f';
+      ctx.fillStyle = acc;
       draw4Spark(sxC, syC, 12 * spS, 17 * spS, 0.24, extraWarp);
     }
     if (cozyHeartUntil > tSec && !isSleepState && !st.reaction && st.screen === 'pip') {
@@ -3722,6 +4759,8 @@ function createJsFallbackPip() {
           openMenuAction({ kind: 'item', index: idx % items.length, item }, st.screen);
         } else if (st.screen === 'dino') {
           dinoJump();
+        } else if (st.screen === 'flappy') {
+          flappyFlap();
         } else if (st.screen === 'badge') {
           badgeLook = (badgeLook + 1) % 3;
         } else if (GAME_IDS.has(st.screen)) {
@@ -3805,6 +4844,16 @@ function createJsFallbackPip() {
         } else if (st.screen === 'timer') {
           const c = hitTimerControl(x, y);
           timerPressedBtn = c ? c.id : null;
+        } else if (st.screen === 'calc') {
+          const b = hitCalcBtn(x, y);
+          calcSt.pressed = b ? b.id : null;
+        } else if (st.screen === 'flappy') {
+          const b = hitFlappyDeadBtn(x, y);
+          if (b) flappy.pressedBtn = b.id;
+          else if (flappy.state !== 'dead') flappyFlap();
+        } else if (st.screen === 'g2048') {
+          const b = hitG2048Btn(x, y);
+          g2048.pressedBtn = b ? b.id : null;
         } else if (st.screen === 'care') {
           const b = hitCareBtn(x, y);
           carePressedBtn = b ? b.id : null;
@@ -3878,6 +4927,9 @@ function createJsFallbackPip() {
         } else if (Math.hypot(x - touchStart[0], y - touchStart[1]) > 10) {
           swPressedBtn = null;
           timerPressedBtn = null;
+          calcSt.pressed = null;
+          flappy.pressedBtn = null;
+          g2048.pressedBtn = null;
           carePressedBtn = null;
         }
         touchLast = [x, y];
@@ -3885,6 +4937,9 @@ function createJsFallbackPip() {
         touchDown = false;
         swPressedBtn = null;
         timerPressedBtn = null;
+        calcSt.pressed = null;
+        flappy.pressedBtn = null;
+        g2048.pressedBtn = null;
         carePressedBtn = null;
         settingsPressedId = null;
         const dx = touchLast[0] - touchStart[0];
@@ -3965,6 +5020,10 @@ function createJsFallbackPip() {
                 const nextT = st.theme === 1 ? 3 : st.theme === 3 ? 4 : 1;
                 st.theme = nextT;
                 syncOsSettingFromUi({ theme: nextT });
+              } else if (r.id === 'uiColor') {
+                const curIdx = UI_COLORS.findIndex(c => c.toLowerCase() === String(os.uiColor || '#ff5a1f').toLowerCase());
+                const nextCol = UI_COLORS[(curIdx + 1) % UI_COLORS.length];
+                syncOsSettingFromUi({ uiColor: nextCol });
               } else if (r.id === 'eyeShape') {
                 const shapes = EYE_SHAPES.map(x => x[0]);
                 const nextShape = shapes[(shapes.indexOf(eyeShape) + 1) % shapes.length];
@@ -3979,6 +5038,18 @@ function createJsFallbackPip() {
                 store.set('keypet.eyeColor', nextCol);
                 syncEyeUi();
                 notifyParentSync({ eyeColor: nextCol });
+              } else if (r.id === 'pupilColor') {
+                const curIdx = PUPIL_COLORS.findIndex(c => c.toLowerCase() === String(pupilColor).toLowerCase());
+                const nextCol = PUPIL_COLORS[(curIdx + 1) % PUPIL_COLORS.length];
+                pupilColor = nextCol;
+                store.set('keypet.pupilColor', nextCol);
+                syncEyeUi();
+                notifyParentSync({ pupilColor: nextCol });
+              } else if (r.id === 'eyeGlow') {
+                eyeGlow = !eyeGlow;
+                store.set('keypet.eyeGlow', eyeGlow ? '1' : '0');
+                syncEyeUi();
+                notifyParentSync({ eyeGlow });
               } else if (r.id === 'autoMood') {
                 M._sim_auto(!st.auto);
               } else if (r.id === 'sound') {
@@ -4022,6 +5093,27 @@ function createJsFallbackPip() {
             }
           } else {
             settingsScrollTarget = Math.max(0, Math.min(getOsSettingsMaxScroll(), settingsScroll + settingsVel * 0.22));
+          }
+        } else if (st.screen === 'g2048') {
+          if (Math.hypot(dx, dy) >= 22) {
+            const dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+            g2048Move(dir);
+          } else {
+            const b = hitG2048Btn(touchLast[0], touchLast[1]);
+            if (b) {
+              if (b.id === 'restart') { g2048Reset(); M._sim_say(0); }
+              else if (b.id === 'continue') { g2048.wonAck = true; M._sim_say(0); }
+              else if (b.id === 'exit') { st.screen = 'games'; }
+            }
+          }
+        } else if (st.screen === 'flappy') {
+          if (flappy.state !== 'playing' && ((dx > 90 && Math.abs(dy) < dx * 0.7) || (dy > 95 && Math.abs(dx) < dy * 0.7))) {
+            st.screen = 'games';
+          } else if (flappy.state === 'dead' && Math.hypot(dx, dy) < 22) {
+            const b = hitFlappyDeadBtn(touchLast[0], touchLast[1]);
+            if (b && b.id === 'exit') st.screen = 'games';
+            else if (b && b.id === 'retry') flappyReset(true);
+            else if (tSec - flappy.deadAt >= 0.32) flappyReset(true);
           }
         } else {
           if ((dx > 50 && Math.abs(dy) < dx * 0.9) || (dy > 65 && Math.abs(dx) < dy * 0.9)) {
@@ -4084,6 +5176,9 @@ function createJsFallbackPip() {
                 timerStopAlarmAt = 0;
                 timerRemSec = timerPresetSec;
               }
+            } else if (st.screen === 'calc') {
+              const b = hitCalcBtn(touchLast[0], touchLast[1]);
+              if (b) calcPress(b.id);
             } else if (st.screen === 'care') {
               const b = hitCareBtn(touchLast[0], touchLast[1]);
               if (b && b.id === 'feed') feedPip();
@@ -4140,11 +5235,15 @@ function createJsFallbackPip() {
         st.food = Math.min(1, st.food + 0.08);
         st.energy = Math.min(1, st.energy + 0.12);
         st.love = Math.min(1, st.love + 0.06);
-        chargeOverlayUntil = tSec + 3.4;
-        setReact('charging', 3.4, 'заряжаюсь! ⚡');
+        chargeOverlayUntil = tSec + 3.8;
+        setReact('charging', 3.8, 'заряжаюсь! ⚡');
+        lookTarget = [0, 0.12];
+        facePoseTarget = [0, 0.08];
+        lookSmoothTime = 0.12;
+        faceSmoothTime = 0.24;
         M._sim_say(5);
         triggerHaptic('HAPPY_CHIRP', 0.45);
-        lookAtUserUntil = tSec + 2.8;
+        lookAtUserUntil = tSec + 3.6;
         refreshCareMood(false);
       } else if (!next && was) {
         chargeOverlayUntil = 0;
@@ -4187,6 +5286,7 @@ function createJsFallbackPip() {
       st.reaction = '';
       reactLeft = 0;
       wokeSleepyUntil = 0;
+      if (m === 'charging') chargeMoodStart = tSec;
       if (m === 'asleep') {
         if (st.screen === 'pip') {
           sleepPip('manual');
@@ -4207,6 +5307,25 @@ function createJsFallbackPip() {
     },
     _sim_key: code => {
       if (st.screen === 'dino' && (code === 32 || code === 38 || code === 87 || code === 119 || code === 1094 || code === 1062)) dinoJump();
+      else if (st.screen === 'flappy' && (code === 32 || code === 38 || code === 87 || code === 119 || code === 1094 || code === 1062)) flappyFlap();
+      else if (st.screen === 'g2048') {
+        if (code === 37 || code === 65 || code === 97 || code === 1092 || code === 1060) g2048Move('left');
+        else if (code === 38 || code === 87 || code === 119 || code === 1094 || code === 1062) g2048Move('up');
+        else if (code === 39 || code === 68 || code === 100 || code === 1074 || code === 1042) g2048Move('right');
+        else if (code === 40 || code === 83 || code === 115 || code === 1099 || code === 1067) g2048Move('down');
+        else if (code === 82 || code === 114 || code === 1082 || code === 1050) { g2048Reset(); M._sim_say(0); }
+      } else if (st.screen === 'calc') {
+        if (code >= 48 && code <= 57) calcPress(String.fromCharCode(code));
+        else if (code === 46 || code === 44) calcPress('.');
+        else if (code === 43) calcPress('+');
+        else if (code === 45) calcPress('−');
+        else if (code === 42 || code === 120 || code === 88) calcPress('×');
+        else if (code === 47) calcPress('÷');
+        else if (code === 37) calcPress('%');
+        else if (code === 13 || code === 61) calcPress('=');
+        else if (code === 8) calcPress('⌫');
+        else if (code === 27 || code === 99 || code === 67 || code === 1089 || code === 1057) calcPress('C');
+      }
     },
     _sim_voice_init: sr => { voiceSampleRate = sr || 44100; },
     _sim_audio: len => {
@@ -4284,15 +5403,7 @@ function createJsFallbackPip() {
     _sim_haptic: () => (hapticLeft > 0 && hapticKind && hapticKind !== 'OFF') ? (hapticState.kind = hapticKind, hapticState.u = Math.max(0, Math.min(1, 1 - hapticLeft / Math.max(0.05, hapticDur))), hapticState) : null,
     _sim_view: (vx, vy, vz) => { camView = [vx, vy, vz]; },
     _sim_pose: () => {
-      const ecoNow = typeof getOsSettings === 'function' ? !!getOsSettings().eco : !!st.eco;
-      if (st.asleep || ecoNow || st.screen !== 'pip') {
-        poseState.yaw = 0; poseState.pitch = 0; poseState.roll = 0;
-      } else {
-        const relax = 1 - Math.min(1, sleepAnim * 2);
-        poseState.yaw = lookOffset[0] * 0.13 * relax;
-        poseState.pitch = lookOffset[1] * 0.08 * relax;
-        poseState.roll = -headRoll * 0.42 * relax;
-      }
+      poseState.yaw = 0; poseState.pitch = 0; poseState.roll = 0;
       return poseState;
     },
     _sim_react_text: () => {
@@ -4342,12 +5453,12 @@ function createJsFallbackPip() {
         if (st.screen === 'eight') triggerEightBall();
         else if (st.screen === 'coin' && coinSt.spin <= 0) triggerCoinFlip();
         else if (st.screen === 'dice' && !diceSt.tossing) triggerDiceToss();
-      } else if (st.shake > 1.95 && st.screen === 'pip' && !st.asleep && os.feats[0] !== false) {
+      } else if (st.shake > 1.85 && st.screen === 'pip' && !st.asleep && os.feats[0] !== false) {
         idleBlanked = false; lastActivityAt = tSec;
         stillSec = 0;
         restingCozy = false;
         restSleepyAnnounced = false;
-        setReact('surprised', 1.4, 'ого!');
+        setReact('shake_happy', 1.85, 'ого!');
         triggerHaptic('DOUBLE_TAP', 0.24);
       }
       if (Math.abs(ay - 1) > 0.25 && Math.random() < dt * 4) {
@@ -4466,6 +5577,61 @@ function createJsFallbackPip() {
               break;
             }
           }
+        } else if (st.screen === 'flappy') {
+          if (flappy.wingT > 0) flappy.wingT = Math.max(0, flappy.wingT - dt);
+          if (flappy.state === 'playing') {
+            const speed = 136 + Math.min(72, flappy.score * 2.4);
+            flappy.groundOff += speed * dt;
+            for (const sr of flappy.stars) {
+              sr.x -= speed * 0.12 * dt;
+              if (sr.x < -10) sr.x = S + 10;
+            }
+            flappy.vy = Math.min(540, flappy.vy + 1240 * dt);
+            flappy.y += flappy.vy * dt;
+            if (flappy.y < 26) { flappy.y = 26; flappy.vy = 0; }
+            flappy.spawnDist -= speed * dt;
+            if (flappy.spawnDist <= 0) {
+              const gapH = Math.max(108, 128 - flappy.score * 0.7);
+              const gapY = 128 + Math.random() * (368 - 128 - 96);
+              flappy.pipes.push({ x: S + 18, gapY, gapH, passed: false });
+              flappy.spawnDist = 188;
+            }
+            const bx = 148, br = 12, pw = 52;
+            for (const p of flappy.pipes) {
+              p.x -= speed * dt;
+              if (!p.passed && p.x + pw / 2 < bx) {
+                p.passed = true;
+                flappy.score += 1;
+                if (flappy.score > flappyHi) {
+                  flappyHi = flappy.score;
+                  try { localStorage.setItem('keypet.flappyHi', String(flappyHi)); } catch {}
+                }
+                M._sim_say(1);
+              }
+              if (bx + br > p.x + 2 && bx - br < p.x + pw - 2) {
+                if (flappy.y - br < p.gapY - p.gapH / 2 + 2 || flappy.y + br > p.gapY + p.gapH / 2 - 2) {
+                  flappy.state = 'dead';
+                  flappy.deadAt = tSec;
+                  M._sim_say(3);
+                  break;
+                }
+              }
+            }
+            flappy.pipes = flappy.pipes.filter(p => p.x + pw > -20);
+            if (flappy.state === 'playing' && flappy.y + br >= 368) {
+              flappy.y = 368 - br;
+              flappy.state = 'dead';
+              flappy.deadAt = tSec;
+              M._sim_say(3);
+            }
+          } else if (flappy.state === 'dead' && flappy.y < 356) {
+            flappy.vy = Math.min(540, flappy.vy + 1240 * dt);
+            flappy.y = Math.min(356, flappy.y + flappy.vy * dt);
+          } else if (flappy.state === 'ready') {
+            flappy.groundOff += 64 * dt;
+          }
+        } else if (st.screen === 'g2048') {
+          if (g2048.animT < 1) g2048.animT = Math.min(1, g2048.animT + dt / 0.11);
         } else if (st.screen === 'xo' && xoSt.mode === 0 && xoSt.won < 0 && xoSt.turn === 1 && xoSt.aiAt >= 0 && tSec >= xoSt.aiAt) {
           xoSt.aiAt = -1;
           const free = [];
@@ -4530,7 +5696,7 @@ function createJsFallbackPip() {
         gamePlaySec = 0;
       }
 
-      // [REST] stillness progression & [CARRY] focus state
+      // [REST] stillness tracking & [CARRY] focus state (never locks out auto-mood changes)
       const carryActive = st.auto && !st.asleep && !st.reaction && st.screen === 'pip' && tSec < carryUntil;
       if (st.screen === 'pip' && !st.asleep && !touchDown && !st.reaction && tSec >= carryUntil) {
         stillSec += dt;
@@ -4539,33 +5705,12 @@ function createJsFallbackPip() {
         restingCozy = false;
         restSleepyAnnounced = false;
       }
-      if (st.auto && !st.asleep && !st.reaction && st.screen === 'pip' && tSec >= wokeSleepyUntil && getCareStatus().length === 0) {
-        if (stillSec >= 28) {
-          restingCozy = false;
-          if (!restSleepyAnnounced) {
-            restSleepyAnnounced = true;
-            st.mood = 'sleepy';
-            lastMoodAt = tSec;
-            reactText = '*зевок*';
-            reactTextUntil = tSec + 2.4;
-            M._sim_say(8);
-          }
-        } else if (stillSec >= 8) {
-          if (!restingCozy) {
-            restingCozy = true;
-            st.mood = 'content';
-            lastMoodAt = tSec;
-            nextCozyHeartAt = tSec + 1.8;
-            reactText = 'уютно~';
-            reactTextUntil = tSec + 2.4;
-            triggerHaptic('SLOW_HEARTBEAT', 0.55);
-          } else if (tSec >= nextCozyHeartAt) {
+      if (st.auto && !st.asleep && !st.reaction && st.screen === 'pip' && stillSec >= 18) {
+        if (tSec >= nextCozyHeartAt) {
+          if (st.mood === 'content' || st.mood === 'calm' || st.mood === 'dreamy' || st.mood === 'happy') {
             cozyHeartUntil = tSec + 2.4;
-            nextCozyHeartAt = tSec + 5.5 + Math.random() * 3.0;
-            reactText = 'мрр~';
-            reactTextUntil = tSec + 1.8;
-            triggerHaptic('SLOW_HEARTBEAT', 0.45);
           }
+          nextCozyHeartAt = tSec + 7.5 + Math.random() * 5.0;
         }
       }
 
@@ -4590,90 +5735,168 @@ function createJsFallbackPip() {
         }
       }
 
-      // Autonomous looking around, straight look at user, turned eyes with center-focused pupils, and head tilt
+      // Organic asynchronous gaze, eye-before-head saccades, 3D face turns, and natural micro-life
       const hasClosedEye = st.asleep || CLOSED_EYE_MOODS.has(activeMoodNow);
       [closedGazeScale, closedGazeVel] = smoothDamp(closedGazeScale, closedGazeVel, hasClosedEye ? 0 : 1, 0.17, dt);
       const lookBaseSec = typeof getLookIntervalSec === 'function' ? getLookIntervalSec() : 2;
       const lookIsFree = typeof isLookRandom === 'function' && isLookRandom();
-      const lookEverySec = carryActive ? (1.15 + Math.random() * 0.75) : (lookIsFree ? lookFreeSec : (lookBaseSec * lookRand));
+      const pacingScale = lookIsFree ? 1.0 : Math.max(0.45, Math.min(2.2, lookBaseSec / 2.2));
       if (!hasClosedEye && st.screen === 'pip') {
-        if (tSec < lookAtUserUntil && pupilCenterTarget < 0.5) {
-          lookTarget = camLookTarget();
-          lookSmoothTime = 0.24;
+        if (tSec >= nextMicroAt) {
+          microSaccadeTarget = [
+            (Math.random() - 0.5) * 0.11,
+            (Math.random() - 0.5) * 0.08
+          ];
+          nextMicroAt = tSec + 0.42 + Math.random() * 1.65;
         }
-        if ((tSec - lastLookAt) >= lookEverySec) {
-          let pick = [0, 0];
-          if (activeMoodNow === 'pleading') {
-            pick = camLookTarget();
+        if (tSec < lookAtUserUntil && (gazeMode === 'user' || gazeMode === 'turned_peek')) {
+          const camPt = camLookTarget();
+          if (gazeMode === 'user') {
+            lookTarget = [camPt[0] * 0.55, camPt[1] * 0.55];
+            facePoseTarget = [camPt[0] * 0.35, camPt[1] * 0.35];
+          }
+        }
+        if (tSec >= nextGazeAt) {
+          let dwell = 2.0;
+          if (gazeBeatPending) {
+            // Starboy snappy second beat of a double-glance (e.g. left -> snap right!)
+            gazeBeatPending = false;
+            gazeMode = 'quick_glance';
             pupilCenterTarget = 0;
-            lookAtUserUntil = tSec + 2.2;
+            lookTarget = [...gazeBeatTarget];
+            facePoseTarget = [gazeBeatTarget[0] * 0.46, gazeBeatTarget[1] * 0.44];
+            lookSmoothTime = 0.09;
+            faceSmoothTime = 0.28;
+            dwell = (1.1 + Math.random() * 1.4) * pacingScale;
+          } else if (activeMoodNow === 'pleading') {
+            const camPt = camLookTarget();
+            gazeMode = 'user';
+            pupilCenterTarget = 0;
+            lookTarget = [camPt[0] * 0.5, camPt[1] * 0.5 - 0.08];
+            facePoseTarget = [camPt[0] * 0.35, -0.06];
             idleRollTarget = (Math.random() < 0.7 ? (Math.random() < 0.5 ? -1 : 1) * 0.14 : 0);
+            lookAtUserUntil = tSec + 2.4;
+            lookSmoothTime = 0.20;
+            faceSmoothTime = 0.40;
+            dwell = 2.2 + Math.random() * 2.4;
           } else if (carryActive) {
+            gazeMode = 'explore';
             pupilCenterTarget = 0;
-            const side = lookTarget[0] >= 0 ? -1 : 1;
-            pick = [side * (0.48 + Math.random() * 0.36), (Math.random() - 0.5) * 0.28];
-            idleRollTarget = side * (0.10 + Math.random() * 0.08);
+            const side = facePoseTarget[0] >= 0 ? -1 : 1;
+            const tx = side * (0.45 + Math.random() * 0.45);
+            const ty = (Math.random() - 0.5) * 0.32;
+            lookTarget = [tx, ty];
+            facePoseTarget = [tx * 0.85, ty * 0.75];
+            idleRollTarget = side * (0.12 + Math.random() * 0.10);
+            lookSmoothTime = 0.15;
+            faceSmoothTime = 0.32;
+            dwell = (0.9 + Math.random() * 1.4) * pacingScale;
           } else {
-            const zone = Math.random();
-            if (zone < 0.30) {
-              // Look straight forward at you
+            const rMode = Math.random();
+            if (rMode < 0.20) {
+              // Calmly facing & watching you with soft attention
+              const camPt = camLookTarget();
+              gazeMode = 'user';
               pupilCenterTarget = 0;
-              lookAtUserUntil = tSec + 2.4 + Math.random() * 1.4;
-              pick = camLookTarget();
-              idleRollTarget = Math.random() < 0.55 ? ((Math.random() < 0.5 ? -1 : 1) * (0.10 + Math.random() * 0.08)) : 0;
-            } else if (zone < 0.58) {
-              // Eyes/face turned to the side, pupils focused straight on center (on you)
+              lookAtUserUntil = tSec + 2.0 + Math.random() * 2.2;
+              lookTarget = [camPt[0] * 0.5 + (Math.random() - 0.5) * 0.08, camPt[1] * 0.5 + (Math.random() - 0.5) * 0.06];
+              facePoseTarget = [camPt[0] * 0.32, camPt[1] * 0.32];
+              idleRollTarget = Math.random() < 0.48 ? ((Math.random() < 0.5 ? -1 : 1) * (0.07 + Math.random() * 0.11)) : 0;
+              lookSmoothTime = 0.18 + Math.random() * 0.14;
+              faceSmoothTime = 0.40 + Math.random() * 0.22;
+              dwell = (1.8 + Math.random() * 2.8) * pacingScale;
+            } else if (rMode < 0.38) {
+              // Face turned sideways while pupils lock toward you
+              gazeMode = 'turned_peek';
               pupilCenterTarget = 1;
-              lookAtUserUntil = tSec + 2.2 + Math.random() * 1.4;
+              lookAtUserUntil = tSec + 1.8 + Math.random() * 1.8;
               const side = Math.random() < 0.5 ? -1 : 1;
-              pick = [side * (0.48 + Math.random() * 0.32), (Math.random() - 0.5) * 0.24];
-              idleRollTarget = side * (0.12 + Math.random() * 0.08);
-            } else {
+              const fx = side * (0.50 + Math.random() * 0.42);
+              const fy = (Math.random() - 0.5) * 0.36;
+              facePoseTarget = [fx, fy];
+              lookTarget = [fx * 0.45, fy * 0.45];
+              idleRollTarget = side * (0.14 + Math.random() * 0.12);
+              lookSmoothTime = 0.18 + Math.random() * 0.12;
+              faceSmoothTime = 0.36 + Math.random() * 0.20;
+              dwell = (1.7 + Math.random() * 2.2) * pacingScale;
+            } else if (rMode < 0.68) {
+              // Starboy snappy dart / double-beat glance (including crisp upward & corner darts)
+              gazeMode = 'quick_glance';
               pupilCenterTarget = 0;
               lookAtUserUntil = 0;
-              for (let tries = 0; tries < 6; tries++) {
-                const subZone = Math.random();
-                if (subZone < 0.65) {
-                  const side = Math.random() < 0.5 ? -1 : 1;
-                  pick = [side * (0.44 + Math.random() * 0.44), (Math.random() - 0.5) * 0.38];
-                } else {
-                  const ang = Math.random() * Math.PI * 2;
-                  const dist = 0.54 + Math.random() * 0.40;
-                  pick = [Math.cos(ang) * dist, Math.sin(ang) * dist * 0.88];
-                }
-                if (Math.hypot(pick[0] - lookTarget[0], pick[1] - lookTarget[1]) > 0.38) break;
+              const lookUp = Math.random() < 0.38;
+              const gx = lookUp ? (Math.random() - 0.5) * 0.88 : ((Math.random() < 0.5 ? -1 : 1) * (0.45 + Math.random() * 0.50));
+              const gy = lookUp ? -(0.62 + Math.random() * 0.34) : ((Math.random() - 0.5) * 1.25);
+              lookTarget = [gx, Math.max(-0.96, Math.min(0.88, gy))];
+              facePoseTarget = [facePoseTarget[0] * 0.35 + gx * 0.32, facePoseTarget[1] * 0.35 + lookTarget[1] * 0.36];
+              lookSmoothTime = 0.085 + Math.random() * 0.04;
+              faceSmoothTime = 0.34;
+              if (Math.random() < 0.42) {
+                gazeBeatPending = true;
+                gazeBeatTarget = [
+                  Math.max(-0.96, Math.min(0.96, -Math.sign(gx || 1) * (0.45 + Math.random() * 0.48))),
+                  Math.max(-0.94, Math.min(0.84, gy + (Math.random() - 0.5) * 0.36))
+                ];
+                dwell = 0.28 + Math.random() * 0.20;
+              } else {
+                dwell = (0.62 + Math.random() * 0.90) * pacingScale;
               }
-              idleRollTarget = (Math.random() < 0.65 && Math.abs(pick[0]) > 0.18)
-                ? (Math.sign(pick[0]) * (0.12 + Math.random() * 0.10))
-                : (Math.random() < 0.35 ? (Math.random() < 0.5 ? -1 : 1) * 0.14 : 0);
+            } else {
+              // Full 3D face + gaze exploration (including clearly looking UP / around!)
+              gazeMode = 'explore';
+              pupilCenterTarget = 0;
+              lookAtUserUntil = 0;
+              let pick = [0, 0];
+              if (Math.random() < 0.34) {
+                pick = [(Math.random() - 0.5) * 0.95, -(0.66 + Math.random() * 0.30)];
+              } else {
+                for (let tries = 0; tries < 6; tries++) {
+                  const ang = Math.random() * Math.PI * 2;
+                  const dist = 0.44 + Math.random() * 0.52;
+                  pick = [Math.cos(ang) * dist, Math.sin(ang) * dist * 0.94];
+                  if (Math.hypot(pick[0] - lookTarget[0], pick[1] - lookTarget[1]) > 0.32) break;
+                }
+              }
+              const slowDrift = Math.random() < 0.36;
+              lookTarget = [Math.max(-0.96, Math.min(0.96, pick[0])), Math.max(-0.96, Math.min(0.90, pick[1]))];
+              facePoseTarget = [lookTarget[0] * (0.76 + Math.random() * 0.22), lookTarget[1] * (0.74 + Math.random() * 0.22)];
+              idleRollTarget = (Math.random() < 0.70) ? (Math.sign(lookTarget[0] || 1) * (0.09 + Math.random() * 0.14)) : 0;
+              lookSmoothTime = slowDrift ? (0.38 + Math.random() * 0.26) : (0.10 + Math.random() * 0.08);
+              faceSmoothTime = slowDrift ? (0.52 + Math.random() * 0.24) : (0.28 + Math.random() * 0.14);
+              dwell = (slowDrift ? (1.5 + Math.random() * 2.4) : (0.90 + Math.random() * 1.8)) * pacingScale;
             }
           }
-          const jumpDist = Math.hypot(pick[0] - lookTarget[0], pick[1] - lookTarget[1]);
-          lookSmoothTime = carryActive ? 0.22 : (Math.random() < 0.55 ? (0.26 + Math.random() * 0.08) : (0.34 + Math.random() * 0.10));
-          if (jumpDist > 0.82 && blinkLeft <= 0 && Math.random() < 0.34) {
-            blinkDur = 0.18;
-            blinkLeft = 0.18;
-            doubleBlinkPending = false;
-            nextBlinkAt = tSec + 2.1 + Math.random() * 3.0;
+          const jumpDist = Math.hypot(lookTarget[0] - lookOffset[0], lookTarget[1] - lookOffset[1]);
+          if (jumpDist > 0.35) {
+            saccadePop = Math.min(1, jumpDist * 0.75);
           }
-          lookTarget = pick;
+          if (jumpDist > 0.85 && blinkLeft <= 0 && Math.random() < 0.38) {
+            blinkDur = 0.17;
+            blinkLeft = 0.17;
+            doubleBlinkPending = false;
+            nextBlinkAt = tSec + 2.0 + Math.random() * 2.8;
+          }
           lastLookAt = tSec;
-          lookRand = 0.80 + Math.random() * 0.65;
-          lookFreeSec = Math.random() < 0.30 ? (1.8 + Math.random() * 1.4) : Math.random() < 0.78 ? (3.0 + Math.random() * 2.5) : (5.5 + Math.random() * 3.5);
+          nextGazeAt = tSec + (gazeBeatPending ? dwell : Math.max(0.42, dwell));
         }
-        microTarget = [0, 0];
       } else {
         lookTarget = [0, 0];
-        microTarget = [0, 0];
+        facePoseTarget = [0, 0];
+        microSaccadeTarget = [0, 0];
         idleRollTarget = 0;
         pupilCenterTarget = 0;
+        gazeBeatPending = false;
         lastLookAt = tSec;
+        nextGazeAt = tSec + 0.6;
       }
       [lookOffset[0], lookVel[0]] = smoothDamp(lookOffset[0], lookVel[0], lookTarget[0], lookSmoothTime, dt);
       [lookOffset[1], lookVel[1]] = smoothDamp(lookOffset[1], lookVel[1], lookTarget[1], lookSmoothTime, dt);
-      [pupilCenterMix, pupilCenterMixVel] = smoothDamp(pupilCenterMix, pupilCenterMixVel, hasClosedEye ? 0 : pupilCenterTarget, 0.20, dt);
-      [microOffset[0], microVel[0]] = smoothDamp(microOffset[0], microVel[0], microTarget[0], 0.16, dt);
-      [microOffset[1], microVel[1]] = smoothDamp(microOffset[1], microVel[1], microTarget[1], 0.16, dt);
+      [saccadePop, saccadePopV] = smoothDamp(saccadePop, saccadePopV, 0, 0.10, dt);
+      [facePose[0], facePoseVel[0]] = smoothDamp(facePose[0], facePoseVel[0], facePoseTarget[0], faceSmoothTime, dt);
+      [facePose[1], facePoseVel[1]] = smoothDamp(facePose[1], facePoseVel[1], facePoseTarget[1], faceSmoothTime, dt);
+      [pupilCenterMix, pupilCenterMixVel] = smoothDamp(pupilCenterMix, pupilCenterMixVel, hasClosedEye ? 0 : pupilCenterTarget, 0.22, dt);
+      [microOffset[0], microVel[0]] = smoothDamp(microOffset[0], microVel[0], microSaccadeTarget[0], 0.09, dt);
+      [microOffset[1], microVel[1]] = smoothDamp(microOffset[1], microVel[1], microSaccadeTarget[1], 0.09, dt);
       const moodRoll = activeMoodNow === 'curious' ? 0.12
         : activeMoodNow === 'pleading' ? -0.10
         : activeMoodNow === 'silly' ? 0.16
@@ -4681,8 +5904,8 @@ function createJsFallbackPip() {
         : activeMoodNow === 'dreamy' || activeMoodNow === 'shy' ? 0.08
         : 0;
       const ecoNow = typeof getOsSettings === 'function' ? !!getOsSettings().eco : !!st.eco;
-      const targetHeadRoll = (st.asleep || ecoNow) ? 0 : (moodRoll + idleRollTarget + lookOffset[0] * -0.05);
-      [headRoll, headRollVel] = smoothDamp(headRoll, headRollVel, targetHeadRoll, 0.34, dt);
+      const targetHeadRoll = (st.asleep || ecoNow) ? 0 : (moodRoll + idleRollTarget + facePose[0] * -0.08);
+      [headRoll, headRollVel] = smoothDamp(headRoll, headRollVel, targetHeadRoll, 0.38, dt);
       const isSleepingFrame = !!(st.aod || st.asleep || activeMoodNow === 'asleep');
       if (isSleepingFrame) {
         sleepAnim = Math.min(1, sleepAnim + dt / 1.50);
@@ -4697,16 +5920,30 @@ function createJsFallbackPip() {
       const tgtPupilR = getEmotionPupilScale(animMood, true) * focusBoost;
       [pupilLive[0], pupilLiveVel[0]] = smoothDamp(pupilLive[0], pupilLiveVel[0], tgtPupilL, 0.22, dt);
       [pupilLive[1], pupilLiveVel[1]] = smoothDamp(pupilLive[1], pupilLiveVel[1], tgtPupilR, 0.22, dt);
-      const tgtRgb = (animMood === 'angry' || animMood === 'furious') ? [255, 88, 77]
-        : animMood === 'charging' ? [255, 206, 86]
-        : animMood === 'love' ? [255, 107, 152]
-        : animMood === 'sick' ? [156, 240, 184]
-        : animMood === 'glitch' ? [216, 243, 255]
+      const baseColHex = typeof getEyeStyle === 'function' ? (getEyeStyle().color || '#ffffff') : '#ffffff';
+      const baseRgb = /^#[0-9a-f]{6}$/i.test(baseColHex) && baseColHex.toLowerCase() !== '#ffffff'
+        ? [parseInt(baseColHex.slice(1, 3), 16), parseInt(baseColHex.slice(3, 5), 16), parseInt(baseColHex.slice(5, 7), 16)]
         : [255, 255, 255];
-      for (let c = 0; c < 3; c++) {
-        [moodRgb[c], moodRgbV[c]] = smoothDamp(moodRgb[c], moodRgbV[c], tgtRgb[c], 0.24, dt);
+      let tgtRgb = baseRgb;
+      if (animMood === 'charging') {
+        tgtRgb = baseRgb;
+      } else if (animMood === 'shake_happy') {
+        const se = Math.max(0, (reactDurTotal || 1.85) - reactLeft);
+        tgtRgb = se < 0.28 ? [38, 228, 72] : se < 1.55 ? [255, 214, 10] : baseRgb;
+      } else if (animMood === 'angry' || animMood === 'furious') {
+        tgtRgb = [255, 88, 77];
+      } else if (animMood === 'love') {
+        tgtRgb = [255, 107, 152];
+      } else if (animMood === 'sick') {
+        tgtRgb = [156, 240, 184];
+      } else if (animMood === 'glitch') {
+        tgtRgb = [216, 243, 255];
       }
-      const isBuoy = animMood === 'joyful' || animMood === 'play' || animMood === 'playful' || animMood === 'cheerful' || animMood === 'amazed' || animMood === 'yum' || animMood === 'charging';
+      const rgbSmooth = (animMood === 'charging' || animMood === 'shake_happy') ? 0.10 : 0.24;
+      for (let c = 0; c < 3; c++) {
+        [moodRgb[c], moodRgbV[c]] = smoothDamp(moodRgb[c], moodRgbV[c], tgtRgb[c], rgbSmooth, dt);
+      }
+      const isBuoy = animMood === 'joyful' || animMood === 'play' || animMood === 'playful' || animMood === 'cheerful' || animMood === 'amazed' || animMood === 'yum' || animMood === 'charging' || animMood === 'shake_happy';
       const isHeavy = animMood === 'sad' || animMood === 'disappointed' || animMood === 'guilty' || animMood === 'sleepy' || animMood === 'exhausted';
       [emoBuoy, emoBuoyV] = smoothDamp(emoBuoy, emoBuoyV, isBuoy ? 1 : 0, 0.26, dt);
       [emoHeavyY, emoHeavyYV] = smoothDamp(emoHeavyY, emoHeavyYV, isHeavy ? 8.0 : 0, 0.26, dt);
@@ -4756,20 +5993,23 @@ function createJsFallbackPip() {
       const moodBaseSec = typeof getMoodIntervalSec === 'function' ? getMoodIntervalSec() : 5;
       const moodIsFree = typeof isMoodRandom === 'function' && isMoodRandom();
       const moodEverySec = moodIsFree ? moodFreeSec : (moodBaseSec * moodRand);
-      if (st.auto && !st.asleep && !st.reaction && !carryActive && !restingCozy && stillSec < 8) {
+      if (st.auto && !st.asleep && !st.reaction && !carryActive) {
         if ((tSec - lastMoodAt) >= moodEverySec) {
           refreshCareMood(true);
-          moodRand = 0.75 + Math.random() * 0.65;
-          moodFreeSec = Math.random() < 0.3 ? (2.2 + Math.random() * 2.4) : Math.random() < 0.78 ? (4.5 + Math.random() * 6.5) : (10.5 + Math.random() * 8.5);
-          if (st.mood === 'curious' || st.mood === 'skeptical' || st.mood === 'surprised') {
-            lookTarget = [(Math.random() < 0.5 ? -1 : 1) * (0.45 + Math.random() * 0.45), (Math.random() - 0.5) * 0.45];
-            lookSmoothTime = 0.28;
+          moodRand = 0.80 + Math.random() * 0.45;
+          moodFreeSec = Math.random() < 0.45 ? (1.8 + Math.random() * 2.6) : Math.random() < 0.88 ? (4.0 + Math.random() * 4.5) : (8.0 + Math.random() * 4.0);
+          if (st.mood === 'curious' || st.mood === 'skeptical' || st.mood === 'surprised' || st.mood === 'dreamy' || st.mood === 'thinking') {
+            const lookUp = st.mood === 'dreamy' || st.mood === 'thinking' || Math.random() < 0.35;
+            const gx = (Math.random() < 0.5 ? -1 : 1) * (0.28 + Math.random() * 0.55);
+            const gy = lookUp ? -(0.55 + Math.random() * 0.35) : ((Math.random() - 0.5) * 0.70);
+            lookTarget = [gx, gy];
+            facePoseTarget = [gx * 0.78, gy * 0.72];
+            lookSmoothTime = 0.20;
+            faceSmoothTime = 0.40;
             lastLookAt = tSec;
-            lookRand = 0.80 + Math.random() * 0.65;
+            nextGazeAt = tSec + 1.4 + Math.random() * 2.2;
           }
           lastMoodAt = tSec;
-        } else {
-          refreshCareMood(false);
         }
       }
 
@@ -5137,7 +6377,27 @@ THEMES.forEach(([i, name]) => {
 });
 
 /* ---------- OS & Website Settings synchronization ---------- */
+const UI_COLORS = ['#ff5a1f', '#38bdf8', '#34c759', '#bf5af2', '#ff375f', '#ffd60a', '#ffffff'];
 const OS_FEAT_DEFAULTS = { 0: true, 1: true, 2: true, 3: true, 4: true, 6: true };
+const uiColorsEl = document.getElementById('uiColors');
+const uiPicker = document.getElementById('uiColorPicker');
+function applyUiColorCss(hex) {
+  const c = /^#[0-9a-f]{6}$/i.test(hex || '') ? hex : '#ff5a1f';
+  const r = parseInt(c.slice(1, 3), 16), g = parseInt(c.slice(3, 5), 16), b = parseInt(c.slice(5, 7), 16);
+  const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+  const root = document.documentElement.style;
+  root.setProperty('--accent', c);
+  root.setProperty('--accent-fg', lum > 135 ? '#0b0c0e' : '#ffffff');
+  root.setProperty('--accent-soft', `rgba(${r}, ${g}, ${b}, 0.45)`);
+  root.setProperty('--accent-glow', `rgba(${r}, ${g}, ${b}, 0.78)`);
+  if (uiColorsEl) {
+    [...uiColorsEl.querySelectorAll('button')].forEach(btn => {
+      btn.style.outline = btn.dataset.color.toLowerCase() === c.toLowerCase() ? '2px solid #fff' : 'none';
+      btn.style.outlineOffset = '2px';
+    });
+  }
+  if (uiPicker) uiPicker.value = c;
+}
 function readOsSettingsFromStorage() {
   const num = (k, def) => {
     const v = store.get(k);
@@ -5161,8 +6421,10 @@ function readOsSettingsFromStorage() {
     }
   } catch {}
   const t = num('keypet.theme', 1);
+  const uiRaw = store.get('keypet.uiColor');
   return {
     theme: [1, 3, 4].includes(t) ? t : 1,
+    uiColor: /^#[0-9a-f]{6}$/i.test(uiRaw || '') ? uiRaw : '#ff5a1f',
     power: [15, 30, 60, 120, 300, 0].includes(num('keypet.power', 30)) ? num('keypet.power', 30) : 30,
     bright: Math.max(10, Math.min(100, num('keypet.bright', 80))),
     eco: store.get('keypet.eco') === '1',
@@ -5173,6 +6435,7 @@ function readOsSettingsFromStorage() {
 }
 let osSettings = readOsSettingsFromStorage();
 function getOsSettings() { return osSettings; }
+function getUiColor() { return osSettings.uiColor || '#ff5a1f'; }
 function notifyParentSync(payload) {
   if (window.parent && window.parent !== window) {
     window.parent.postMessage({ type: 'pip-sim-sync', ...payload }, '*');
@@ -5181,6 +6444,7 @@ function notifyParentSync(payload) {
 function applyOsSettings(next, broadcastToParent = false) {
   osSettings = {
     theme: [1, 3, 4].includes(Number(next.theme)) ? Number(next.theme) : osSettings.theme,
+    uiColor: /^#[0-9a-f]{6}$/i.test(next.uiColor || '') ? next.uiColor : osSettings.uiColor,
     power: [15, 30, 60, 120, 300, 0].includes(Number(next.power)) ? Number(next.power) : osSettings.power,
     bright: Math.max(10, Math.min(100, Number(next.bright ?? osSettings.bright) || 80)),
     eco: next.eco !== undefined ? !!next.eco : osSettings.eco,
@@ -5192,6 +6456,7 @@ function applyOsSettings(next, broadcastToParent = false) {
   if (M._sim_set_eco) M._sim_set_eco(osSettings.eco);
   if (next.feats && 3 in next.feats) M._sim_volume(osSettings.feats[3] ? 0.8 : 0);
   else if (osSettings.feats[3] === false) M._sim_volume(0);
+  applyUiColorCss(osSettings.uiColor);
   showTheme();
   if (broadcastToParent) notifyParentSync(next);
 }
@@ -5199,6 +6464,7 @@ function syncOsSettingFromUi(partial) {
   const merged = { ...osSettings, ...partial };
   if (partial.feats) merged.feats = { ...osSettings.feats, ...partial.feats };
   if (partial.theme !== undefined) store.set('keypet.theme', String(merged.theme));
+  if (partial.uiColor !== undefined) store.set('keypet.uiColor', String(merged.uiColor));
   if (partial.power !== undefined) store.set('keypet.power', String(merged.power));
   if (partial.bright !== undefined) store.set('keypet.bright', String(merged.bright));
   if (partial.eco !== undefined) store.set('keypet.eco', merged.eco ? '1' : '0');
@@ -5206,6 +6472,17 @@ function syncOsSettingFromUi(partial) {
   if (partial.links !== undefined) store.set('keypet.qrLinks', JSON.stringify(merged.links));
   if (partial.feats !== undefined) store.set('keypet.feats', JSON.stringify(merged.feats));
   applyOsSettings(merged, true);
+}
+if (uiColorsEl && uiPicker) {
+  UI_COLORS.forEach(hex => {
+    const b = document.createElement('button');
+    b.dataset.color = hex;
+    b.title = hex;
+    b.style.cssText = `width:26px;height:26px;padding:0;border-radius:50%;background:${hex};border:1px solid #353844;`;
+    b.onclick = () => syncOsSettingFromUi({ uiColor: hex });
+    uiColorsEl.insertBefore(b, uiPicker);
+  });
+  uiPicker.oninput = e => syncOsSettingFromUi({ uiColor: e.target.value });
 }
 applyOsSettings(osSettings, false);
 
@@ -5219,8 +6496,11 @@ const EYE_SHAPES = [
 const VALID_EYE_SHAPES = new Set(EYE_SHAPES.map(x => x[0]));
 const normalizeEyeShape = s => VALID_EYE_SHAPES.has(s) ? s : 'default';
 const EYE_COLORS = ['#ffffff', '#6ee7d2', '#ff5a1f', '#ff5f87', '#ffd60a', '#34c759', '#bf5af2'];
+const PUPIL_COLORS = ['#050609', '#1e293b', '#ff5a1f', '#34c759', '#38bdf8', '#bf5af2', '#ff375f'];
 let eyeShape = normalizeEyeShape(store.get('keypet.eyeShape') || 'default');
 let eyeColor = store.get('keypet.eyeColor') || '#ffffff';
+let pupilColor = /^#[0-9a-f]{6}$/i.test(store.get('keypet.pupilColor') || '') ? store.get('keypet.pupilColor') : '#050609';
+let eyeGlow = store.get('keypet.eyeGlow') !== '0';
 let moodIntervalSec = Math.max(1, Math.min(30, Number(store.get('keypet.moodIntervalSec')) || 5));
 let lookIntervalSec = Math.max(1, Math.min(30, Number(store.get('keypet.lookIntervalSec')) || 2));
 let moodRandom = store.get('keypet.moodRandom') === '1';
@@ -5284,7 +6564,7 @@ function applyClockCfgLocal(next) {
   };
 }
 
-function getEyeStyle() { return { shape: eyeShape, color: eyeColor }; }
+function getEyeStyle() { return { shape: eyeShape, color: eyeColor, pupilColor, glow: eyeGlow }; }
 function getMoodIntervalSec() { return moodIntervalSec; }
 function getLookIntervalSec() { return lookIntervalSec; }
 function isMoodRandom() { return moodRandom; }
@@ -5293,6 +6573,9 @@ function isLookRandom() { return lookRandom; }
 const eyeShapesEl = document.getElementById('eyeShapes');
 const eyeColorsEl = document.getElementById('eyeColors');
 const eyePicker = document.getElementById('eyeColorPicker');
+const pupilColorsEl = document.getElementById('pupilColors');
+const pupilPicker = document.getElementById('pupilColorPicker');
+const eyeGlowBtn = document.getElementById('eyeGlowBtn');
 const moodIntervalRange = document.getElementById('moodIntervalRange');
 const moodIntervalOut = document.getElementById('moodIntervalOut');
 const moodRandomBtn = document.getElementById('moodRandomBtn');
@@ -5345,6 +6628,17 @@ function syncEyeUi() {
     b.style.outlineOffset = '2px';
   });
   eyePicker.value = /^#[0-9a-f]{6}$/i.test(eyeColor) ? eyeColor : '#ffffff';
+  if (pupilColorsEl) {
+    [...pupilColorsEl.querySelectorAll('button')].forEach(b => {
+      b.style.outline = b.dataset.color.toLowerCase() === pupilColor.toLowerCase() ? '2px solid #fff' : 'none';
+      b.style.outlineOffset = '2px';
+    });
+  }
+  if (pupilPicker) pupilPicker.value = /^#[0-9a-f]{6}$/i.test(pupilColor) ? pupilColor : '#050609';
+  if (eyeGlowBtn) {
+    eyeGlowBtn.classList.toggle('on', eyeGlow);
+    eyeGlowBtn.textContent = eyeGlow ? 'Неоновое свечение: вкл' : 'Неоновое свечение: выкл';
+  }
 }
 
 EYE_SHAPES.forEach(([id, label]) => {
@@ -5381,9 +6675,41 @@ eyePicker.oninput = e => {
   notifyParentSync({ eyeColor });
 };
 
+if (pupilColorsEl && pupilPicker) {
+  PUPIL_COLORS.forEach(hex => {
+    const b = document.createElement('button');
+    b.dataset.color = hex;
+    b.title = hex;
+    b.style.cssText = `width:26px;height:26px;padding:0;border-radius:50%;background:${hex};border:1px solid #4c5060;`;
+    b.onclick = () => {
+      pupilColor = hex;
+      store.set('keypet.pupilColor', hex);
+      syncEyeUi();
+      notifyParentSync({ pupilColor: hex });
+    };
+    pupilColorsEl.insertBefore(b, pupilPicker);
+  });
+  pupilPicker.oninput = e => {
+    pupilColor = e.target.value;
+    store.set('keypet.pupilColor', pupilColor);
+    syncEyeUi();
+    notifyParentSync({ pupilColor });
+  };
+}
+if (eyeGlowBtn) {
+  eyeGlowBtn.onclick = () => {
+    eyeGlow = !eyeGlow;
+    store.set('keypet.eyeGlow', eyeGlow ? '1' : '0');
+    syncEyeUi();
+    notifyParentSync({ eyeGlow });
+  };
+}
+
 addEventListener('storage', e => {
   if (e.key === 'keypet.eyeShape' && e.newValue) { eyeShape = normalizeEyeShape(e.newValue); syncEyeUi(); }
   if (e.key === 'keypet.eyeColor' && e.newValue) { eyeColor = e.newValue; syncEyeUi(); }
+  if (e.key === 'keypet.pupilColor' && e.newValue) { pupilColor = e.newValue; syncEyeUi(); }
+  if (e.key === 'keypet.eyeGlow') { eyeGlow = e.newValue !== '0'; syncEyeUi(); }
   if (e.key === 'keypet.moodIntervalSec' && e.newValue) {
     moodIntervalSec = Math.max(1, Math.min(30, Number(e.newValue) || 5));
     syncMoodIntervalUi();
@@ -5406,7 +6732,7 @@ addEventListener('storage', e => {
   if (['keypet.clockTz', 'keypet.clockStyle', 'keypet.clockColor', 'keypet.clock24h', 'keypet.clockShowSec', 'keypet.clockShowDate', 'keypet.clockShowBat', 'keypet.clockShowSteps'].includes(e.key)) {
     clockCfg = readClockCfgFromStorage();
   }
-  if (['keypet.theme', 'keypet.power', 'keypet.bright', 'keypet.eco', 'keypet.privacy', 'keypet.qrLinks', 'keypet.feats'].includes(e.key)) {
+  if (['keypet.theme', 'keypet.uiColor', 'keypet.power', 'keypet.bright', 'keypet.eco', 'keypet.privacy', 'keypet.qrLinks', 'keypet.feats'].includes(e.key)) {
     applyOsSettings(readOsSettingsFromStorage(), false);
   }
 });
@@ -5414,6 +6740,9 @@ addEventListener('message', e => {
   if (e.data && e.data.type === 'pip-eyes') {
     if (e.data.shape) { eyeShape = normalizeEyeShape(e.data.shape); store.set('keypet.eyeShape', eyeShape); }
     if (e.data.color) { eyeColor = e.data.color; store.set('keypet.eyeColor', eyeColor); }
+    if (e.data.pupilColor) { pupilColor = e.data.pupilColor; store.set('keypet.pupilColor', pupilColor); }
+    const gVal = e.data.glow !== undefined ? e.data.glow : e.data.eyeGlow;
+    if (gVal !== undefined) { eyeGlow = !!gVal; store.set('keypet.eyeGlow', eyeGlow ? '1' : '0'); }
     syncEyeUi();
   }
   if (e.data && e.data.type === 'pip-badge') {
@@ -5484,9 +6813,9 @@ setInterval(() => { /* what the keychain asked the phone to do */
   if (htext !== hostLast) hostLog.textContent = hostLast = htext;
 }, 200);
 
-const SCREENS = { pair: 'сопряжение', call: 'звонок', banner: 'уведомление', settings: 'настройки', pip: 'Пип', menu: 'меню', stopwatch: 'секундомер', badge: 'бейдж', clock: 'часы', care: 'Пип: забота', qr: 'Quick QR', qr_view: 'Quick QR · Код', timer: 'таймер',
+const SCREENS = { pair: 'сопряжение', call: 'звонок', banner: 'уведомление', settings: 'настройки', pip: 'Пип', menu: 'меню', stopwatch: 'секундомер', calc: 'калькулятор', badge: 'бейдж', clock: 'часы', care: 'Пип: забота', qr: 'Quick QR', qr_view: 'Quick QR · Код', timer: 'таймер',
   torch: 'фонарик', ball: 'шарик', notify: 'уведомления', camera: 'камера', remote: 'пульт', maze: 'лабиринт',
-  games: 'игры', dino: 'Динозаврик', xo: 'крестики-нолики', eight: 'шар-восьмёрка', coin: 'монетка', dice: 'кубик', noise: 'шумомер' };
+  games: 'игры', dino: 'Динозаврик', flappy: 'Flappy Bird', g2048: '2048', xo: 'крестики-нолики', eight: 'шар-восьмёрка', coin: 'монетка', dice: 'кубик', noise: 'шумомер' };
 const NEEDS = [['food', 'Еда'], ['energy', 'Энергия'], ['fun', 'Веселье'], ['love', 'Внимание'], ['walk', 'Прогулки'], ['dayMood', 'Настроение дня']];
 const needsEl = document.getElementById('needs');
 needsEl.innerHTML = NEEDS.map(([k, t]) => `<div class="need"><span>${t}</span><div class="bar" id="bar-${k}"><i></i></div><span class="val" id="val-${k}"></span></div>`).join('');
@@ -5530,7 +6859,13 @@ filter.oninput = () => {
 addEventListener('keydown', e => {
   const tag = e.target && e.target.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  if (e.key === 'ArrowLeft') { e.preventDefault(); M._sim_key(37); return; }
   if (e.key === 'ArrowUp') { e.preventDefault(); M._sim_key(38); return; }
+  if (e.key === 'ArrowRight') { e.preventDefault(); M._sim_key(39); return; }
+  if (e.key === 'ArrowDown') { e.preventDefault(); M._sim_key(40); return; }
+  if (e.key === 'Enter') { e.preventDefault(); M._sim_key(13); return; }
+  if (e.key === 'Backspace') { e.preventDefault(); M._sim_key(8); return; }
+  if (e.key === 'Escape') { e.preventDefault(); M._sim_key(27); return; }
   if (e.key === ' ') e.preventDefault();
   if (e.key.length === 1) M._sim_key(e.key.charCodeAt(0));
 });
@@ -5581,43 +6916,13 @@ function tick(now) {
   const k = 1 - Math.exp(-dt * 10);
   for (const a of ['pitch', 'yaw', 'roll']) cur[a] += (tgt[a] - cur[a]) * k;
 
-  // shaking, walking, and subtle tactile haptics on the 3D shell
+  // Keep the 3D device body steady without shaking, while virtual IMU sensors still work
   const env = Math.min(shakeLeft, 0.4) / 0.4;
   shakeLeft = Math.max(0, shakeLeft - dt);
   const sh = Math.sin(simTime * 2 * Math.PI * 7) * env;
   const wb = walking ? Math.sin(simTime * 2 * Math.PI * 1.8) : 0;
-  const hap = M._sim_haptic ? M._sim_haptic() : null;
-  let hx = 0, hy = 0, hRoll = 0;
-  if (hap) {
-    const u = hap.u;
-    if (hap.kind === 'SOFT_PURR') {
-      const envH = Math.sin(u * Math.PI);
-      const vib = Math.sin(simTime * 2 * Math.PI * 26);
-      hx = vib * 0.45 * envH;
-      hy = Math.cos(simTime * 2 * Math.PI * 26) * 0.30 * envH;
-      hRoll = vib * 0.004 * envH;
-    } else if (hap.kind === 'HAPPY_CHIRP') {
-      const p1 = Math.sin(Math.min(1, u * 2.2) * Math.PI);
-      const p2 = u > 0.45 ? Math.sin(Math.min(1, (u - 0.45) * 2.2) * Math.PI) : 0;
-      hy = (p1 + p2 * 0.85) * 1.1;
-      hRoll = (p1 - p2) * 0.012;
-    } else if (hap.kind === 'DOUBLE_TAP') {
-      const t1 = u < 0.35 ? Math.sin((u / 0.35) * Math.PI) : 0;
-      const t2 = (u >= 0.45 && u < 0.80) ? Math.sin(((u - 0.45) / 0.35) * Math.PI) : 0;
-      hy = -(t1 + t2) * 1.2;
-      hRoll = (t1 - t2) * 0.010;
-    } else if (hap.kind === 'SLOW_HEARTBEAT') {
-      const b1 = u < 0.28 ? Math.sin((u / 0.28) * Math.PI) : 0;
-      const b2 = (u >= 0.36 && u < 0.68) ? Math.sin(((u - 0.36) / 0.32) * Math.PI) : 0;
-      hy = (b1 * 0.8 + b2 * 0.55) * 0.65;
-    }
-  }
-  const pose = M._sim_pose ? M._sim_pose() : null;
-  const poseYaw = (pose && !drag) ? pose.yaw : 0;
-  const posePitch = (pose && !drag) ? pose.pitch : 0;
-  const poseRoll = (pose && !drag) ? pose.roll : 0;
-  dev.rotation.set(cur.pitch + posePitch, cur.yaw + poseYaw, cur.roll + sh * 0.22 + hRoll + poseRoll, 'YXZ');
-  dev.position.set(sh * 4 + hx, wb * 2.5 + hy, 0);
+  dev.rotation.set(cur.pitch, cur.yaw, cur.roll, 'YXZ');
+  dev.position.set(0, 0, 0);
   dev.updateMatrixWorld();
 
   // accelerometer reads "up" (1 g) plus linear acceleration, in device axes
@@ -5650,9 +6955,11 @@ function tick(now) {
     chargePlugGroup.visible = true;
     chargePlugGroup.position.y = -R - (1 - chargePlugMix) * 14;
     const ledPulse = 0.65 + 0.35 * Math.sin(simTime * 5.2);
-    chargeLedMat.emissive.setHex(batteryData.level >= 100 ? 0x34c759 : 0xff5a1f);
+    const uiHexNum = parseInt((osSettings.uiColor || '#ff5a1f').slice(1), 16) || 0xff5a1f;
+    const plugHex = batteryData.level >= 100 ? 0x34c759 : uiHexNum;
+    chargeLedMat.emissive.setHex(plugHex);
     chargeLedMat.emissiveIntensity = chargePlugMix * 1.4 * ledPulse;
-    plugRingMat.emissive.setHex(batteryData.level >= 100 ? 0x34c759 : 0xff5a1f);
+    plugRingMat.emissive.setHex(plugHex);
     plugRingMat.emissiveIntensity = chargePlugMix * 1.2 * ledPulse;
   } else {
     chargePlugGroup.visible = false;
