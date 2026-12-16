@@ -13,3 +13,9 @@ private/
 pip video/
 firmware/build-release/
 build-pub/
+node_modules/
+dist/
+.env
+.env.local
+*.log
+

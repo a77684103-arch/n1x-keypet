@@ -1,0 +1,24 @@
+name: Идея / Feature Request
+description: Предложить новую эмоцию, мини-игру, тему или улучшение для n1x
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Область / Area
+      options:
+        - Эмоции и анимация глаз
+        - Мини-игры и приложения
+        - Веб-панель и кастомизация
+        - 3D-симулятор
+        - Интеграция со смартфоном / ПК (BLE)
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Что хочется добавить? / Proposal
+      description: Опиши идею и сценарий использования.
+    validations:
+      required: true

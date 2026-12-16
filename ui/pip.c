@@ -586,7 +586,7 @@ void pip_get_info(pip_info_t *o)
 typedef struct { lv_obj_t *o; float x, y, vx, vy, life, max; } part_t;
 #define N_SWEAR 2
 #define N_DROPS 28
-#define N_HEARTS 6
+#define N_HEARTS 12
 #define N_STEAM 4
 #define N_SPARKLES 3
 #define N_SWEAT 2
@@ -711,9 +711,11 @@ static void effects(int fx, float dt)
         s.spawn_t = frand(0.03f, 0.08f);
     }
     if (fx == FX_HEARTS && s.spawn_t <= 0 && (p = free_part(hearts, N_HEARTS))) {
-        float side = lv_rand(0, 1) ? 1.0f : -1.0f;
-        launch(p, SCR / 2 + side * frand(48, 118), frand(96, 122), side * frand(12, 30), frand(-64, -40), frand(1.1f, 1.5f));
-        s.spawn_t = frand(0.24f, 0.42f);
+        float dx = frand(-132.0f, 132.0f);
+        float rim_y = sqrtf(fmaxf(0.0f, 224.0f * 224.0f - dx * dx));
+        float y0 = SCR * 0.5f + rim_y - frand(6.0f, 18.0f);
+        launch(p, SCR * 0.5f + dx, y0, frand(-18.0f, 18.0f), frand(-320.0f, -245.0f), frand(1.5f, 1.9f));
+        s.spawn_t = frand(0.16f, 0.28f);
     }
     if (fx == FX_STEAM && s.spawn_t <= 0 && (p = free_part(steam, N_STEAM))) {
         float side = lv_rand(0, 1) ? 1.0f : -1.0f;

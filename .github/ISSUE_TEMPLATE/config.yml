@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Веб-панель n1x (GitHub Pages)
+    url: https://a77684103-arch.github.io/n1x-keypet/
+    about: Подключить брелок по USB/Bluetooth, настроить и прошить
+  - name: Исходный код
+    url: https://github.com/a77684103-arch/n1x-keypet
+    about: Документация и релизы проекта

@@ -1,0 +1,46 @@
+name: Web & Scripts Check
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Lint server entrypoint
+        run: npm run lint
+
+      - name: Validate inline HTML scripts
+        run: |
+          node --experimental-vm-modules -e "
+          const fs = require('fs'), vm = require('vm');
+          for (const file of ['docs/index.html', 'docs/debug.html', 'sim/web/index.html']) {
+            const html = fs.readFileSync(file, 'utf8');
+            const re = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
+            let m, i = 0;
+            while ((m = re.exec(html))) {
+              if (/src=/i.test(m[1]) || /importmap/i.test(m[1])) continue;
+              i++;
+              if (/type=['\"]?module/i.test(m[1])) {
+                new vm.SourceTextModule(m[2], { identifier: file + '#' + i });
+              } else {
+                new vm.Script(m[2], { filename: file + '#' + i });
+              }
+            }
+            console.log(file, 'OK scripts:', i);
+          }
+          "

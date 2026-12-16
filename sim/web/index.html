@@ -395,13 +395,13 @@ function createJsFallbackPip() {
   const allocStr = s => { const id = nextPtr++; strs.set(id, s); return id; };
   const st = {
     mood: 'curious', reaction: '', auto: true, asleep: false, aod: false, screen: 'pip',
-    food: 0.82, energy: 0.78, fun: 0.74, love: 0.85, walk: 0.65, dayMood: 0.45,
+    food: 0.82, energy: 0.78, vigor: 0.85, fun: 0.74, love: 0.85, walk: 0.65, dayMood: 0.45,
     tilt: [0, 0], shake: 0, faceDown: false, steps: 0, charging: false, theme: 1, menuStyle: 0, volume: 0.8, eco: false
   };
   let displayOn = true, idleBlanked = false, lastActivityAt = 0, tSec = 0, reactLeft = 0, reactDurTotal = 2.4, menuIdx = 1, badgeLook = 0;
   let lastSimTime = null, currentSimNow = null, careFlashText = '', careFlashUntil = 0, carePressedBtn = null;
   let sleepMode = '', sleepWakeSimAt = 0, nextAutoNapSimAt = 0, prevFaceDown = false;
-  let wakeTapCount = 0, lastWakeTapAt = -10, wakeTapFlashUntil = 0, wokeSleepyUntil = 0;
+  let wakeTapCount = 0, lastWakeTapAt = -10, wakeTapFlashUntil = 0, wokeSleepyUntil = 0, vigorWakeGraceUntil = 0;
   let chargeOverlayUntil = 0, chargeTickAcc = 0, chargeBatAcc = 0, chargeMoodStart = -10;
   let qrIndex = 0, notifyBannerText = '', notifyBannerUntil = 0;
   let settingsScroll = 0, settingsScrollTarget = 0, settingsVel = 0, settingsPressedId = null, settingsDragMoved = false;
@@ -1250,6 +1250,7 @@ function createJsFallbackPip() {
   ];
   function getCareStatus() {
     const urgents = [];
+    if (st.vigor < 0.15) urgents.push({ key: 'vigor', sev: (0.15 - st.vigor) / 0.15, moods: ['sleepy', 'bored', 'calm', 'exhausted'], hint: 'Хочет спать · низкая бодрость' });
     if (st.energy < 0.10) urgents.push({ key: 'energy', sev: (0.10 - st.energy) / 0.10, moods: ['sleepy', 'bored', 'calm', 'exhausted'], hint: 'Сонный · мало энергии' });
     if (st.love < 0.15) urgents.push({ key: 'love', sev: (0.15 - st.love) / 0.15, moods: ['pleading', 'shy', 'modest', 'sad'], hint: 'Просит погладить!' });
     if (st.food < 0.25) urgents.push({ key: 'food', sev: (0.25 - st.food) / 0.25, moods: ['pleading', 'sad', 'disappointed', 'grumpy'], hint: 'Грустный · хочет кушать' });
@@ -1257,8 +1258,8 @@ function createJsFallbackPip() {
     urgents.sort((a, b) => b.sev - a.sev);
     return urgents;
   }
-  function sleepPip(mode = 'manual') {
-    if (st.screen !== 'pip') return;
+  function sleepPip(mode = 'manual', forceScreen = false) {
+    if (st.screen !== 'pip' && !forceScreen) return;
     if (!st.asleep) {
       const carryNow = st.auto && !st.reaction && tSec < carryUntil;
       const prev = st.reaction || (carryNow ? 'focused' : st.mood) || 'curious';
@@ -1277,8 +1278,8 @@ function createJsFallbackPip() {
     lastWakeTapAt = -10;
     wakeTapFlashUntil = 0;
     wokeSleepyUntil = 0;
-    const baseNow = currentSimNow != null ? currentSimNow : Date.now() / 1000;
-    sleepWakeSimAt = mode === 'auto' ? (baseNow + 60 + Math.random() * 120) : 0;
+    vigorWakeGraceUntil = 0;
+    sleepWakeSimAt = 0;
   }
   function wakePip(toMood = 'sleepy') {
     wakeAodAlpha = sleepAnim >= 0.48 ? Math.min(1, (sleepAnim - 0.48) / 0.52) : 0;
@@ -1290,6 +1291,7 @@ function createJsFallbackPip() {
     wakeTapCount = 0;
     lastWakeTapAt = -10;
     wakeTapFlashUntil = 0;
+    vigorWakeGraceUntil = st.vigor < 0.05 ? (tSec + 10) : 0;
     displayOn = true;
     const baseNow = currentSimNow != null ? currentSimNow : Date.now() / 1000;
     nextAutoNapSimAt = baseNow + 480 + Math.random() * 420;
@@ -1297,9 +1299,9 @@ function createJsFallbackPip() {
       st.mood = toMood;
       st.reaction = '';
       reactLeft = 0;
-      wokeSleepyUntil = tSec + 12;
+      wokeSleepyUntil = toMood === 'sleepy' ? (tSec + 12) : (tSec + 2);
       lookAtUserUntil = tSec + 2.6;
-      M._sim_say(8);
+      M._sim_say(toMood === 'sleepy' ? 8 : 1);
     }
     lastMoodAt = tSec;
   }
@@ -1348,7 +1350,7 @@ function createJsFallbackPip() {
   const audioBuf = new Int16Array(2048);
   let voiceSampleRate = 44100, voicePlaying = null, voicePhase = 0;
   function getCareButtons() {
-    return [{ id: 'feed', label: 'Покормить', x: Math.round(S / 2 - 98), y: 344, w: 196, h: 48 }];
+    return [{ id: 'feed', label: 'Покормить', x: Math.round(S / 2 - 94), y: 350, w: 188, h: 44 }];
   }
   function hitCareBtn(x, y) {
     for (const b of getCareButtons()) {
@@ -2735,23 +2737,24 @@ function createJsFallbackPip() {
       const bars = [
         ['Еда', st.food, 0.25],
         ['Энергия', st.energy, 0.10],
+        ['Бодрость', st.vigor, 0.15],
         ['Веселье', st.fun, 0.20],
         ['Внимание', st.love, 0.15]
       ];
       bars.forEach(([lbl, val, lowAt], i) => {
-        const y = 132 + i * 52;
+        const y = 124 + i * 42;
         const isLow = val < lowAt;
         ctx.textAlign = 'left';
         ctx.fillStyle = '#efede8';
-        ctx.font = `600 15px ${font}`;
+        ctx.font = `600 14px ${font}`;
         ctx.fillText(lbl, 86, y);
         ctx.textAlign = 'right';
         ctx.fillStyle = isLow ? '#ff453a' : acc;
         ctx.fillText(Math.round(val * 100) + '%', S - 86, y);
         ctx.fillStyle = '#141418';
-        ctx.beginPath(); ctx.roundRect(86, y + 9, S - 172, 11, 5.5); ctx.fill();
+        ctx.beginPath(); ctx.roundRect(86, y + 7, S - 172, 9, 4.5); ctx.fill();
         ctx.fillStyle = isLow ? '#ff453a' : acc;
-        ctx.beginPath(); ctx.roundRect(86, y + 9, Math.max(8, (S - 172) * val), 11, 5.5); ctx.fill();
+        ctx.beginPath(); ctx.roundRect(86, y + 7, Math.max(8, (S - 172) * val), 9, 4.5); ctx.fill();
       });
       const hoveredBtn = menuHover.active ? hitCareBtn(menuHover.x, menuHover.y) : null;
       for (const b of getCareButtons()) {
@@ -5292,6 +5295,7 @@ function createJsFallbackPip() {
         const d = JSON.parse(raw);
         if (typeof d.food === 'number') st.food = Math.max(0, Math.min(1, d.food));
         if (typeof d.energy === 'number') st.energy = Math.max(0, Math.min(1, d.energy));
+        if (typeof d.vigor === 'number') st.vigor = Math.max(0, Math.min(1, d.vigor));
         if (typeof d.fun === 'number') st.fun = Math.max(0, Math.min(1, d.fun));
         if (typeof d.love === 'number') st.love = Math.max(0, Math.min(1, d.love));
         if (typeof d.walk === 'number') st.walk = Math.max(0, Math.min(1, d.walk));
@@ -5305,7 +5309,7 @@ function createJsFallbackPip() {
     },
     _sim_pet_save: () => {
       const json = JSON.stringify({
-        food: st.food, energy: st.energy, fun: st.fun, love: st.love,
+        food: st.food, energy: st.energy, vigor: st.vigor, fun: st.fun, love: st.love,
         walk: st.walk, dayMood: st.dayMood, steps: st.steps, last: lastSimTime
       });
       const enc = new TextEncoder().encode(json);
@@ -5320,27 +5324,41 @@ function createJsFallbackPip() {
       if (lastSimTime == null) { lastSimTime = now; return; }
       const dtSim = Math.max(0, Math.min(30 * 86400, now - lastSimTime));
       lastSimTime = now;
-      if (dtSim > 0) {
+      const checkSleepWake = (prevVigor, isTimeJump) => {
         if (st.asleep) {
-          st.food = Math.max(0, st.food - dtSim * (0.0025 / 180));
-          st.energy = Math.min(1, st.energy + dtSim * (0.28 / 3600));
-          st.love = Math.max(0, st.love - dtSim * (0.01 / 600));
-          st.walk = Math.max(0, st.walk - dtSim * (0.02 / 3600));
-        } else {
-          st.food = Math.max(0, st.food - dtSim * (0.01 / 180));   // -1% per 3 min
-          st.energy = Math.max(0, st.energy - dtSim * (0.05 / 600)); // -5% per 10 min
-          st.fun = Math.max(0, st.fun - dtSim * (0.10 / 900));     // -10% per 15 min
-          st.love = Math.max(0, st.love - dtSim * (0.05 / 600));   // -5% per 10 min
-          st.walk = Math.max(0, st.walk - dtSim * (0.06 / 3600));
+          if (!st.faceDown && st.vigor >= 1 && (sleepMode === 'vigor' || prevVigor < 1)) {
+            wakePip('cheerful');
+          }
+        } else if (st.vigor < 0.05 && !st.faceDown && !GAME_IDS.has(st.screen) && (isTimeJump || tSec >= vigorWakeGraceUntil)) {
+          sleepPip('vigor', true);
         }
-      }
-      if (st.asleep) {
-        if (sleepMode === 'auto' && sleepWakeSimAt > 0 && now >= sleepWakeSimAt) {
-          wakePip('sleepy');
+      };
+      if (dtSim > 0) {
+        let rem = dtSim;
+        const stepMax = dtSim > 30 ? 30 : dtSim;
+        const isTimeJump = dtSim > 10;
+        while (rem > 0) {
+          const stepDt = Math.min(rem, stepMax);
+          rem -= stepDt;
+          const prevVigor = st.vigor;
+          if (st.asleep) {
+            st.food = Math.max(0, st.food - stepDt * (0.0025 / 180));
+            st.energy = Math.min(1, st.energy + stepDt * (0.28 / 3600));
+            st.vigor = Math.min(1, st.vigor + stepDt * (0.01 / 30));    // +1% per 30 sec while sleeping
+            st.love = Math.max(0, st.love - stepDt * (0.01 / 600));
+            st.walk = Math.max(0, st.walk - stepDt * (0.02 / 3600));
+          } else {
+            st.food = Math.max(0, st.food - stepDt * (0.01 / 180));      // -1% per 3 min
+            st.energy = Math.max(0, st.energy - stepDt * (0.05 / 600));  // -5% per 10 min
+            st.vigor = Math.max(0, st.vigor - stepDt * (0.01 / 120));    // -1% per 2 min while awake
+            st.fun = Math.max(0, st.fun - stepDt * (0.10 / 900));        // -10% per 15 min
+            st.love = Math.max(0, st.love - stepDt * (0.05 / 600));      // -5% per 10 min
+            st.walk = Math.max(0, st.walk - stepDt * (0.06 / 3600));
+          }
+          checkSleepWake(prevVigor, isTimeJump);
         }
-      } else if (st.auto && !st.faceDown && st.screen === 'pip' && !st.reaction && tSec >= wokeSleepyUntil) {
-        const napDue = st.energy < 0.10 ? (nextAutoNapSimAt - 180) : nextAutoNapSimAt;
-        if (now >= napDue) sleepPip('auto');
+      } else {
+        checkSleepWake(st.vigor, false);
       }
       refreshCareMood(false);
     },
@@ -6889,7 +6907,7 @@ function createJsFallbackPip() {
 
       renderScreen();
     },
-    _sim_status: () => allocStr(JSON.stringify(st))
+    _sim_status: () => allocStr(JSON.stringify({ ...st, sleepMode }))
   };
   return M;
 }
@@ -7854,7 +7872,7 @@ setInterval(() => { /* what the keychain asked the phone to do */
 const SCREENS = { pair: 'сопряжение', call: 'звонок', banner: 'уведомление', settings: 'настройки', pip: 'n1x', menu: 'меню', stopwatch: 'секундомер', calc: 'калькулятор', badge: 'бейдж', clock: 'часы', care: 'n1x: забота', qr: 'Quick QR', qr_view: 'Quick QR · Код', timer: 'таймер',
   torch: 'фонарик', ball: 'шарик', notify: 'уведомления', camera: 'камера', remote: 'пульт', maze: 'лабиринт',
   games: 'игры', dino: 'Динозаврик', flappy: 'Flappy Bird', g2048: '2048', xo: 'крестики-нолики', eight: 'шар-восьмёрка', coin: 'монетка', dice: 'кубик', noise: 'шумомер' };
-const NEEDS = [['food', 'Еда'], ['energy', 'Энергия'], ['fun', 'Веселье'], ['love', 'Внимание'], ['walk', 'Прогулки'], ['dayMood', 'Настроение дня']];
+const NEEDS = [['food', 'Еда'], ['energy', 'Энергия'], ['vigor', 'Бодрость'], ['fun', 'Веселье'], ['love', 'Внимание'], ['walk', 'Прогулки'], ['dayMood', 'Настроение дня']];
 const needsEl = document.getElementById('needs');
 needsEl.innerHTML = NEEDS.map(([k, t]) => `<div class="need"><span>${t}</span><div class="bar" id="bar-${k}"><i></i></div><span class="val" id="val-${k}"></span></div>`).join('');
 document.getElementById('feed').onclick = () => M._sim_action(0);
@@ -8029,9 +8047,10 @@ function tick(now) {
     const on = M._sim_get_volume() > 0;
     muteBtn.classList.toggle('on', on);
     muteBtn.textContent = on ? 'Звук включён' : 'Звук выключен';
-    const LOW_AT = { food: 0.25, energy: 0.10, fun: 0.20, love: 0.15, walk: 0.10, dayMood: 0.25 };
+    const LOW_AT = { food: 0.25, energy: 0.10, vigor: 0.15, fun: 0.20, love: 0.15, walk: 0.10, dayMood: 0.25 };
     for (const [k] of NEEDS) {
-      const v = st[k], frac = k === 'dayMood' ? (v + 1) / 2 : v;
+      const v = typeof st[k] === 'number' ? st[k] : (k === 'dayMood' ? 0 : 1);
+      const frac = k === 'dayMood' ? (v + 1) / 2 : v;
       document.querySelector(`#bar-${k} > i`).style.width = (frac * 100).toFixed(1) + '%';
       document.getElementById('bar-' + k).classList.toggle('low', frac < (LOW_AT[k] ?? 0.25));
       document.getElementById('val-' + k).textContent = k === 'dayMood' ? (v >= 0 ? '+' : '') + v.toFixed(2) : Math.round(v * 100) + '%';
@@ -8041,9 +8060,14 @@ function tick(now) {
     if (watchTitleEl) {
       watchTitleEl.textContent = st.screen === 'menu' ? 'Меню n1x' : st.screen === 'games' ? 'Галерея игр' : st.screen === 'qr' ? 'Галерея Quick QR' : st.screen === 'pip' ? (st.asleep ? 'n1x · Спит (AOD)' : 'n1x · Экран часов') : (SCREENS[st.screen] || st.screen);
     }
+    const vigorVal = typeof st.vigor === 'number' ? st.vigor : 1;
+    const sleepReason = st.asleep
+      ? `спит (${st.sleepMode === 'vigor' ? 'до 100% бодрости' : 'AOD'})`
+      : (vigorVal < 0.15 ? 'нужно спать' : 'не спит');
     document.getElementById('petinfo').textContent =
       `время n1x   ${clock}${timeSpeed > 1 ? '  (×' + timeSpeed + ')' : ''}\n` +
-      `состояние   ${st.asleep ? 'спит (AOD)' : 'не спит'}, ${RU[st.mood] || st.mood}${st.auto ? '' : ' (выбрано вручную)'}\n` +
+      `состояние   ${sleepReason}, ${RU[st.mood] || st.mood}${st.auto ? '' : ' (выбрано вручную)'}\n` +
+      `бодрость    ${Math.round(vigorVal * 100)}%${st.asleep ? ' (+1% / 30с)' : ' (-1% / 2м)'}\n` +
       `экран       ${SCREENS[st.screen] || st.screen}`;
     const f = v => (v >= 0 ? ' ' : '') + v.toFixed(2);
     readout.textContent =
