@@ -185,8 +185,6 @@ details p{margin:8px 0 0}
           <p>Крути корпус мышкой, нажимай на экран и боковые кнопки.</p>
         </div>
         <div class="row" style="gap:8px;flex-wrap:wrap">
-          <button type="button" class="main" id="simExportOsHtml">Экспортировать ОС (.html)</button>
-          <button type="button" id="simExportOsJson">Снимок ОС (.json)</button>
           <a href="/simulator/" target="_blank" rel="noopener"><button type="button">Открыть во весь экран</button></a>
         </div>
       </div>
@@ -307,7 +305,7 @@ details p{margin:8px 0 0}
                 </div>
               </div>
               <div class="toggle" style="margin-top:12px">
-                <div><label for="emotionPupilsToggle" style="margin:0;color:var(--text);font-size:15px;font-weight:500">Зрачки от эмоции</label><small>14 — сердечки, 31 — искры, злой — кошачьи и т. д.</small></div>
+                <div><label for="emotionPupilsToggle" style="margin:0;color:var(--text);font-size:15px;font-weight:500">Зрачки от эмоции</label><small>14 — сердечки, 09 — искры, злой — кошачьи и т. д.</small></div>
                 <label class="switch"><input type="checkbox" id="emotionPupilsToggle" checked><span></span></label>
               </div>
               <div class="toggle" style="margin-top:10px">
@@ -445,11 +443,6 @@ details p{margin:8px 0 0}
         <p id="fwinfo"></p>
       </div></div>
       <div class="cards">
-        <div class="notice wide" style="margin:0">
-          <b>Можно ли сейчас прошить то, что в 3D-эмуляторе?</b><br>
-          Сейчас — <b>нет</b>. В 3D-эмуляторе работает браузерная JS-версия ОС (глаза и тема Монокумы, Nothing OS, кастомные цвета и зрачки).
-          На реальный брелок ESP32-S3 кнопкой «Прошить» записывается скомпилированная <b>C/LVGL-прошивка v1.1.0</b>. Чтобы стили из 3D-эмулятора работали на физическом брелоке, их нужно перенести в C-код (<code>ui/</code>) и собрать через ESP-IDF.
-        </div>
         <ol class="steps wide">
           <li><b>Подключи кабель</b><span class="muted">USB-C, который передаёт данные, а не «только зарядка».</span></li>
           <li><b>Нажми «Прошить»</b><span class="muted">и выбери в списке <b>USB JTAG/serial</b>.</span></li>
@@ -2068,29 +2061,7 @@ $('flash').onclick = async () => {
   $('flash').disabled = false;
 };
 
-/* ---------- 3D Simulator OS export + ESP32 binary export ---------- */
-function collectPanelSimSnapshot() {
-  const storage = {};
-  try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (k && k.startsWith('keypet.')) storage[k] = localStorage.getItem(k);
-    }
-  } catch {}
-  return {
-    format: 'n1x-3d-os-snapshot',
-    version: 1,
-    engine: 'js-sim',
-    exportedAt: new Date().toISOString(),
-    storage,
-    runtime: {
-      menuStyle: Number(localStorage.getItem('keypet.menuStyle') || 0) || 0,
-      volume: localStorage.getItem('keypet.simVolume') !== null ? Number(localStorage.getItem('keypet.simVolume')) : 0.8,
-      charging: localStorage.getItem('keypet.simCharging') === '1',
-      clockOffset: Number(localStorage.getItem('keypet.clockOffset') || 0) || 0
-    }
-  };
-}
+/* ---------- ESP32 binary export ---------- */
 function triggerDownload(blob, filename) {
   const url = URL.createObjectURL(blob);
   const a = Object.assign(document.createElement('a'), { href: url, download: filename });
@@ -2098,54 +2069,6 @@ function triggerDownload(blob, filename) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1500);
-}
-if ($('simExportOsHtml')) {
-  $('simExportOsHtml').onclick = async () => {
-    const sf = $('simFrame');
-    if (sf && sf.src && sf.contentWindow) {
-      sf.contentWindow.postMessage({ type: 'pip-export-os-html' }, '*');
-      return;
-    }
-    const snap = collectPanelSimSnapshot();
-    const filename = `n1x-os-3d-${snap.exportedAt.slice(0, 10)}.html`;
-    try {
-      const res = await fetch('/api/export-sim-os', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(snap)
-      });
-      if (res.ok) {
-        triggerDownload(await res.blob(), filename);
-        return;
-      }
-    } catch {}
-    const simRes = await fetch('/simulator/');
-    let html = await simRes.text();
-    const safeJson = JSON.stringify({
-      seedId: `__n1x_export_seed_${Date.now()}`,
-      exportedAt: snap.exportedAt,
-      storage: snap.storage,
-      runtime: snap.runtime
-    }).replace(/</g, '\\u003c');
-    const openTag = '<' + 'script>';
-    const closeTag = '<' + '/script>';
-    const importMapTag = '<' + 'script type="importmap">';
-    const injectScript = `${openTag}(function(){window.__N1X_STANDALONE_EXPORT__=true;var boot=${safeJson};window.__N1X_EXPORT_META__=boot;try{if(!localStorage.getItem(boot.seedId)){var st=boot.storage||{};Object.keys(st).forEach(function(k){if(k.indexOf('keypet.')===0&&st[k]!=null)localStorage.setItem(k,String(st[k]));});localStorage.setItem(boot.seedId,'1');}}catch(e){}})();${closeTag}\n`;
-    html = html.includes(importMapTag) ? html.replace(importMapTag, injectScript + importMapTag) : html.replace('<' + '/body>', injectScript + '<' + '/body>');
-    triggerDownload(new Blob([html], { type: 'text/html;charset=utf-8' }), filename);
-  };
-}
-if ($('simExportOsJson')) {
-  $('simExportOsJson').onclick = () => {
-    const sf = $('simFrame');
-    if (sf && sf.src && sf.contentWindow) {
-      sf.contentWindow.postMessage({ type: 'pip-export-os-json' }, '*');
-      return;
-    }
-    const snap = collectPanelSimSnapshot();
-    const filename = `n1x-os-state-${snap.exportedAt.slice(0, 10)}.json`;
-    triggerDownload(new Blob([JSON.stringify(snap, null, 2) + '\n'], { type: 'application/json' }), filename);
-  };
 }
 if ($('downloadFwBin')) {
   $('downloadFwBin').onclick = () => {

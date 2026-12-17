@@ -826,25 +826,67 @@ typedef struct {
     part_setup_t parts[FACE_MAX_PARTS];
 } frame_t;
 
-/* Soft additive elliptical halo behind active eyes during burst/pop transitions */
+/* Soft additive halo behind active eyes: follows arc SDF on arc_mode, masks smile cutout underneath */
 FACE_HOT static void glow_rows(const frame_t *fr, int i, int y0, int y1)
 {
     const eye_t *e = &fr->f->eye[i];
+    const eye_setup_t *s = &fr->eye[i];
     face_rect_t r = fr->glow_r[i];
     if (r.x2 < r.x1) return;
     int ys = maxi(r.y1, y0), ye = mini(r.y2 + 1, y1);
     if (ys >= ye) return;
-    const float cx = e->x, cy = e->y, irx = fr->glow_irx[i], iry = fr->glow_iry[i];
     const float gstr = clamp01(fr->f->glow) * 0.30f;
     const uint16_t gcol = fr->glow_col;
     const bool sw = fr->f->swapped;
+    if (s->arc_mode) {
+        const float cr = s->cr, sr = s->sr, L = s->arc_L, rad = s->arc_rad, top = s->arc_top, amp = s->arc_amp;
+        const float inv_L = 1.0f / L, slope_k = amp * 1.5707963f * inv_L;
+        const float inv_g = 1.0f / 16.0f;
+        for (int y = ys; y < ye; y++) {
+            float v = y + 0.5f - e->y;
+            for (int x = r.x1; x <= r.x2; x++) {
+                float u = x + 0.5f - e->x;
+                float eu = cr * u + sr * v, ev = -sr * u + cr * v;
+                float aeu = fabsf(eu), d;
+                if (aeu <= L) {
+                    float nx = eu * inv_L;
+                    float sag = sin_fast((1.0f - fabsf(nx)) * 1.5707963f);
+                    float yc = top + amp * sag;
+                    float sl = -slope_k * sin_fast(nx * 1.5707963f);
+                    d = fabsf(ev - yc) * rsqrt(1.0f + sl * sl) - rad;
+                } else {
+                    float dx = aeu - L, dy = ev - top;
+                    d = sqrt_fast(dx * dx + dy * dy) - rad;
+                }
+                if (d >= 16.0f || d <= -1.0f) continue;
+                float t = d <= 0.0f ? 1.0f : (1.0f - d * inv_g);
+                float a = gstr * 0.90f * t * t * t;
+                if (a <= 0.008f) continue;
+                uint16_t dst = swap_if(fr->buf[y * fr->w + x], sw);
+                fr->buf[y * fr->w + x] = swap_if(add565(dst, gcol, a, x, y), sw);
+            }
+        }
+        return;
+    }
+    const float cx = e->x, cy = e->y, irx = fr->glow_irx[i], iry = fr->glow_iry[i];
+    const bool has_smile = s->smile > 0.12f;
+    const float cr = s->cr, sr = s->sr, cut_r = s->cut_r, cut_y = s->cut_y;
     for (int y = ys; y < ye; y++) {
-        float ny = (y + 0.5f - cy) * iry, ny2 = ny * ny;
+        float v = y + 0.5f - cy;
+        float ny = v * iry, ny2 = ny * ny;
         for (int x = r.x1; x <= r.x2; x++) {
-            float nx = (x + 0.5f - cx) * irx;
+            float u = x + 0.5f - cx;
+            float nx = u * irx;
             float rr2 = nx * nx + ny2;
             if (rr2 >= 1.0f) continue;
             float f2 = (1.0f - rr2) * (1.0f - rr2);
+            if (has_smile) {
+                float eu = cr * u + sr * v, ev = -sr * u + cr * v;
+                float dy = ev - cut_y;
+                float sd = sqrt_fast(eu * eu + dy * dy) - cut_r;
+                if (sd < -8.0f) continue;
+                if (sd < 8.0f) f2 *= clamp01((sd + 8.0f) * 0.0625f);
+            }
             float a = gstr * f2;
             if (a <= 0.008f) continue;
             uint16_t dst = swap_if(fr->buf[y * fr->w + x], sw);
@@ -1074,8 +1116,19 @@ face_rect_t face_draw(face_t *f, uint16_t *buf, int w, int h)
     for (int i = 0; i < 2; i++) {
         fr.glow_r[i] = none;
         if (!fr.has_glow || fr.eye[i].r.x2 < fr.eye[i].r.x1) continue;
-        float grx = fmaxf(fr.eye[i].arc_mode ? fr.eye[i].arc_L * 1.45f : fr.eye[i].ext_x * 1.48f, 36.0f);
-        float gry = fmaxf(fr.eye[i].arc_mode ? 46.0f : fr.eye[i].ext_y * 1.48f, 36.0f);
+        float grx, gry;
+        if (fr.eye[i].arc_mode) {
+            const float pad = 17.0f;
+            float lx = fr.eye[i].arc_L + fr.eye[i].arc_rad + pad;
+            float ly_top = fabsf(fr.eye[i].arc_top) + fr.eye[i].arc_rad + pad;
+            float ly_bot = fabsf(fr.eye[i].arc_top + fr.eye[i].arc_amp) + fr.eye[i].arc_rad + pad;
+            float ly = fmaxf(ly_top, ly_bot);
+            grx = lx * fabsf(fr.eye[i].cr) + ly * fabsf(fr.eye[i].sr) + 1.0f;
+            gry = lx * fabsf(fr.eye[i].sr) + ly * fabsf(fr.eye[i].cr) + 1.0f;
+        } else {
+            grx = fmaxf(fr.eye[i].ext_x * 1.48f, 36.0f);
+            gry = fmaxf(fr.eye[i].ext_y * 1.48f, 36.0f);
+        }
         fr.glow_irx[i] = 1.0f / grx, fr.glow_iry[i] = 1.0f / gry;
         face_rect_t gr = {maxi(0, (int)floorf(f->eye[i].x - grx)), maxi(0, (int)floorf(f->eye[i].y - gry)),
                           mini(w - 1, (int)ceilf(f->eye[i].x + grx)), mini(h - 1, (int)ceilf(f->eye[i].y + gry))};
