@@ -217,6 +217,17 @@
     <button id="menustyle">Меню: соты</button>
   </div>
 
+  <h2>Экспорт ОС 3D-эмулятора</h2>
+  <div class="grid two">
+    <button id="exportSimHtml" type="button" class="on">Экспорт ОС (.html)</button>
+    <button id="exportSimJson" type="button">Снимок ОС (.json)</button>
+  </div>
+  <div class="row" style="margin-top:6px">
+    <button id="importSimJson" type="button" style="flex:1">Импортировать снимок (.json)</button>
+    <input id="importSimFile" type="file" accept=".json,application/json" hidden>
+  </div>
+  <div class="note" id="exportSimNote">Сохраняет именно текущую ОС из 3D-эмулятора (тему, глаза Монокумы, настройки и питомца). Прошить эту веб-ОС напрямую в чип ESP32-S3 сейчас нельзя — чип работает на скомпилированной C-прошивке.</div>
+
   <h2>Настроение</h2>
   <input id="filter" placeholder="поиск: злость, страх…" autocomplete="off">
   <div class="grid" id="moods"></div>
@@ -316,7 +327,11 @@ function createJsFallbackPip() {
   const getEffectiveAcc = () => {
     const raw = typeof getUiColor === 'function' ? getUiColor() : '#ff5a1f';
     const uiAcc = /^#[0-9a-f]{6}$/i.test(raw || '') ? raw : '#ff5a1f';
-    return (st.theme === 3 && uiAcc.toLowerCase() === '#ff5a1f') ? '#34c759' : uiAcc;
+    if (uiAcc.toLowerCase() === '#ff5a1f') {
+      if (st.theme === 3) return '#34c759';
+      if (st.theme === 5) return '#ff1e2d';
+    }
+    return uiAcc;
   };
   const drawNeonEyeBackGlow = (targetCtx, gx, gy, rxGlow, ryGlow, rgb, alpha) => {
     if (!targetCtx || typeof targetCtx.createRadialGradient !== 'function') return;
@@ -988,6 +1003,8 @@ function createJsFallbackPip() {
   let eyeShapeMorph = 1;
   let retroMix = 0;
   let retroMixV = 0;
+  let monoMix = 0;
+  let monoMixV = 0;
   let eyeShapeSx = 1, eyeShapeSxV = 0, eyeShapeSy = 1, eyeShapeSyV = 0;
   let eyeGlowMix = 1;
   let eyeGlowMixV = 0;
@@ -2025,7 +2042,7 @@ function createJsFallbackPip() {
     '#ffd60a': 'Жёлтый',
     '#ffffff': 'Белый'
   };
-  const EYE_SHAPE_NAMES = { default: 'Обычные', retro: 'Точки', stars: 'Звёздочки' };
+  const EYE_SHAPE_NAMES = { default: 'Обычные', retro: 'Точки', stars: 'Звёздочки', monokuma: 'Монокума' };
   const PUPIL_STYLE_NAMES = { default: 'Обычные', slit: 'Кошачьи', star: 'Звёздочки', heart: 'Сердечки', spark: 'Искры' };
   const CLOCK_STYLE_NAMES = { digital: 'Цифровые', compact: 'Компакт', analog: 'Стрелки', minimal: 'Миним.' };
   const POWER_NAMES = { 15: '15 с', 30: '30 с', 60: '1 мин', 120: '2 мин', 300: '5 мин', 0: 'Никогда' };
@@ -2035,14 +2052,14 @@ function createJsFallbackPip() {
   }
   function getOsSettingsRows() {
     const os = typeof getOsSettings === 'function' ? getOsSettings() : { theme: st.theme, uiColor: '#ff5a1f', eco: st.eco, bright: 80, power: 30, privacy: 1, feats: { 0: true, 2: true, 3: st.volume > 0, 4: true } };
-    const curEye = typeof getEyeStyle === 'function' ? getEyeStyle() : { shape: 'default', color: '#ffffff', pupilColor: '#050609', pupilStyle: 'default', autoPupil: false, emotionPupils: true, glow: true };
+    const curEye = typeof getEyeStyle === 'function' ? getEyeStyle() : { shape: 'monokuma', color: '#ffffff', pupilColor: '#050609', pupilStyle: 'default', autoPupil: false, emotionPupils: true, glow: true };
     const curClk = typeof getClockCfg === 'function' ? getClockCfg() : { style: 'digital', h24: true };
     const soundOn = st.volume > 0 && os.feats[3] !== false;
     const hexLow = String(curEye.color || '#ffffff').toLowerCase();
     const pHexLow = String(curEye.pupilColor || '#050609').toLowerCase();
     const uiHexLow = String(os.uiColor || (typeof getUiColor === 'function' ? getUiColor() : '#ff5a1f')).toLowerCase();
     const rows = [
-      { id: 'theme', label: 'Тема', val: st.theme === 4 ? 'Nothing OS' : st.theme === 3 ? 'Диагностика' : 'Приборка', on: true },
+      { id: 'theme', label: 'Тема', val: st.theme === 5 ? 'Монокума' : st.theme === 4 ? 'Nothing OS' : st.theme === 3 ? 'Диагностика' : 'Приборка', on: true },
       { id: 'uiColor', label: 'Цвет интерфейса', val: UI_COLOR_NAMES[uiHexLow] || uiHexLow.toUpperCase(), on: true, swatch: uiHexLow },
       { id: 'eyeShape', label: 'Глаза', val: EYE_SHAPE_NAMES[curEye.shape] || 'Обычные', on: curEye.shape !== 'default' },
       { id: 'eyeColor', label: 'Цвет глаз', val: EYE_COLOR_NAMES[hexLow] || hexLow.toUpperCase(), on: true, swatch: curEye.color },
@@ -2582,6 +2599,13 @@ function createJsFallbackPip() {
     lastEyeGlows.length = 0;
     if (st.theme === 4 && !dotMatrixPass && st.screen !== 'pip') {
       ctx.drawImage(nothingLatticeCanvas, 0, 0);
+    } else if (st.theme === 5 && !dotMatrixPass && st.screen !== 'pip') {
+      ctx.fillStyle = '#090a0e';
+      ctx.fillRect(0, 0, S / 2, S);
+      ctx.fillStyle = '#030305';
+      ctx.fillRect(S / 2, 0, S / 2, S);
+      ctx.fillStyle = 'rgba(255,30,45,0.16)';
+      ctx.fillRect(S / 2 - 1, 0, 2, S);
     } else {
       ctx.fillStyle = '#000000';
       ctx.fillRect(0, 0, S, S);
@@ -4078,6 +4102,7 @@ function createJsFallbackPip() {
       if (!dotMatrixPass) drawAodTextAndZzz(clockT, extraAodT, 10 * (1 - clockT));
 
       ctx.save();
+      const isMonoAod = monoMix > 0.5;
       const isDefaultWhiteAod = customColor.toLowerCase() === '#ffffff';
       const targetRgb = isDefaultWhiteAod ? [224, 232, 244] : parseCssRgb(customColor);
       const startRgb = isDefaultWhiteAod
@@ -4088,34 +4113,49 @@ function createJsFallbackPip() {
       const bL = Math.round(startRgb[2] + (targetRgb[2] - startRgb[2]) * dimT);
       const aBase = (isDefaultWhiteAod ? 0.44 : 0.56) + tapPulse;
       const aL = 0.88 + (aBase - 0.88) * dimT;
-      ctx.strokeStyle = `rgba(${rL},${gL},${bL},${aL.toFixed(3)})`;
+      if (isMonoAod && !dotMatrixPass) {
+        ctx.fillStyle = `rgba(255,255,255,${(0.032 * (0.4 + 0.6 * dimT)).toFixed(3)})`;
+        ctx.fillRect(0, 0, cxA, S);
+        ctx.fillStyle = `rgba(255,30,45,${(0.14 * (0.4 + 0.6 * dimT)).toFixed(3)})`;
+        ctx.fillRect(cxA - 0.75, 0, 1.5, S);
+      }
       ctx.lineWidth = 15 - 2 * dimT;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-      const spacingSleep = 116 - 2 * curveT;
+      const spacingSleep = isMonoAod ? 96 : (116 - 2 * curveT);
       if (customGlow) {
         const sleepGlowA = 0.115 * (1 - dimT * 0.55) + tapPulse * 0.18;
         for (const side of [-1, 1]) {
           const exA = cxA + side * spacingSleep;
-          lastEyeGlows.push({ x: exA, y: cyA + 8, rx: 94, ry: 54, rgb: [rL, gL, bL], alpha: sleepGlowA });
-          if (!dotMatrixPass) drawNeonEyeBackGlow(ctx, exA, cyA + 8, 94, 54, [rL, gL, bL], sleepGlowA);
+          const gRgb = (isMonoAod && side > 0) ? [255, 30, 45] : [rL, gL, bL];
+          lastEyeGlows.push({ x: exA, y: cyA + 8, rx: 94, ry: 54, rgb: gRgb, alpha: sleepGlowA });
+          if (!dotMatrixPass) drawNeonEyeBackGlow(ctx, exA, cyA + 8, 94, 54, gRgb, sleepGlowA);
         }
       }
       const N_ARC = 22;
       for (const side of [-1, 1]) {
         const exA = cxA + side * spacingSleep;
+        if (isMonoAod) {
+          ctx.strokeStyle = side < 0
+            ? `rgba(226,232,244,${aL.toFixed(3)})`
+            : `rgba(255,30,45,${Math.min(0.95, aL + 0.14).toFixed(3)})`;
+        } else {
+          ctx.strokeStyle = `rgba(${rL},${gL},${bL},${aL.toFixed(3)})`;
+        }
         if (curveT >= 0.999) {
           ctx.beginPath();
-          ctx.arc(exA, cyA - 12, 58, Math.PI * 0.16, Math.PI * 0.84);
+          ctx.arc(exA, cyA - 12, isMonoAod ? 56 : 58, Math.PI * 0.16, Math.PI * 0.84);
           ctx.stroke();
         } else {
           ctx.beginPath();
+          const radSleep = isMonoAod ? 56 : 58;
+          const spanSleep = isMonoAod ? 48 : 50;
           for (let i = 0; i <= N_ARC; i++) {
             const u = i / N_ARC;
             const ang = Math.PI * 0.84 - u * Math.PI * 0.68;
-            const ax = exA + Math.cos(ang) * 58;
-            const ay = (cyA - 12) + Math.sin(ang) * 58;
-            const fx = exA + (-50 + u * 100);
+            const ax = exA + Math.cos(ang) * radSleep;
+            const ay = (cyA - 12) + Math.sin(ang) * radSleep;
+            const fx = exA + (-spanSleep + u * spanSleep * 2);
             const fy = cyA + 10;
             const px = fx + (ax - fx) * curveT;
             const py = fy + (ay - fy) * curveT;
@@ -4997,19 +5037,454 @@ function createJsFallbackPip() {
         alpha: glowAlpha
       };
     };
-    if (eyeGlowMix > 0.01) {
+    const mMix = Math.max(0, Math.min(1, monoMix));
+    if (eyeGlowMix > 0.01 && mMix < 0.992) {
       const glowL = getProjectedGlowSpec(exL, eyL, thetaL, false);
       const glowR = getProjectedGlowSpec(exR, eyR, thetaR, true);
-      glowL.alpha *= eyeGlowMix;
-      glowR.alpha *= eyeGlowMix;
+      glowL.alpha *= eyeGlowMix * (1 - mMix);
+      glowR.alpha *= eyeGlowMix * (1 - mMix);
       lastEyeGlows.push(glowL, glowR);
       if (!dotMatrixPass) {
         drawNeonEyeBackGlow(ctx, glowL.x, glowL.y, glowL.rx, glowL.ry, glowL.rgb, glowL.alpha);
         drawNeonEyeBackGlow(ctx, glowR.x, glowR.y, glowR.rx, glowR.ry, glowR.rgb, glowR.alpha);
       }
     }
-    drawProjectedEye(exL, eyL, thetaL, false);
-    drawProjectedEye(exR, eyR, thetaR, true);
+    if (mMix < 0.992) {
+      if (mMix > 0.008) {
+        ctx.save();
+        ctx.globalAlpha = 1 - mMix;
+      }
+      drawProjectedEye(exL, eyL, thetaL, false);
+      drawProjectedEye(exR, eyR, thetaR, true);
+      if (mMix > 0.008) ctx.restore();
+    }
+
+    if (mMix > 0.008) {
+      const drawMonokumaFace = () => {
+        const cxM = cx;
+        const cyM = cy - 26;
+        const hrM = headRoll;
+        const cosHM = Math.cos(hrM), sinHM = Math.sin(hrM);
+        const yawSquash = Math.max(0.76, Math.cos(faceYaw * 0.65));
+        const pitchSquashM = Math.max(0.78, Math.cos(facePitch * 0.65));
+        const projectMonoPt = (wx, wy) => {
+          const dx = (wx - cxM) * yawSquash * (1 - breathWave * 0.008);
+          const dy = (wy - cyM) * pitchSquashM * (1 + breathWave * 0.012);
+          const sxP = dx;
+          const syP = dy * (1 + (dx / 220) * Math.sin(faceYaw) * 0.08);
+          const hx = cxM + (sxP * cosHM - syP * sinHM);
+          const hy = cyM + (sxP * sinHM + syP * cosHM);
+          return warpToBezel(hx, hy, 165, 230);
+        };
+        const rotSplitPt = (wx, wy) => {
+          const dx = wx - cxM, dy = wy - cyM;
+          return [cxM + (dx * cosHM - dy * sinHM), cyM + (dx * sinHM + dy * cosHM)];
+        };
+
+        ctx.save();
+        ctx.globalAlpha *= mMix * (1 - sleepClose * 0.72);
+
+        // 1. Half-white / half-black split backdrop aligned to face center & head roll
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(S / 2, S / 2, S / 2, 0, Math.PI * 2);
+        ctx.clip();
+
+        const [wG0x, wG0y] = rotSplitPt(cxM - 76, cyM - 48);
+        const [wG1x, wG1y] = rotSplitPt(cxM - 76, cyM);
+        const whiteGrad = ctx.createRadialGradient(wG0x, wG0y, 18, wG1x, wG1y, S * 0.56);
+        whiteGrad.addColorStop(0, '#ffffff');
+        whiteGrad.addColorStop(0.68, '#f0f3f8');
+        whiteGrad.addColorStop(1, '#cfd6e3');
+        ctx.fillStyle = whiteGrad;
+        ctx.beginPath();
+        const wl0 = rotSplitPt(cxM, -S);
+        const wl1 = rotSplitPt(-S, -S);
+        const wl2 = rotSplitPt(-S, S * 2);
+        const wl3 = rotSplitPt(cxM, S * 2);
+        ctx.moveTo(wl0[0], wl0[1]); ctx.lineTo(wl1[0], wl1[1]); ctx.lineTo(wl2[0], wl2[1]); ctx.lineTo(wl3[0], wl3[1]);
+        ctx.closePath();
+        ctx.fill();
+
+        const [bG0x, bG0y] = rotSplitPt(cxM + 105, cyM - 24);
+        const blackGrad = ctx.createRadialGradient(bG0x, bG0y, 14, bG0x, bG0y, S * 0.55);
+        blackGrad.addColorStop(0, '#0f1218');
+        blackGrad.addColorStop(0.55, '#07080c');
+        blackGrad.addColorStop(1, '#040507');
+        ctx.fillStyle = blackGrad;
+        ctx.beginPath();
+        const br0 = rotSplitPt(cxM, -S);
+        const br1 = rotSplitPt(S * 2, -S);
+        const br2 = rotSplitPt(S * 2, S * 2);
+        const br3 = rotSplitPt(cxM, S * 2);
+        ctx.moveTo(br0[0], br0[1]); ctx.lineTo(br1[0], br1[1]); ctx.lineTo(br2[0], br2[1]); ctx.lineTo(br3[0], br3[1]);
+        ctx.closePath();
+        ctx.fill();
+
+        // Subtle center seam
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.28)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(wl0[0], wl0[1]);
+        ctx.lineTo(wl3[0], wl3[1]);
+        ctx.stroke();
+        ctx.restore();
+
+        // 2. Emotion profiles for left & right eyes
+        const profL = getEmotionProfile(activeMood, false);
+        const profR = getEmotionProfile(activeMood, true);
+        const spreadShift = eyeSpread * lookRelax * 26;
+        const lxM = cxM - 88 - spreadShift;
+        const lyM = cyM - 24;
+        const rxM = cxM + 96 + spreadShift;
+        const ryM = cyM - 28;
+
+        const isClosedL = profL.closedEyes || profL.kind === 'arcs_up' || profL.kind === 'arcs_down' || profL.kind === 'droop_line' || profL.kind === 'wince';
+        const isClosedR = profR.closedEyes || profR.kind === 'arcs_up' || profR.kind === 'arcs_down' || profR.kind === 'droop_line' || profR.kind === 'wince';
+        if (!blink && blinkAmt > 0.01) {
+          if (!isClosedL) {
+            profL.sy *= Math.max(0.08, 1 - blinkAmt * 0.94);
+            profL.sx *= 1 + blinkAmt * 0.06;
+          }
+          if (!isClosedR) {
+            profR.sy *= Math.max(0.08, 1 - blinkAmt * 0.94);
+            profR.sx *= 1 + blinkAmt * 0.06;
+          }
+        }
+
+        // Cheek blush (on white left cheek + subtle glow on black right cheek)
+        const bAlpha = Math.max(profL.blushAlpha || 0, profR.blushAlpha || 0);
+        if (bAlpha > 0.02) {
+          const [blx, bly] = projectMonoPt(lxM - 12, lyM + 58);
+          const radBL = 44 * Math.max(0.85, profL.sx);
+          const bGradL = ctx.createRadialGradient(blx, bly, 4, blx, bly, radBL);
+          bGradL.addColorStop(0, `rgba(255, 118, 152, ${(0.58 * bAlpha).toFixed(3)})`);
+          bGradL.addColorStop(1, 'rgba(255, 118, 152, 0)');
+          ctx.fillStyle = bGradL;
+          ctx.beginPath(); ctx.arc(blx, bly, radBL, 0, Math.PI * 2); ctx.fill();
+
+          const [brx, bry] = projectMonoPt(rxM + 8, ryM + 58);
+          const radBR = 38 * Math.max(0.85, profR.sx);
+          const bGradR = ctx.createRadialGradient(brx, bry, 4, brx, bry, radBR);
+          bGradR.addColorStop(0, `rgba(255, 58, 92, ${(0.30 * bAlpha).toFixed(3)})`);
+          bGradR.addColorStop(1, 'rgba(255, 58, 92, 0)');
+          ctx.fillStyle = bGradR;
+          ctx.beginPath(); ctx.arc(brx, bry, radBR, 0, Math.PI * 2); ctx.fill();
+        }
+
+        // Helper for closed / special eye expressions
+        const drawMonoSpecialEye = (ex, ey, isRight, prof, inkCol) => {
+          const ptM = (prof.morphSy < 0.999 || prof.morphSx !== 1)
+            ? (x, y) => projectMonoPt(ex + (x - ex) * prof.morphSx, ey + (y - ey) * prof.morphSy)
+            : projectMonoPt;
+          const sub = (a, b, n = 6) => {
+            const arr = [];
+            for (let i = 0; i <= n; i++) {
+              const t = i / n;
+              arr.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+            }
+            return arr;
+          };
+          if (prof.kind === 'arcs_down') {
+            ctx.strokeStyle = inkCol;
+            strokePts(sampleArcPts(ex, ey - 10, 40 * prof.sx, Math.PI * 0.14, Math.PI * 0.86, 22), ptM, 11.5);
+            return true;
+          }
+          if (prof.closedEyes) {
+            if (prof.kind === 'arcs_up') {
+              ctx.strokeStyle = inkCol;
+              strokePts(sampleArcPts(ex, ey + 12, 40, Math.PI * 1.12, Math.PI * 1.88, 22), ptM, 12);
+            } else {
+              ctx.fillStyle = inkCol;
+              fillPts(sampleRoundRectPts(ex - 44, ey - 6, 88, 12, 6, 6, 6, 6), projectMonoPt);
+            }
+            if (prof.extra === 'pet_hearts') drawPetHearts(ex, ey, isRight, projectMonoPt);
+            return true;
+          }
+          if (blink) {
+            const bTilt = prof.lidTilt * 0.7;
+            const caB = Math.cos(bTilt), saB = Math.sin(bTilt);
+            const rxB = 44 * Math.max(0.86, prof.sx);
+            const bowSign = Math.abs(prof.lidTilt) > 0.12 ? 0 : 4.5;
+            const bPts = [];
+            for (let i = 0; i <= 14; i++) {
+              const u = -1 + 2 * (i / 14);
+              const lx = u * rxB;
+              const ly = bowSign * (1 - u * u) - 1.5;
+              bPts.push([ex + lx * caB - ly * saB, ey + lx * saB + ly * caB]);
+            }
+            ctx.strokeStyle = inkCol;
+            strokePts(bPts, ptM, 10.5, 'round', 'round');
+            return true;
+          }
+          if (prof.kind === 'arcs_up') {
+            ctx.strokeStyle = inkCol;
+            strokePts(sampleArcPts(ex, ey + 18 + (prof.arcLift || 0), 42, Math.PI * 1.12, Math.PI * 1.88, 22), ptM, 12.5);
+            return true;
+          }
+          if (prof.kind === 'droop_line') {
+            const a = isRight ? -0.24 : 0.24;
+            const ca = Math.cos(a), sa = Math.sin(a);
+            const linePts = [];
+            for (let i = 0; i <= 10; i++) {
+              const lx = -38 + i * 7.6;
+              linePts.push([ex + lx * ca, ey + lx * sa]);
+            }
+            ctx.strokeStyle = inkCol;
+            strokePts(linePts, ptM, 11);
+            return true;
+          }
+          if (prof.kind === 'wince') {
+            const vPts = isRight
+              ? [...sub([ex + 32, ey - 26], [ex - 24, ey]), ...sub([ex - 24, ey], [ex + 32, ey + 26]).slice(1)]
+              : [...sub([ex - 32, ey - 26], [ex + 24, ey]), ...sub([ex + 24, ey], [ex - 32, ey + 26]).slice(1)];
+            ctx.strokeStyle = inkCol;
+            strokePts(vPts, ptM, 12, 'round', 'round');
+            return true;
+          }
+          if (prof.kind === 'glitch_x') {
+            ctx.strokeStyle = inkCol;
+            strokePts(sub([ex - 32, ey - 32], [ex + 32, ey + 32]), ptM, 14, 'round', 'round');
+            strokePts(sub([ex + 32, ey - 32], [ex - 32, ey + 32]), ptM, 14, 'round', 'round');
+            return true;
+          }
+          if (prof.kind === 'spiral') {
+            const spPts = [];
+            const rot = tSec * 6;
+            for (let a = 0; a < Math.PI * 4.8; a += 0.24) {
+              const r = a * 2.9;
+              spPts.push([ex + Math.cos(a + rot) * r, ey + Math.sin(a + rot) * r]);
+            }
+            ctx.strokeStyle = inkCol;
+            strokePts(spPts, ptM, 7.5, 'round', 'round');
+            return true;
+          }
+          if (prof.kind === 'hearts') {
+            ctx.fillStyle = isRight ? '#ff1e2d' : '#e11d48';
+            fillPts(sampleHeartPts(ex, ey + 2, 1.32 * prof.sx), ptM);
+            return true;
+          }
+          if (prof.kind === 'charging_bolts') {
+            const chp = getChargePhase();
+            if (chp.stage !== 'bolts') {
+              const arcC = chp.arcCurve || 0;
+              const rxArc = 40 * prof.sx;
+              const arcPts = [];
+              for (let i = 0; i <= 20; i++) {
+                const u = -1 + 2 * (i / 20);
+                arcPts.push([ex + u * rxArc, ey + arcC * (-4 + 18 * Math.cos(u * Math.PI * 0.5))]);
+              }
+              ctx.strokeStyle = inkCol;
+              strokePts(arcPts, ptM, 12.5 - 1.5 * arcC, 'round', 'round');
+              return true;
+            }
+            const popS = chp.popScale;
+            const pulse = chp.pulse;
+            const rxB = 42 * prof.sx, ryB = 46 * prof.sy * Math.max(0.18, popS);
+            const ePts = [];
+            for (let i = 0; i < 40; i++) {
+              const a = (i / 40) * Math.PI * 2;
+              ePts.push([ex + rxB * Math.cos(a), ey + ryB * Math.sin(a)]);
+            }
+            ctx.fillStyle = inkCol;
+            fillPts(ePts, ptM);
+            if (popS > 0.16) {
+              const s = pulse * (0.34 + 0.52 * smooth01((popS - 0.16) / 0.84));
+              const boltRaw = [[6, -42], [-22, 4], [-2, 4], [-9, 43], [22, -4], [2, -4]];
+              const bPts = [];
+              for (let i = 0; i < boltRaw.length; i++) {
+                const a = boltRaw[i], b = boltRaw[(i + 1) % boltRaw.length];
+                for (let k = 0; k < 4; k++) {
+                  const t = k / 4;
+                  bPts.push([ex + (a[0] + (b[0] - a[0]) * t) * s, ey + (a[1] + (b[1] - a[1]) * t) * s]);
+                }
+              }
+              ctx.fillStyle = '#ffd60a';
+              fillPts(bPts, ptM);
+            }
+            return true;
+          }
+          return false;
+        };
+
+        // 3. Left eye (clean deep black bear eye on white half, no glare)
+        const lGx = lookX * 7 + profL.gazeX * 8;
+        const lGy = lookY * 7 + profL.gazeY * 8;
+        const lEx = lxM + lGx, lEy = lyM + lGy;
+        if (!drawMonoSpecialEye(lEx, lEy, false, profL, '#090a0e')) {
+          const lRx = 38 * profL.sx * profL.springSx;
+          const lRy = 45 * profL.sy * profL.springSy;
+          ctx.fillStyle = '#090a0e';
+          drawRoundedLiddedEllipse(lEx, lEy, lRx, lRy, profL.lidTop, profL.lidBottom, profL.lidTilt, projectMonoPt);
+        }
+        drawDecorations(lxM, lyM, false, profL, projectMonoPt, 45 * profL.sy);
+
+        // 4. Right eye (swept jagged crimson eye with concentric iris rings on black half)
+        const rGx = lookX * 6 + profR.gazeX * 7;
+        const rGy = lookY * 6 + profR.gazeY * 7;
+        const rEx = rxM + rGx, rEy = ryM + rGy;
+        if (eyeGlowMix > 0.01 && !dotMatrixPass) {
+          const [gwX, gwY] = projectMonoPt(rEx, rEy);
+          const gAlphaR = (isClosedR || blink ? 0.18 : 0.34) * eyeGlowMix * (1 - sleepClose * 0.45);
+          lastEyeGlows.push({ x: gwX, y: gwY, rx: 108, ry: 84, rgb: [255, 28, 44], alpha: gAlphaR });
+          drawNeonEyeBackGlow(ctx, gwX, gwY, 108, 84, [255, 28, 44], gAlphaR);
+        }
+        if (!drawMonoSpecialEye(rEx, rEy, true, profR, '#ff1e2d')) {
+          const jW = 76 * profR.sx * profR.springSx;
+          const jH = 56 * profR.sy * profR.springSy * Math.max(0.28, 1 - profR.lidTop * 0.46 - profR.lidBottom * 0.32);
+          const jTilt = profR.lidTilt * 0.35;
+          const caJ = Math.cos(jTilt), saJ = Math.sin(jTilt);
+          const mapJag = (u, v) => {
+            const x0 = u * jW, y0 = v * jH;
+            return [rEx + (x0 * caJ - y0 * saJ), rEy + (x0 * saJ + y0 * caJ)];
+          };
+          const jagPoly = [
+            ...sampleQuadPts(...mapJag(-1.02, 0.38), ...mapJag(-0.56, -0.32), ...mapJag(-0.08, -0.44), 10),
+            ...sampleQuadPts(...mapJag(-0.08, -0.44), ...mapJag(0.02, -0.26), ...mapJag(0.04, -0.06), 6),
+            ...sampleQuadPts(...mapJag(0.04, -0.06), ...mapJag(0.58, -0.24), ...mapJag(1.08, -0.92), 12),
+            ...sampleQuadPts(...mapJag(1.08, -0.92), ...mapJag(0.96, 0.06), ...mapJag(0.76, 0.42), 10),
+            ...sampleQuadPts(...mapJag(0.76, 0.42), ...mapJag(0.62, 0.28), ...mapJag(0.50, 0.14), 6),
+            ...sampleQuadPts(...mapJag(0.50, 0.14), ...mapJag(0.38, 0.36), ...mapJag(0.26, 0.56), 6),
+            ...sampleQuadPts(...mapJag(0.26, 0.56), ...mapJag(0.14, 0.38), ...mapJag(0.02, 0.22), 6),
+            ...sampleQuadPts(...mapJag(0.02, 0.22), ...mapJag(-0.10, 0.36), ...mapJag(-0.24, 0.48), 6),
+            ...sampleQuadPts(...mapJag(-0.24, 0.48), ...mapJag(-0.62, 0.44), ...mapJag(-1.02, 0.38), 10)
+          ];
+          const [jx0, jy0] = projectMonoPt(rEx - 22, rEy);
+          const [jx1, jy1] = projectMonoPt(rEx + 64, rEy - 36);
+          const redGrad = ctx.createLinearGradient(jx0, jy0, jx1, jy1);
+          redGrad.addColorStop(0, '#ff1f2d');
+          redGrad.addColorStop(0.55, '#db0718');
+          redGrad.addColorStop(1, '#99000d');
+          ctx.fillStyle = redGrad;
+          fillPts(jagPoly, projectMonoPt);
+
+          // Concentric glowing cybernetic iris rings clipped inside the jagged red eye
+          ctx.save();
+          ctx.clip();
+          const irisScale = Math.min(profR.sx, profR.sy) * (1 - profR.lidTop * 0.25);
+          const [ixM, iyM] = projectMonoPt(rEx - 5 + lookX * 12, rEy + 2 + lookY * 9);
+          ctx.strokeStyle = 'rgba(105, 0, 14, 0.88)';
+          ctx.lineWidth = 5.4;
+          ctx.beginPath(); ctx.arc(ixM, iyM, Math.max(10, 38 * irisScale), 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = 'rgba(255, 58, 70, 0.82)';
+          ctx.lineWidth = 3.2;
+          ctx.beginPath(); ctx.arc(ixM, iyM, Math.max(7, 29 * irisScale), 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = 'rgba(122, 0, 16, 0.90)';
+          ctx.lineWidth = 3.6;
+          ctx.beginPath(); ctx.arc(ixM, iyM, Math.max(5, 20 * irisScale), 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = '#ff3342';
+          ctx.beginPath(); ctx.arc(ixM, iyM, Math.max(4, 12 * irisScale), 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#ff8088';
+          ctx.beginPath(); ctx.arc(ixM, iyM, Math.max(2, 5.4 * irisScale), 0, Math.PI * 2); ctx.fill();
+          // Crisp white pinpoint highlight on crimson iris
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+          ctx.beginPath(); ctx.arc(ixM - 11 * irisScale, iyM - 7 * irisScale, Math.max(1.8, 3.8 * irisScale), 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+
+          // Crisp crimson edge accent
+          ctx.strokeStyle = 'rgba(255, 56, 70, 0.65)';
+          ctx.lineWidth = 1.6;
+          strokePts([...jagPoly, jagPoly[0]], projectMonoPt, 1.6, 'round', 'round');
+        }
+        drawDecorations(rxM, ryM, true, profR, projectMonoPt, 45 * profR.sy);
+
+        // 5. Bear Muzzle, Nose, Philtrum & Unified Asymmetric Grin
+        const mx = cxM;
+        const my = cyM + 72;
+        const mRx = 82, mRy = 47;
+        const muzPoly = [];
+        for (let i = 0; i < 48; i++) {
+          const a = (i / 48) * Math.PI * 2;
+          muzPoly.push([mx + mRx * Math.cos(a), my + mRy * Math.sin(a)]);
+        }
+        const [mzX0, mzY0] = projectMonoPt(mx, my - 14);
+        const [mzX1, mzY1] = projectMonoPt(mx, my + 12);
+        const muzGrad = ctx.createRadialGradient(mzX0, mzY0, 12, mzX1, mzY1, mRx * 1.15);
+        muzGrad.addColorStop(0, '#ffffff');
+        muzGrad.addColorStop(0.75, '#f6f8fc');
+        muzGrad.addColorStop(1, '#dce2ec');
+        ctx.fillStyle = muzGrad;
+        fillPts(muzPoly, projectMonoPt);
+        ctx.strokeStyle = '#07080b';
+        strokePts([...muzPoly, muzPoly[0]], projectMonoPt, 4.2, 'round', 'round');
+
+        // Emotion-aware bear mouth (single continuous crescent split cleanly at centerline)
+        const isSadM = ['sad', 'crying', 'disappointed', 'guilty', 'dismayed', 'bored', 'sleepy', 'exhausted', 'sick'].includes(activeMood);
+        const isSurpM = ['surprised', 'shocked', 'afraid'].includes(activeMood);
+        if (isSadM) {
+          ctx.strokeStyle = '#07080b';
+          const frownPts = sampleQuadPts(mx - 28, my + 24, mx, my + 6, mx + 28, my + 24, 14);
+          strokePts(frownPts, projectMonoPt, 4.4, 'round', 'round');
+        } else if (isSurpM) {
+          const oPts = [];
+          for (let i = 0; i < 28; i++) {
+            const a = (i / 28) * Math.PI * 2;
+            oPts.push([mx + 14 * Math.cos(a), my + 20 + 16 * Math.sin(a)]);
+          }
+          ctx.fillStyle = '#090a0e';
+          fillPts(oPts, projectMonoPt);
+          ctx.strokeStyle = '#07080b';
+          strokePts([...oPts, oPts[0]], projectMonoPt, 3.6, 'round', 'round');
+        } else {
+          const grinBoost = ['laughing', 'joyful', 'angry', 'furious', 'amazed'].includes(activeMood) ? 1.12 : 1.0;
+          const tipX = mx + 128;
+          const tipY = my - 28 * grinBoost;
+          const smileTopL = [mx - 44, my + 8, mx - 22, my + 15, mx, my + 14];
+          const smileTopR = [mx, my + 14, mx + 62, my + 12, tipX, tipY];
+          const smileBotR = [tipX, tipY, mx + 92, my + 35, mx, my + 36];
+          const smileBotL = [mx, my + 36, mx - 30, my + 36, mx - 44, my + 8];
+          const smilePoly = [
+            ...sampleQuadPts(...smileTopL, 10),
+            ...sampleQuadPts(...smileTopR, 16),
+            ...sampleQuadPts(...smileBotR, 16),
+            ...sampleQuadPts(...smileBotL, 10)
+          ];
+          const evalQuad = (x0, y0, cx1, cy1, x1, y1, t) => {
+            const mt = 1 - t;
+            return [mt * mt * x0 + 2 * mt * t * cx1 + t * t * x1, mt * mt * y0 + 2 * mt * t * cy1 + t * t * y1];
+          };
+          ctx.fillStyle = '#ffffff';
+          fillPts(smilePoly, projectMonoPt);
+          ctx.save();
+          ctx.clip();
+          // Fill left half cleanly with dark open mouth pocket
+          ctx.fillStyle = '#07080b';
+          fillPts([[mx - 90, my - 40], [mx, my - 40], [mx, my + 64], [mx - 90, my + 64]], projectMonoPt);
+          // Draw 4 crisp vertical tooth dividers inside the white right half
+          ctx.strokeStyle = '#07080b';
+          for (const tU of [0.20, 0.40, 0.60, 0.80]) {
+            const pT = evalQuad(...smileTopR, tU);
+            const pB = evalQuad(mx, my + 36, mx + 92, my + 35, tipX, tipY, tU);
+            strokePts([
+              [pT[0] - 2, pT[1] - 5],
+              [pB[0] + 2, pB[1] + 5]
+            ], projectMonoPt, 3.4, 'round', 'round');
+          }
+          ctx.restore();
+          // Crisp single outer outline around the whole continuous smile
+          ctx.strokeStyle = '#07080b';
+          strokePts([...smilePoly, smilePoly[0]], projectMonoPt, 4.2, 'round', 'round');
+        }
+
+        // Rounded triangular black nose & vertical philtrum
+        const nosePoly = [
+          ...sampleQuadPts(mx - 19, my - 21, mx, my - 27, mx + 19, my - 21, 10),
+          ...sampleQuadPts(mx + 19, my - 21, mx + 16, my - 6, mx, my - 3, 8),
+          ...sampleQuadPts(mx, my - 3, mx - 16, my - 6, mx - 19, my - 21, 8)
+        ];
+        ctx.fillStyle = '#07080b';
+        fillPts(nosePoly, projectMonoPt);
+        // Subtle nose sheen
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+        strokePts(sampleQuadPts(mx - 9, my - 20, mx, my - 23, mx + 8, my - 20, 6), projectMonoPt, 2.4, 'round', 'round');
+        // Philtrum
+        ctx.strokeStyle = '#07080b';
+        strokePts([[mx, my - 5], [mx, my + 14]], projectMonoPt, 4.0, 'round', 'round');
+
+        ctx.restore();
+      };
+      drawMonokumaFace();
+    }
 
     // Extra emotion overlays adapted around Pip's big eyes and circular bezel
     const extraType = getEmotionProfile(activeMood, true).extra;
@@ -5654,9 +6129,15 @@ function createJsFallbackPip() {
             if (r && typeof syncOsSettingFromUi === 'function') {
               const os = getOsSettings();
               if (r.id === 'theme') {
-                const nextT = st.theme === 1 ? 3 : st.theme === 3 ? 4 : 1;
+                const nextT = st.theme === 1 ? 3 : st.theme === 3 ? 4 : st.theme === 4 ? 5 : 1;
                 st.theme = nextT;
                 syncOsSettingFromUi({ theme: nextT });
+                if (nextT === 5 && eyeShape !== 'monokuma') {
+                  eyeShape = 'monokuma';
+                  store.set('keypet.eyeShape', 'monokuma');
+                  syncEyeUi();
+                  notifyParentSync({ eyeShape: 'monokuma' });
+                }
               } else if (r.id === 'uiColor') {
                 const curIdx = UI_COLORS.findIndex(c => c.toLowerCase() === String(os.uiColor || '#ff5a1f').toLowerCase());
                 const nextCol = UI_COLORS[(curIdx + 1) % UI_COLORS.length];
@@ -6585,6 +7066,8 @@ function createJsFallbackPip() {
         eyeShapeMorph = 1;
         retroMix = wantShape === 'retro' ? 1 : 0;
         retroMixV = 0;
+        monoMix = wantShape === 'monokuma' ? 1 : 0;
+        monoMixV = 0;
         eyeGlowMix = curEyeStyleNow.glow !== false ? 1 : 0;
         eyeGlowMixV = 0;
         const initP = (curEyeStyleNow.emotionPupils !== false && !curEyeStyleNow.autoPupil)
@@ -6631,6 +7114,7 @@ function createJsFallbackPip() {
         }
       }
       [retroMix, retroMixV] = smoothDamp(retroMix, retroMixV, targetEyeShape === 'retro' ? 1 : 0, 0.16, dt);
+      [monoMix, monoMixV] = smoothDamp(monoMix, monoMixV, targetEyeShape === 'monokuma' ? 1 : 0, 0.16, dt);
       [eyeShapeSx, eyeShapeSxV] = springStep(eyeShapeSx, eyeShapeSxV, 1, 4.8, 0.42, dt);
       [eyeShapeSy, eyeShapeSyV] = springStep(eyeShapeSy, eyeShapeSyV, 1, 4.8, 0.42, dt);
       [eyeGlowMix, eyeGlowMixV] = smoothDamp(eyeGlowMix, eyeGlowMixV, curEyeStyleNow.glow !== false ? 1 : 0, 0.18, dt);
@@ -6913,13 +7397,15 @@ function createJsFallbackPip() {
 }
 
 let M;
-try {
-  const { default: createPip } = await import('./pip.js' + bust);
-  M = await createPip({ locateFile: p => p + bust });
-} catch (err) {
-  console.warn('WASM simulator not built, running JS simulation engine:', err);
-  M = createJsFallbackPip();
+if (!window.__N1X_STANDALONE_EXPORT__) {
+  try {
+    const { default: createPip } = await import('./pip.js' + bust);
+    M = await createPip({ locateFile: p => p + bust });
+  } catch (err) {
+    console.warn('WASM simulator not built, running JS simulation engine:', err);
+  }
 }
+if (!M) M = createJsFallbackPip();
 M._sim_init((Math.random() * 2 ** 31) >>> 0);
 
 /* ---------- the pet: a wall clock (with fast-forward) and persistence in localStorage ---------- */
@@ -6943,6 +7429,17 @@ if (saved) {
   }
 }
 M._sim_time(simNow(), TZ); // catches up whatever happened while the tab was closed
+{
+  const rt = window.__N1X_EXPORT_META__ && window.__N1X_EXPORT_META__.runtime;
+  const savedMenu = store.get('keypet.menuStyle');
+  const menuVal = savedMenu !== null ? Number(savedMenu) : (rt && typeof rt.menuStyle === 'number' ? rt.menuStyle : null);
+  if (menuVal !== null && Number.isFinite(menuVal)) M._sim_set_menu_style(Math.max(0, Math.min(2, Math.round(menuVal))));
+  const savedVol = store.get('keypet.simVolume');
+  const volVal = savedVol !== null ? Number(savedVol) : (rt && typeof rt.volume === 'number' ? rt.volume : null);
+  if (volVal !== null && Number.isFinite(volVal)) M._sim_volume(Math.max(0, Math.min(1, volVal)));
+  const chgVal = rt && typeof rt.charging === 'boolean' ? rt.charging : (store.get('keypet.simCharging') === '1');
+  if (chgVal && M._sim_charging) M._sim_charging(true);
+}
 function savePet() {
   const n = M._sim_pet_save(), p = M._sim_pet_buf();
   if (M._isJsFallback) {
@@ -6951,6 +7448,9 @@ function savePet() {
     store.set('keypet.pet', btoa(String.fromCharCode(...M.HEAPU8.subarray(p, p + n))));
   }
   store.set('keypet.clockOffset', String(clockOffset));
+  store.set('keypet.menuStyle', String(M._sim_menu_style()));
+  store.set('keypet.simVolume', String(M._sim_get_volume()));
+  if (M._sim_is_charging) store.set('keypet.simCharging', M._sim_is_charging() ? '1' : '0');
 }
 setInterval(savePet, 3000);
 addEventListener('pagehide', savePet);
@@ -7248,15 +7748,28 @@ document.getElementById('boot').onclick = () => pressButton(buttons[1]);
 const styleBtn = document.getElementById('menustyle');
 const MENU_STYLES = ['Меню: соты', 'Меню: карусель', 'Меню: список'];
 const showStyle = () => { styleBtn.textContent = MENU_STYLES[M._sim_menu_style()]; };
-styleBtn.onclick = () => { M._sim_set_menu_style((M._sim_menu_style() + 1) % 3); showStyle(); };
+styleBtn.onclick = () => {
+  const next = (M._sim_menu_style() + 1) % 3;
+  M._sim_set_menu_style(next);
+  store.set('keypet.menuStyle', String(next));
+  showStyle();
+};
 showStyle();
-const THEMES = [[1, 'Приборка'], [3, 'Диагностика'], [4, 'Nothing OS']];
+const THEMES = [[1, 'Приборка'], [3, 'Диагностика'], [4, 'Nothing OS'], [5, 'Монокума']];
 const themesEl = document.getElementById('themes');
 const showTheme = () => { [...themesEl.children].forEach((b, k) => b.classList.toggle('on', THEMES[k][0] === M._sim_theme())); showStyle(); };
 THEMES.forEach(([i, name]) => {
   const b = document.createElement('button');
   b.textContent = name;
-  b.onclick = () => { syncOsSettingFromUi({ theme: i }); };
+  b.onclick = () => {
+    syncOsSettingFromUi({ theme: i });
+    if (i === 5 && eyeShape !== 'monokuma') {
+      eyeShape = 'monokuma';
+      store.set('keypet.eyeShape', 'monokuma');
+      syncEyeUi();
+      notifyParentSync({ eyeShape: 'monokuma' });
+    }
+  };
   themesEl.append(b);
 });
 
@@ -7307,7 +7820,7 @@ function readOsSettingsFromStorage() {
   const t = num('keypet.theme', 1);
   const uiRaw = store.get('keypet.uiColor');
   return {
-    theme: [1, 3, 4].includes(t) ? t : 1,
+    theme: [1, 3, 4, 5].includes(t) ? t : 1,
     uiColor: /^#[0-9a-f]{6}$/i.test(uiRaw || '') ? uiRaw : '#ff5a1f',
     power: [15, 30, 60, 120, 300, 0].includes(num('keypet.power', 30)) ? num('keypet.power', 30) : 30,
     bright: Math.max(10, Math.min(100, num('keypet.bright', 80))),
@@ -7327,7 +7840,7 @@ function notifyParentSync(payload) {
 }
 function applyOsSettings(next, broadcastToParent = false) {
   osSettings = {
-    theme: [1, 3, 4].includes(Number(next.theme)) ? Number(next.theme) : osSettings.theme,
+    theme: [1, 3, 4, 5].includes(Number(next.theme)) ? Number(next.theme) : osSettings.theme,
     uiColor: /^#[0-9a-f]{6}$/i.test(next.uiColor || '') ? next.uiColor : osSettings.uiColor,
     power: [15, 30, 60, 120, 300, 0].includes(Number(next.power)) ? Number(next.power) : osSettings.power,
     bright: Math.max(10, Math.min(100, Number(next.bright ?? osSettings.bright) || 80)),
@@ -7374,10 +7887,11 @@ applyOsSettings(osSettings, false);
 const EYE_SHAPES = [
   ['default', 'Обычные'],
   ['retro', 'Точки'],
-  ['stars', 'Звёздочки']
+  ['stars', 'Звёздочки'],
+  ['monokuma', 'Монокума']
 ];
 const VALID_EYE_SHAPES = new Set(EYE_SHAPES.map(x => x[0]));
-const normalizeEyeShape = s => VALID_EYE_SHAPES.has(s) ? s : 'default';
+const normalizeEyeShape = s => VALID_EYE_SHAPES.has(s) ? s : 'monokuma';
 const PUPIL_STYLES = [
   ['default', 'Обычные'],
   ['slit', 'Кошачьи'],
@@ -7389,7 +7903,7 @@ const VALID_PUPIL_STYLES = new Set(PUPIL_STYLES.map(x => x[0]));
 const normalizePupilStyle = s => VALID_PUPIL_STYLES.has(s) ? s : 'default';
 const EYE_COLORS = ['#ffffff', '#6ee7d2', '#ff5a1f', '#ff5f87', '#ffd60a', '#34c759', '#bf5af2'];
 const PUPIL_COLORS = ['#050609', '#1e293b', '#ff5a1f', '#34c759', '#38bdf8', '#bf5af2', '#ff375f'];
-let eyeShape = normalizeEyeShape(store.get('keypet.eyeShape') || 'default');
+let eyeShape = normalizeEyeShape(store.get('keypet.eyeShape') || 'monokuma');
 let pupilStyle = normalizePupilStyle(store.get('keypet.pupilStyle') || 'default');
 let autoPupilStyle = store.get('keypet.autoPupilStyle') === '1';
 let emotionPupilStyle = store.get('keypet.emotionPupils') !== '0';
@@ -7849,11 +8363,212 @@ addEventListener('message', e => {
     syncPupilIntervalUi();
     if (typeof window._pipScheduleAutoPupil === 'function') window._pipScheduleAutoPupil(false);
   }
+  if (e.data && e.data.type === 'pip-flush-pet') {
+    savePet();
+  }
+  if (e.data && e.data.type === 'pip-export-os-html') {
+    exportSimOsHtml();
+  }
+  if (e.data && e.data.type === 'pip-export-os-json') {
+    exportSimOsJson();
+  }
 });
 syncEyeUi();
 syncMoodIntervalUi();
 syncLookIntervalUi();
 syncPupilIntervalUi();
+
+/* ---------- 3D Simulator OS Export / Import ---------- */
+function collectSimOsSnapshot() {
+  savePet();
+  const storage = {};
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith('keypet.')) storage[k] = localStorage.getItem(k);
+    }
+  } catch {}
+  let statusObj = null;
+  try { statusObj = JSON.parse(M.UTF8ToString(M._sim_status())); } catch {}
+  return {
+    format: 'n1x-3d-os-snapshot',
+    version: 1,
+    engine: M._isJsFallback ? 'js-sim' : 'wasm-sim',
+    exportedAt: new Date().toISOString(),
+    storage,
+    runtime: {
+      menuStyle: M._sim_menu_style(),
+      volume: M._sim_get_volume(),
+      charging: !!(M._sim_is_charging && M._sim_is_charging()),
+      clockOffset,
+      status: statusObj
+    }
+  };
+}
+
+function triggerFileDownload(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = Object.assign(document.createElement('a'), { href: url, download: filename });
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+function setExportNote(msg) {
+  const el = document.getElementById('exportSimNote');
+  if (el) el.textContent = msg;
+}
+
+async function exportSimOsHtml() {
+  const snap = collectSimOsSnapshot();
+  const dateTag = snap.exportedAt.slice(0, 10);
+  const filename = `n1x-os-3d-${dateTag}.html`;
+  setExportNote('Собираю автономный файл ОС 3D-эмулятора...');
+  try {
+    const res = await fetch('/api/export-sim-os', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(snap)
+    });
+    if (res.ok) {
+      const blob = await res.blob();
+      triggerFileDownload(blob, filename);
+      setExportNote(`Экспортировано: ${filename} (тема, Монокума, настройки и питомец внутри).`);
+      return;
+    }
+  } catch {}
+  try {
+    const srcRes = await fetch(location.pathname || './');
+    let html = await srcRes.text();
+    const safeJson = JSON.stringify({
+      seedId: `__n1x_export_seed_${Date.now()}`,
+      exportedAt: snap.exportedAt,
+      storage: snap.storage,
+      runtime: snap.runtime
+    }).replace(/</g, '\\u003c');
+    const openTag = '<' + 'script>';
+    const closeTag = '<' + '/script>';
+    const importMapTag = '<' + 'script type="importmap">';
+    const injectScript =
+      openTag + '\n' +
+      '(function(){\n' +
+      '  window.__N1X_STANDALONE_EXPORT__ = true;\n' +
+      '  var boot = ' + safeJson + ';\n' +
+      '  window.__N1X_EXPORT_META__ = boot;\n' +
+      '  try {\n' +
+      '    if (!localStorage.getItem(boot.seedId)) {\n' +
+      '      var st = boot.storage || {};\n' +
+      '      Object.keys(st).forEach(function(k){\n' +
+      '        if (k.indexOf("keypet.") === 0 && st[k] !== null && st[k] !== undefined) localStorage.setItem(k, String(st[k]));\n' +
+      '      });\n' +
+      '      localStorage.setItem(boot.seedId, "1");\n' +
+      '    }\n' +
+      '  } catch (e) {}\n' +
+      '})();\n' +
+      closeTag + '\n';
+    html = html.includes(importMapTag)
+      ? html.replace(importMapTag, injectScript + importMapTag)
+      : html.replace('<' + '/body>', injectScript + '<' + '/body>');
+    triggerFileDownload(new Blob([html], { type: 'text/html;charset=utf-8' }), filename);
+    setExportNote(`Экспортировано локально: ${filename}.`);
+  } catch (err) {
+    setExportNote('Не удалось экспортировать HTML: ' + (err.message || err));
+  }
+}
+
+function exportSimOsJson() {
+  const snap = collectSimOsSnapshot();
+  const dateTag = snap.exportedAt.slice(0, 10);
+  const filename = `n1x-os-state-${dateTag}.json`;
+  triggerFileDownload(new Blob([JSON.stringify(snap, null, 2) + '\n'], { type: 'application/json' }), filename);
+  setExportNote(`Снимок ОС сохранён: ${filename}.`);
+}
+
+function applySimOsSnapshot(snap) {
+  if (!snap || typeof snap !== 'object' || !snap.storage || typeof snap.storage !== 'object') {
+    throw new Error('Неверный формат файла снимка ОС');
+  }
+  for (const [k, v] of Object.entries(snap.storage)) {
+    if (typeof k === 'string' && k.startsWith('keypet.') && v !== null && v !== undefined) {
+      store.set(k, String(v));
+    }
+  }
+  if (typeof snap.storage['keypet.clockOffset'] === 'string') {
+    clockOffset = +(snap.storage['keypet.clockOffset'] || 0) || 0;
+  }
+  const savedPet = snap.storage[petKey];
+  if (savedPet) {
+    if (M._isJsFallback) {
+      const enc = new TextEncoder().encode(savedPet);
+      M.HEAPU8.set(enc.slice(0, 512), 0);
+      M._sim_pet_restore(Math.min(enc.length, 512));
+    } else {
+      const bytes = Uint8Array.from(atob(savedPet), c => c.charCodeAt(0));
+      M.HEAPU8.set(bytes, M._sim_pet_buf());
+      M._sim_pet_restore(bytes.length);
+    }
+    M._sim_time(simNow(), TZ);
+  }
+  eyeShape = normalizeEyeShape(store.get('keypet.eyeShape') || 'monokuma');
+  pupilStyle = normalizePupilStyle(store.get('keypet.pupilStyle') || 'default');
+  autoPupilStyle = store.get('keypet.autoPupilStyle') === '1';
+  emotionPupilStyle = store.get('keypet.emotionPupils') !== '0';
+  eyeColor = store.get('keypet.eyeColor') || '#ffffff';
+  pupilColor = /^#[0-9a-f]{6}$/i.test(store.get('keypet.pupilColor') || '') ? store.get('keypet.pupilColor') : '#050609';
+  eyeGlow = store.get('keypet.eyeGlow') !== '0';
+  moodIntervalSec = Math.max(1, Math.min(30, Number(store.get('keypet.moodIntervalSec')) || 5));
+  lookIntervalSec = Math.max(1, Math.min(30, Number(store.get('keypet.lookIntervalSec')) || 2));
+  pupilIntervalSec = Math.max(1, Math.min(30, Number(store.get('keypet.pupilIntervalSec')) || 8));
+  moodRandom = store.get('keypet.moodRandom') === '1';
+  lookRandom = store.get('keypet.lookRandom') === '1';
+  pupilRandom = store.get('keypet.pupilRandom') === '1';
+  badgeData = readBadgeFromStorage();
+  clockCfg = readClockCfgFromStorage();
+  applyOsSettings(readOsSettingsFromStorage(), true);
+  if (snap.runtime && typeof snap.runtime.menuStyle === 'number') {
+    M._sim_set_menu_style(Math.max(0, Math.min(2, Math.round(snap.runtime.menuStyle))));
+    store.set('keypet.menuStyle', String(M._sim_menu_style()));
+  }
+  if (snap.runtime && typeof snap.runtime.volume === 'number') {
+    M._sim_volume(Math.max(0, Math.min(1, snap.runtime.volume)));
+  }
+  if (snap.runtime && typeof snap.runtime.charging === 'boolean' && M._sim_charging) {
+    M._sim_charging(snap.runtime.charging);
+    batteryData.charging = snap.runtime.charging;
+  }
+  showStyle();
+  syncEyeUi();
+  syncMoodIntervalUi();
+  syncLookIntervalUi();
+  syncPupilIntervalUi();
+  notifyParentSync({
+    eyeShape, eyeColor, pupilColor, pupilStyle, autoPupilStyle, emotionPupils: emotionPupilStyle, eyeGlow,
+    moodIntervalSec, lookIntervalSec, pupilIntervalSec, moodRandom, lookRandom, pupilRandom, clockCfg
+  });
+}
+
+const exportSimHtmlBtn = document.getElementById('exportSimHtml');
+const exportSimJsonBtn = document.getElementById('exportSimJson');
+const importSimJsonBtn = document.getElementById('importSimJson');
+const importSimFileEl = document.getElementById('importSimFile');
+if (exportSimHtmlBtn) exportSimHtmlBtn.onclick = exportSimOsHtml;
+if (exportSimJsonBtn) exportSimJsonBtn.onclick = exportSimOsJson;
+if (importSimJsonBtn && importSimFileEl) {
+  importSimJsonBtn.onclick = () => importSimFileEl.click();
+  importSimFileEl.onchange = async e => {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    try {
+      const snap = JSON.parse(await f.text());
+      applySimOsSnapshot(snap);
+      setExportNote(`Снимок «${f.name}» успешно применён к 3D-эмулятору.`);
+    } catch (err) {
+      setExportNote('Ошибка импорта: ' + (err.message || err));
+    }
+  };
+}
 
 document.querySelectorAll('#phone button, #host button').forEach((b) => (b.onclick = () => M._sim_phone(b.dataset.k.charCodeAt(0), +b.dataset.a)));
 const phoneLog = document.getElementById('phonelog');

@@ -37,16 +37,14 @@ a{color:var(--acc)}
 body:not(.linked) .eyes:not(.surprised):not(.springing) i{height:8px;opacity:.55;transform:translateY(10px);animation:none}
 .eyes.surprised i{opacity:1;height:46px;border-radius:16px}
 .screen.monokuma{background:linear-gradient(90deg,#f5f6f9 50%,#07080b 50%)}
-.screen.monokuma .eyes{gap:24%;width:66%;justify-content:space-between;transform:translateY(-11%)}
-.screen.monokuma .eyes i:first-child{width:24%;aspect-ratio:1/1.15;height:auto;border-radius:50%;background:#090a0e;box-shadow:inset 4px 5px 0 -2px rgba(255,255,255,.35)}
-.screen.monokuma .eyes i:last-child{width:38%;aspect-ratio:1.22/1;height:auto;border-radius:0;background:radial-gradient(circle at 38% 54%,#ff3846 0 18%,#9a0011 22% 32%,#ff1e2d 36% 48%,#7d000e 53% 65%,#ff202f 68% 100%);clip-path:polygon(0% 72%,18% 36%,38% 24%,54% 46%,100% 4%,82% 72%,62% 78%,50% 60%,34% 78%);filter:drop-shadow(0 0 8px rgba(255,30,45,.75))}
+.screen.monokuma .eyes{gap:16%;width:74%;justify-content:space-between;transform:translateY(-15%)}
+.screen.monokuma .eyes i:first-child{width:30%;aspect-ratio:1/1.16;height:auto;border-radius:50%;background:#090a0e;box-shadow:none}
+.screen.monokuma .eyes i:last-child{width:48%;aspect-ratio:1.22/1;height:auto;border-radius:0;background:radial-gradient(circle at 38% 54%,#ff3846 0 18%,#9a0011 22% 32%,#ff1e2d 36% 48%,#7d000e 53% 65%,#ff202f 68% 100%);clip-path:polygon(0% 72%,18% 36%,38% 24%,54% 46%,100% 4%,82% 72%,62% 78%,50% 60%,34% 78%);filter:drop-shadow(0 0 8px rgba(255,30,45,.75))}
 body:not(.linked) .screen.monokuma .eyes:not(.surprised):not(.springing) i:first-child{height:6px;aspect-ratio:auto;border-radius:4px;opacity:.75;transform:translateY(8px)}
 body:not(.linked) .screen.monokuma .eyes:not(.surprised):not(.springing) i:last-child{height:6px;aspect-ratio:auto;clip-path:none;border-radius:4px;background:#ff1e2d;opacity:.85;transform:translateY(8px)}
-.screen .mono-muzzle{display:none;position:absolute;left:50%;bottom:16%;width:42%;height:26%;transform:translateX(-50%);background:#f8f9fc;border:2.5px solid #07080b;border-radius:50%;z-index:2;pointer-events:none}
+.screen .mono-muzzle{display:none;position:absolute;inset:0;z-index:2;pointer-events:none}
 .screen.monokuma .mono-muzzle{display:block}
-.screen .mono-muzzle::before{content:"";position:absolute;left:50%;top:16%;width:24%;height:28%;transform:translateX(-50%);background:#07080b;border-radius:40% 40% 65% 65%}
-.screen .mono-muzzle::after{content:"";position:absolute;left:50%;top:42%;width:2.5px;height:24%;transform:translateX(-50%);background:#07080b}
-.screen .mono-muzzle i{position:absolute;left:48%;top:50%;width:105%;height:34%;border-bottom:3px solid #07080b;border-right:3px solid #07080b;border-radius:0 0 60% 20%;background:linear-gradient(90deg,transparent 0 28%,#fff 28% 100%);transform:rotate(-11deg)}
+.screen .mono-muzzle svg{width:100%;height:100%;display:block}
 @keyframes blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.08)}}
 .status{display:flex;gap:8px;align-items:center;font-weight:600}
 .dot{width:10px;height:10px;border-radius:50%;background:var(--bad);flex:none}
@@ -151,7 +149,7 @@ details p{margin:8px 0 0}
     <div class="brand"><h1>n1x</h1><span>панель брелока</span></div>
 
     <div class="device">
-      <div class="screen" id="pipScreen" title="Нажми для эмоции удивления" aria-hidden="true"><canvas class="eye-fx" id="eyeFxCanvas"></canvas><div class="eyes" id="pipEyes"><i></i><i></i></div><div class="mono-muzzle" aria-hidden="true"><i></i></div></div>
+      <div class="screen" id="pipScreen" title="Нажми для эмоции удивления" aria-hidden="true"><canvas class="eye-fx" id="eyeFxCanvas"></canvas><div class="eyes" id="pipEyes"><i></i><i></i></div><div class="mono-muzzle" aria-hidden="true"><svg viewBox="0 0 180 180" fill="none"><ellipse cx="90" cy="120" rx="35" ry="21" fill="#f8f9fc" stroke="#07080b" stroke-width="2.6"/><defs><clipPath id="monoRailSmile"><path d="M72 123 Q81 127 90 126 Q118 125 144 105 Q128 136 90 137 Q77 137 72 123 Z"/></clipPath></defs><path d="M72 123 Q81 127 90 126 Q118 125 144 105 Q128 136 90 137 Q77 137 72 123 Z" fill="#ffffff"/><g clip-path="url(#monoRailSmile)"><rect x="50" y="96" width="40" height="48" fill="#07080b"/><g stroke="#07080b" stroke-width="1.9" stroke-linecap="round"><line x1="101" y1="122" x2="103" y2="139"/><line x1="112" y1="119" x2="115" y2="136"/><line x1="123" y1="114" x2="126" y2="131"/><line x1="134" y1="108" x2="137" y2="122"/></g></g><path d="M72 123 Q81 127 90 126 Q118 125 144 105 Q128 136 90 137 Q77 137 72 123 Z" fill="none" stroke="#07080b" stroke-width="2.4" stroke-linejoin="round"/><path d="M81 110 Q90 107 99 110 Q97 117 90 118.5 Q83 117 81 110 Z" fill="#07080b"/><line x1="90" y1="117" x2="90" y2="126" stroke="#07080b" stroke-width="2.4" stroke-linecap="round"/></svg></div></div>
       <div class="status"><span class="dot"></span><span id="state">Не подключён</span></div>
       <dl class="facts">
         <dt>Настроение</dt><dd id="mood">—</dd>
@@ -186,7 +184,11 @@ details p{margin:8px 0 0}
           <h2>3D-симулятор n1x</h2>
           <p>Крути корпус мышкой, нажимай на экран и боковые кнопки.</p>
         </div>
-        <a href="/simulator/" target="_blank" rel="noopener"><button type="button">Открыть во весь экран</button></a>
+        <div class="row" style="gap:8px;flex-wrap:wrap">
+          <button type="button" class="main" id="simExportOsHtml">Экспортировать ОС (.html)</button>
+          <button type="button" id="simExportOsJson">Снимок ОС (.json)</button>
+          <a href="/simulator/" target="_blank" rel="noopener"><button type="button">Открыть во весь экран</button></a>
+        </div>
       </div>
       <iframe id="simFrame" title="KeyPet 3D Simulator" style="width:100%;height:76vh;min-height:620px;border:1px solid var(--line);border-radius:16px;background:#000000;"></iframe>
     </section>
@@ -443,6 +445,11 @@ details p{margin:8px 0 0}
         <p id="fwinfo"></p>
       </div></div>
       <div class="cards">
+        <div class="notice wide" style="margin:0">
+          <b>Можно ли сейчас прошить то, что в 3D-эмуляторе?</b><br>
+          Сейчас — <b>нет</b>. В 3D-эмуляторе работает браузерная JS-версия ОС (глаза и тема Монокумы, Nothing OS, кастомные цвета и зрачки).
+          На реальный брелок ESP32-S3 кнопкой «Прошить» записывается скомпилированная <b>C/LVGL-прошивка v1.1.0</b>. Чтобы стили из 3D-эмулятора работали на физическом брелоке, их нужно перенести в C-код (<code>ui/</code>) и собрать через ESP-IDF.
+        </div>
         <ol class="steps wide">
           <li><b>Подключи кабель</b><span class="muted">USB-C, который передаёт данные, а не «только зарядка».</span></li>
           <li><b>Нажми «Прошить»</b><span class="muted">и выбери в списке <b>USB JTAG/serial</b>.</span></li>
@@ -450,7 +457,10 @@ details p{margin:8px 0 0}
         </ol>
         <div class="card wide">
           <div class="flashbox">
-            <button class="main" id="flash">Прошить</button>
+            <div class="row" style="gap:8px;flex-wrap:wrap">
+              <button class="main" id="flash">Прошить</button>
+              <button type="button" id="downloadFwBin">Скачать заводскую прошивку (.bin)</button>
+            </div>
             <div><div class="bar"><i id="prog"></i></div><p id="flashState" class="muted" style="margin-top:8px">Питомец, настройки и подключённый iPhone при обновлении сохраняются.</p></div>
           </div>
           <details class="muted"><summary>Не получается?</summary>
@@ -852,10 +862,10 @@ const EYE_PRESETS = ['#ffffff', '#6ee7d2', '#ff5a1f', '#ff5f87', '#ffd60a', '#34
 const PUPIL_PRESETS = ['#050609', '#1e293b', '#ff5a1f', '#34c759', '#38bdf8', '#bf5af2', '#ff375f'];
 const UI_PRESETS = ['#ff5a1f', '#38bdf8', '#34c759', '#bf5af2', '#ff375f', '#ffd60a', '#ffffff'];
 const VALID_EYE_SHAPES = new Set(['default', 'retro', 'stars', 'monokuma']);
-const normalizeEyeShape = s => VALID_EYE_SHAPES.has(s) ? s : 'default';
+const normalizeEyeShape = s => VALID_EYE_SHAPES.has(s) ? s : 'monokuma';
 const VALID_PUPIL_STYLES = new Set(['default', 'slit', 'star', 'heart', 'spark']);
 const normalizePupilStyle = s => VALID_PUPIL_STYLES.has(s) ? s : 'default';
-let curEyeShape = normalizeEyeShape(localStorage.getItem('keypet.eyeShape') || 'default');
+let curEyeShape = normalizeEyeShape(localStorage.getItem('keypet.eyeShape') || 'monokuma');
 let curPupilStyle = normalizePupilStyle(localStorage.getItem('keypet.pupilStyle') || 'default');
 let curAutoPupilStyle = localStorage.getItem('keypet.autoPupilStyle') === '1';
 let curEmotionPupils = localStorage.getItem('keypet.emotionPupils') !== '0';
@@ -1197,27 +1207,23 @@ function renderEyePreviewFrame() {
   if (mMix > 0.008) {
     ctx.save();
     ctx.globalAlpha = mMix;
-    // Left black bear eye
-    const lx = W / 2 - 32, ly = H / 2 - 12;
+    // Left black bear eye (bigger, pure solid black, no glare)
+    const lx = W / 2 - 36, ly = H / 2 - 16;
     ctx.fillStyle = '#090a0e';
     ctx.beginPath();
-    ctx.ellipse(lx, ly, 12.5 * sx, 14.5 * sy, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.88)';
-    ctx.beginPath();
-    ctx.ellipse(lx - 3.5, ly - 4.5, 2.5, 3.2, -0.35, 0, Math.PI * 2);
+    ctx.ellipse(lx, ly, 17.5 * sx, 20.5 * sy, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Right crimson jagged eye + glow
-    const rxC = W / 2 + 33, ryC = H / 2 - 14;
+    // Right crimson jagged eye + glow (bigger)
+    const rxC = W / 2 + 37, ryC = H / 2 - 18;
     if (gMix > 0.02 && typeof ctx.createRadialGradient === 'function') {
-      const rg = ctx.createRadialGradient(rxC, ryC, 2, rxC, ryC, 34);
+      const rg = ctx.createRadialGradient(rxC, ryC, 2, rxC, ryC, 42);
       rg.addColorStop(0, `rgba(255, 30, 45, ${(0.34 * gMix).toFixed(3)})`);
       rg.addColorStop(1, 'rgba(255, 30, 45, 0)');
       ctx.fillStyle = rg;
-      ctx.beginPath(); ctx.arc(rxC, ryC, 34, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(rxC, ryC, 42, 0, Math.PI * 2); ctx.fill();
     }
-    const mapJ = (u, v) => [rxC + u * 23 * sx, ryC + v * 19 * sy];
+    const mapJ = (u, v) => [rxC + u * 30 * sx, ryC + v * 24 * sy];
     ctx.save();
     ctx.beginPath();
     let p0 = mapJ(-1.02, 0.34); ctx.moveTo(p0[0], p0[1]);
@@ -1232,49 +1238,64 @@ function renderEyePreviewFrame() {
     ctx.fillStyle = '#ea081e';
     ctx.fill();
     ctx.clip();
-    const ix = rxC - 4, iy = ryC + 1;
-    ctx.strokeStyle = 'rgba(92, 0, 12, 0.85)'; ctx.lineWidth = 2.0;
-    ctx.beginPath(); ctx.arc(ix, iy, 12, 0, Math.PI * 2); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255, 68, 78, 0.85)'; ctx.lineWidth = 1.4;
-    ctx.beginPath(); ctx.arc(ix, iy, 8.2, 0, Math.PI * 2); ctx.stroke();
+    const ix = rxC - 5, iy = ryC + 1;
+    ctx.strokeStyle = 'rgba(92, 0, 12, 0.85)'; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.arc(ix, iy, 15.5, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255, 68, 78, 0.85)'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(ix, iy, 10.5, 0, Math.PI * 2); ctx.stroke();
     ctx.fillStyle = '#ff3b48';
-    ctx.beginPath(); ctx.arc(ix, iy, 3.6, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(ix, iy, 4.6, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
 
-    // Mini white muzzle + black nose + asymmetric grin
-    const mx = W / 2, my = H / 2 + 25;
+    // Mini white muzzle + black nose + unified asymmetric grin
+    const mx = W / 2, my = H / 2 + 26;
     ctx.fillStyle = '#f8f9fc';
     ctx.strokeStyle = '#07080b';
     ctx.lineWidth = 2.0;
     ctx.beginPath();
-    ctx.ellipse(mx, my, 24, 15.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(mx, my, 26, 16, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = '#090a0e';
-    ctx.beginPath();
-    ctx.moveTo(mx - 13, my + 4);
-    ctx.quadraticCurveTo(mx - 7, my + 5, mx - 1.5, my + 5);
-    ctx.quadraticCurveTo(mx - 3, my + 12, mx - 9, my + 11.5);
-    ctx.closePath();
-    ctx.fill();
-
+    const traceSmile = () => {
+      ctx.beginPath();
+      ctx.moveTo(mx - 15, my + 3);
+      ctx.quadraticCurveTo(mx - 7.5, my + 5.5, mx, my + 5);
+      ctx.quadraticCurveTo(mx + 22, my + 4.5, mx + 44, my - 10);
+      ctx.quadraticCurveTo(mx + 31, my + 12.5, mx, my + 13);
+      ctx.quadraticCurveTo(mx - 11, my + 13, mx - 15, my + 3);
+      ctx.closePath();
+    };
+    traceSmile();
     ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.moveTo(mx - 1.5, my + 5);
-    ctx.quadraticCurveTo(mx + 20, my + 5, mx + 52, my - 15);
-    ctx.quadraticCurveTo(mx + 44, my + 2, mx + 24, my + 9);
-    ctx.quadraticCurveTo(mx + 10, my + 12, mx - 1.5, my + 12);
-    ctx.closePath();
     ctx.fill();
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = '#07080b';
+    ctx.fillRect(mx - 30, my - 20, 30, 44);
+    ctx.strokeStyle = '#07080b';
+    ctx.lineWidth = 1.6;
+    for (const [tx0, ty0, tx1, ty1] of [
+      [mx + 8.5, my + 2.5, mx + 10, my + 13.5],
+      [mx + 17.5, my + 0.5, mx + 19.5, my + 12],
+      [mx + 26.5, my - 2.5, mx + 29, my + 8.5],
+      [mx + 35.5, my - 7.5, mx + 37.5, my + 2]
+    ]) {
+      ctx.beginPath(); ctx.moveTo(tx0, ty0); ctx.lineTo(tx1, ty1); ctx.stroke();
+    }
+    ctx.restore();
+    traceSmile();
+    ctx.strokeStyle = '#07080b';
+    ctx.lineWidth = 2.0;
+    ctx.lineJoin = 'round';
     ctx.stroke();
 
     ctx.fillStyle = '#07080b';
     ctx.beginPath();
-    ctx.moveTo(mx - 6, my - 7);
-    ctx.quadraticCurveTo(mx, my - 9, mx + 6, my - 7);
-    ctx.quadraticCurveTo(mx + 5, my - 2, mx, my - 0.5);
-    ctx.quadraticCurveTo(mx - 5, my - 2, mx - 6, my - 7);
+    ctx.moveTo(mx - 6.5, my - 7);
+    ctx.quadraticCurveTo(mx, my - 9.2, mx + 6.5, my - 7);
+    ctx.quadraticCurveTo(mx + 5.2, my - 1.8, mx, my - 0.5);
+    ctx.quadraticCurveTo(mx - 5.2, my - 1.8, mx - 6.5, my - 7);
     ctx.fill();
     ctx.beginPath();
     ctx.moveTo(mx, my - 1); ctx.lineTo(mx, my + 5); ctx.stroke();
@@ -1416,7 +1437,8 @@ function applyEyeStyle(shape, color, pupilCol = curPupilColor, broadcast = true,
   }
   if ($('eyeGlowToggle')) $('eyeGlowToggle').checked = curEyeGlow;
   document.documentElement.style.setProperty('--eye-col', /^#[0-9a-f]{6}$/i.test(color || '') ? color : '#ffffff');
-  if (pipScreenEl) pipScreenEl.classList.toggle('monokuma', shape === 'monokuma');
+  const pipScreenNode = $('pipScreen');
+  if (pipScreenNode) pipScreenNode.classList.toggle('monokuma', shape === 'monokuma');
 
   if (shapeChanged) {
     eyePreviewAnim.prevShape = eyePreviewAnim.dispShape;
@@ -2045,6 +2067,102 @@ $('flash').onclick = async () => {
   }
   $('flash').disabled = false;
 };
+
+/* ---------- 3D Simulator OS export + ESP32 binary export ---------- */
+function collectPanelSimSnapshot() {
+  const storage = {};
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith('keypet.')) storage[k] = localStorage.getItem(k);
+    }
+  } catch {}
+  return {
+    format: 'n1x-3d-os-snapshot',
+    version: 1,
+    engine: 'js-sim',
+    exportedAt: new Date().toISOString(),
+    storage,
+    runtime: {
+      menuStyle: Number(localStorage.getItem('keypet.menuStyle') || 0) || 0,
+      volume: localStorage.getItem('keypet.simVolume') !== null ? Number(localStorage.getItem('keypet.simVolume')) : 0.8,
+      charging: localStorage.getItem('keypet.simCharging') === '1',
+      clockOffset: Number(localStorage.getItem('keypet.clockOffset') || 0) || 0
+    }
+  };
+}
+function triggerDownload(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = Object.assign(document.createElement('a'), { href: url, download: filename });
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+if ($('simExportOsHtml')) {
+  $('simExportOsHtml').onclick = async () => {
+    const sf = $('simFrame');
+    if (sf && sf.src && sf.contentWindow) {
+      sf.contentWindow.postMessage({ type: 'pip-export-os-html' }, '*');
+      return;
+    }
+    const snap = collectPanelSimSnapshot();
+    const filename = `n1x-os-3d-${snap.exportedAt.slice(0, 10)}.html`;
+    try {
+      const res = await fetch('/api/export-sim-os', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(snap)
+      });
+      if (res.ok) {
+        triggerDownload(await res.blob(), filename);
+        return;
+      }
+    } catch {}
+    const simRes = await fetch('/simulator/');
+    let html = await simRes.text();
+    const safeJson = JSON.stringify({
+      seedId: `__n1x_export_seed_${Date.now()}`,
+      exportedAt: snap.exportedAt,
+      storage: snap.storage,
+      runtime: snap.runtime
+    }).replace(/</g, '\\u003c');
+    const openTag = '<' + 'script>';
+    const closeTag = '<' + '/script>';
+    const importMapTag = '<' + 'script type="importmap">';
+    const injectScript = `${openTag}(function(){window.__N1X_STANDALONE_EXPORT__=true;var boot=${safeJson};window.__N1X_EXPORT_META__=boot;try{if(!localStorage.getItem(boot.seedId)){var st=boot.storage||{};Object.keys(st).forEach(function(k){if(k.indexOf('keypet.')===0&&st[k]!=null)localStorage.setItem(k,String(st[k]));});localStorage.setItem(boot.seedId,'1');}}catch(e){}})();${closeTag}\n`;
+    html = html.includes(importMapTag) ? html.replace(importMapTag, injectScript + importMapTag) : html.replace('<' + '/body>', injectScript + '<' + '/body>');
+    triggerDownload(new Blob([html], { type: 'text/html;charset=utf-8' }), filename);
+  };
+}
+if ($('simExportOsJson')) {
+  $('simExportOsJson').onclick = () => {
+    const sf = $('simFrame');
+    if (sf && sf.src && sf.contentWindow) {
+      sf.contentWindow.postMessage({ type: 'pip-export-os-json' }, '*');
+      return;
+    }
+    const snap = collectPanelSimSnapshot();
+    const filename = `n1x-os-state-${snap.exportedAt.slice(0, 10)}.json`;
+    triggerDownload(new Blob([JSON.stringify(snap, null, 2) + '\n'], { type: 'application/json' }), filename);
+  };
+}
+if ($('downloadFwBin')) {
+  $('downloadFwBin').onclick = () => {
+    if (!fw || !Array.isArray(fw.parts) || !fw.parts.length) return;
+    const decoded = fw.parts.map(p => ({
+      address: p.address,
+      bytes: Uint8Array.from(atob(p.data), c => c.charCodeAt(0))
+    }));
+    const totalLen = decoded.reduce((mx, p) => Math.max(mx, p.address + p.bytes.length), 0);
+    const merged = new Uint8Array(totalLen);
+    merged.fill(0xff);
+    for (const p of decoded) merged.set(p.bytes, p.address);
+    const ver = (fw.version || '1.1.0').replace(/[^0-9a-zA-Z._-]/g, '_');
+    triggerDownload(new Blob([merged], { type: 'application/octet-stream' }), `n1x-esp32s3-v${ver}-merged.bin`);
+    $('flashState').textContent = `Скачан образ заводской C-прошивки n1x-esp32s3-v${ver}-merged.bin (адрес записи 0x0).`;
+  };
+}
 
 /* ---------- .eyes i spring-physics & glowing particle burst for surprised emotion ---------- */
 const pipScreenEl = $('pipScreen');
