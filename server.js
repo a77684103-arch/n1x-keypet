@@ -10,10 +10,12 @@ const PORT = process.env.PORT || 3000;
 
 app.use(express.json({ limit: '15mb' }));
 
-// Disable caching for simulator/firmware files
+// Disable caching for root, simulator, and firmware files
 app.use((req, res, next) => {
-  if (req.url.endsWith('.wasm') || req.url.endsWith('.js') || req.url.endsWith('.html')) {
-    res.setHeader('Cache-Control', 'no-store');
+  const p = req.path || req.url.split('?')[0];
+  if (p === '/' || p.endsWith('/') || p.endsWith('.wasm') || p.endsWith('.js') || p.endsWith('.html')) {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    res.setHeader('Pragma', 'no-cache');
   }
   next();
 });

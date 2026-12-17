@@ -139,6 +139,26 @@ static shape_t mood_shape(const mood_def_t *m)
     if (!s.ph) s.ph = .52f;
     return s;
 }
+static bool mood_can_turn_head(int m)
+{
+    switch (m) {
+    case PIP_NEUTRAL:
+    case PIP_HAPPY:
+    case PIP_CURIOUS:
+    case PIP_LOVE:
+    case PIP_SKEPTICAL:
+    case PIP_SURPRISED:
+    case PIP_SHY:
+    case PIP_SMUG:
+    case PIP_PUZZLED:
+    case PIP_AMAZED:
+    case PIP_CHEEKY:
+    case PIP_CONTENT:
+        return true;
+    default:
+        return false;
+    }
+}
 static float or1(float v) { return v ? v : 1; }
 static float clamp01f(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
 static float sm01f(float t) { float u = clamp01f(t); return u * u * (3.0f - 2.0f * u); }
@@ -990,13 +1010,19 @@ static void step(float dt, const mood_def_t *m, bool dizzy, float charge_e)
     float ty = (s.tgy + m->gy) * cg + s.imu.tilt_y * 0.9f * lean * cg + drift_y;
     tx = fmaxf(-1.2f, fminf(1.2f, tx));
     ty = fmaxf(-1.0f, fminf(1.0f, ty));
-    float eye_k = (s.eye_k > 0 ? s.eye_k : 320.0f) * (1 - 0.85f * slow), head_k = 45 * (1 - 0.7f * slow);
+    float eye_k = (s.eye_k > 0 ? s.eye_k : 170.0f) * (1 - 0.85f * slow), head_k = 28 * (1 - 0.7f * slow);
     float sway = s.t * 1.4f; /* nausea circles, respectful nods */
-    spring(&s.look_x, tx * 0.9f + s.micro_x * cg, eye_k, 0.65f, dt); /* micro-saccades move the pupils only */
-    spring(&s.look_y, ty * 0.6f + s.micro_y * cg, eye_k, 0.65f, dt);
-    spring(&s.head_yaw, tx * 0.7f + m->sway_x * sinf(sway), head_k, 0.7f, dt);
-    spring(&s.head_pitch, ty * 0.3f + m->sway_y * cosf(sway), head_k, 0.7f, dt);
-    spring(&s.head_roll, m->head_roll + s.idle_roll, 30, 0.6f, dt);
+    spring(&s.look_x, tx * 0.9f + s.micro_x * cg, eye_k, 0.82f, dt); /* micro-saccades move the pupils only */
+    spring(&s.look_y, ty * 0.6f + s.micro_y * cg, eye_k, 0.82f, dt);
+    float head_turn = mood_can_turn_head(s.shown) ? 1.0f : 0.0f;
+    spring(&s.head_yaw, tx * 0.7f + m->sway_x * sinf(sway), head_k, 0.82f, dt);
+    spring(&s.head_pitch, ty * 0.3f + m->sway_y * cosf(sway), head_k, 0.82f, dt);
+    float tilt_roll = (lean > 0.0f && !s.pet.asleep && !s.aod && !s.imu.face_down) ? (-s.imu.tilt_x * 0.25f) : 0.0f;
+    float active_idle_roll = s.idle_roll * head_turn;
+    float idle_suppress = 1.0f - fminf(1.0f, fabsf(active_idle_roll) / 0.14f);
+    float vert_roll = (lean > 0.0f && !s.pet.asleep && !s.aod && head_turn > 0.0f) ? (s.look_y.x * s.head_yaw.x * 0.22f * idle_suppress) : 0.0f;
+    float tgt_roll = fmaxf(-0.261799f, fminf(0.261799f, m->head_roll * idle_suppress + active_idle_roll + tilt_roll + vert_roll));
+    spring(&s.head_roll, tgt_roll, 18, 0.74f, dt);
 }
 
 static void power(float dt)
@@ -1245,12 +1271,21 @@ static void update(float dt)
     if (s.touching && !s.petting) {
         s.tgx = (s.fx - SCR / 2) / 160.0f;
         s.tgy = (s.fy - SCR / 2) / 160.0f;
+        s.idle_roll = 0;
     } else if (eyes_closed) {
         s.tgx = 0;
         s.tgy = 0;
         s.micro_x = 0;
         s.micro_y = 0;
-        s.next_look = frand(0.25f, 0.7f);
+        if (!awake || mood == PIP_ASLEEP || s.aod || s.imu.face_down || s.eco || !mood_can_turn_head(mood)) {
+            s.idle_roll = 0;
+            s.next_look = frand(0.25f, 0.7f);
+        } else if ((s.next_look -= dt) <= 0) {
+            /* Gentle playful head tilts even with smiling/closed-arc eyes */
+            int r_roll = (int)lv_rand(0, 99);
+            s.idle_roll = r_roll < 42 ? frand(-0.26f, 0.26f) : 0.0f;
+            s.next_look = frand(1.4f, 2.8f);
+        }
     } else if (s.glance_left > 0 && awake) {
         s.glance_left -= dt;
         s.tgx = (s.glance_x - SCR / 2) / 160.0f;
@@ -1280,10 +1315,22 @@ static void update(float dt)
             s.double_blink = false;
             s.next_blink = frand(2.1f, 5.1f) / or1(m->blink);
         }
-        s.eye_k = lv_rand(0, 99) < 55 ? frand(260.0f, 380.0f) : frand(190.0f, 280.0f);
+        bool allow_head_turn = mood_can_turn_head(mood);
+        if (allow_head_turn && fabsf(ny) > 0.28f && fabsf(nx) < 0.28f) {
+            float side = (fabsf(nx) > 0.06f) ? (nx > 0 ? 1.0f : -1.0f) : (lv_rand(0, 1) ? 1.0f : -1.0f);
+            nx = side * frand(0.32f, 0.56f);
+        }
+        s.eye_k = lv_rand(0, 99) < 55 ? frand(130.0f, 195.0f) : frand(95.0f, 145.0f);
         s.tgx = nx;
         s.tgy = ny;
-        s.idle_roll = lv_rand(0, 99) < 25 ? frand(-0.12f, 0.12f) : 0; /* curious head tilt now and then */
+        if (allow_head_turn) {
+            int r_tilt = (int)lv_rand(0, 99);
+            float roll_dir = nx >= 0 ? 1.0f : -1.0f;
+            s.idle_roll = r_tilt < 38 ? roll_dir * frand(0.14f, 0.26f)
+                        : (r_tilt < 54 ? -roll_dir * frand(0.12f, 0.22f) : 0.0f);
+        } else {
+            s.idle_roll = 0.0f;
+        }
         if (s.random_look) {
             int r = (int)lv_rand(0, 99);
             s.next_look = (r < 28 ? frand(1.6f, 2.6f) : r < 76 ? frand(2.6f, 4.6f) : frand(4.6f, 8.0f)) / rate;

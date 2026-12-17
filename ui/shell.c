@@ -65,7 +65,10 @@ static struct {
     const char *group;
     float saved_pos; /* where the menu was before the group */
     uint32_t game_ms;
-} sh = {.open = -1, .style = MENU_HONEYCOMB, .press_card = -1};
+    /* smooth menu group & swipe-back transitions */
+    float group_shift, group_from, group_opa;
+    bool pill_axis_x, list_axis_x;
+} sh = {.open = -1, .style = MENU_HONEYCOMB, .press_card = -1, .group_opa = 1.0f};
 
 static bool icons_stale = true;
 static void icons_build(void) /* the honeycomb's and carousel's sprites: SDF art, slow, so only when needed */
@@ -126,7 +129,12 @@ const char *shell_where(void)
 }
 
 static void open_app(int i);
+static void open_app_anim(int i, lv_screen_load_anim_t anim);
 static void group_leave(void);
+static void group_enter_anim(const char *id, int pos, bool anim, float from_shift);
+static void group_leave_anim(bool anim, float from_shift);
+static void shell_home_anim(lv_screen_load_anim_t anim);
+static bool shell_open_anim(const char *id, lv_screen_load_anim_t anim);
 
 /* ---------- carousel (the first menu, kept as an option) ---------- */
 
@@ -184,7 +192,7 @@ static void car_input(lv_event_code_t code, lv_point_t p)
         if (abs(dx) > abs(dy)) { sh.pos = sh.drag_from - dx / CAR_SPACING; car_layout(); }
     } else if (code == LV_EVENT_RELEASED) {
         uint32_t ms = lv_tick_elaps(sh.press_tick);
-        if (dy > 70 && abs(dx) < dy) { snap_to(roundf(sh.drag_from)); shell_home(); return; } /* swipe down: back to Pip */
+        if (dy > 70 && abs(dx) < dy) { snap_to(roundf(sh.drag_from)); shell_home_anim(LV_SCREEN_LOAD_ANIM_MOVE_BOTTOM); return; } /* swipe down: back to Pip */
         if (abs(dx) < 12 && abs(dy) < 12) {                                                 /* tap */
             if (hypotf(p.x - SCR / 2, p.y - CAR_Y) < ICON / 2 + 10) open_app(car_middle());
             else snap_to(roundf(sh.pos) + (p.x > SCR / 2 ? 1 : -1)); /* tap a neighbour: bring it in */
@@ -442,8 +450,8 @@ static void pill_layout(void)
         int w = (int)lroundf(PILL_W * (1.0f - 0.16f * edge_t * edge_t));
         lv_obj_remove_flag(c, LV_OBJ_FLAG_HIDDEN);
         lv_obj_set_size(c, w, PILL_H);
-        lv_obj_set_pos(c, (SCR - w) / 2, (int32_t)lroundf(y));
-        lv_obj_set_style_opa(c, (lv_opa_t)lroundf(255.0f * alpha), 0);
+        lv_obj_set_pos(c, (SCR - w) / 2 + (int32_t)lroundf(sh.group_shift), (int32_t)lroundf(y));
+        lv_obj_set_style_opa(c, (lv_opa_t)lroundf(255.0f * alpha * sh.group_opa), 0);
         bool pressed = (sh.press_card == i);
         bool focused = (i == sh.lo + sh.focus_idx);
         uint32_t fill = pressed ? 0x2B2B30 : focused ? 0x242429 : 0x1E1E21;
@@ -465,8 +473,8 @@ static void pill_layout(void)
         } else {
             lv_label_set_text(sh.more_lbl, "Назад");
             lv_obj_remove_flag(sh.more_btn, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_set_pos(sh.more_btn, (SCR - MORE_W) / 2, (int32_t)lroundf(my));
-            lv_obj_set_style_opa(sh.more_btn, (lv_opa_t)lroundf(255.0f * malpha), 0);
+            lv_obj_set_pos(sh.more_btn, (SCR - MORE_W) / 2 + (int32_t)lroundf(sh.group_shift), (int32_t)lroundf(my));
+            lv_obj_set_style_opa(sh.more_btn, (lv_opa_t)lroundf(255.0f * malpha * sh.group_opa), 0);
             bool mpressed = (sh.press_card == 99);
             lv_obj_set_style_bg_color(sh.more_btn, lv_color_hex(mpressed ? 0x2B2B30 : 0x1E1E21), 0);
             lv_obj_set_style_border_color(sh.more_btn, lv_color_hex(mpressed ? 0x44444C : 0x2F2F35), 0);
@@ -492,12 +500,41 @@ static int pill_hit(lv_point_t p)
     return -1;
 }
 
+static void group_anim_exec(void *var, int32_t v)
+{
+    (void)var;
+    float u = v / 1000.0f;
+    sh.group_shift = sh.group_from * (1.0f - u);
+    sh.group_opa = 0.25f + 0.75f * u;
+    layout();
+}
+
+static void group_anim_start(float from_shift)
+{
+    lv_anim_delete(&sh, group_anim_exec);
+    sh.group_from = from_shift;
+    sh.group_shift = from_shift;
+    sh.group_opa = 0.25f;
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, &sh);
+    lv_anim_set_exec_cb(&a, group_anim_exec);
+    lv_anim_set_values(&a, 0, 1000);
+    lv_anim_set_duration(&a, 240);
+    lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
+    lv_anim_start(&a);
+}
+
 static void pill_input(lv_event_code_t code, lv_point_t p)
 {
     int dx = p.x - sh.press.x, dy = p.y - sh.press.y;
     if (code == LV_EVENT_PRESSED) {
+        lv_anim_delete(&sh, group_anim_exec);
+        sh.group_shift = 0;
+        sh.group_opa = 1.0f;
         sh.pill_touch = true;
         sh.pill_dragging = false;
+        sh.pill_axis_x = false;
         sh.scroll_vy = 0;
         sh.scroll_target = sh.scroll_y;
         sh.press_card = pill_hit(p);
@@ -505,26 +542,42 @@ static void pill_input(lv_event_code_t code, lv_point_t p)
     } else if (code == LV_EVENT_PRESSING) {
         if (!sh.pill_dragging && hypotf((float)dx, (float)dy) > 8.0f) {
             sh.pill_dragging = true;
+            sh.pill_axis_x = abs(dx) > abs(dy) && dx > 0;
             sh.press_card = -1;
         }
         if (sh.pill_dragging) {
-            float step_y = (float)(p.y - sh.last.y);
-            float max_s = pill_max_scroll();
-            float next = sh.scroll_y - step_y;
-            if (next < 0.0f) next *= 0.35f;
-            if (next > max_s) next = max_s + (next - max_s) * 0.35f;
-            sh.scroll_y = sh.scroll_target = next;
-            uint32_t el = lv_tick_elaps(sh.last_tick);
-            if (el > 0) sh.scroll_vy = 0.6f * sh.scroll_vy + 0.4f * (-step_y / el);
-            pill_layout();
+            if (sh.pill_axis_x) {
+                float sx = fmaxf(0.0f, fminf(180.0f, (float)dx * 0.65f));
+                sh.group_shift = sx;
+                sh.group_opa = fmaxf(0.35f, 1.0f - sx / 300.0f);
+                pill_layout();
+            } else {
+                float step_y = (float)(p.y - sh.last.y);
+                float max_s = pill_max_scroll();
+                float next = sh.scroll_y - step_y;
+                if (next < 0.0f) next *= 0.35f;
+                if (next > max_s) next = max_s + (next - max_s) * 0.35f;
+                sh.scroll_y = sh.scroll_target = next;
+                uint32_t el = lv_tick_elaps(sh.last_tick);
+                if (el > 0) sh.scroll_vy = 0.6f * sh.scroll_vy + 0.4f * (-step_y / el);
+                pill_layout();
+            }
         }
     } else if (code == LV_EVENT_RELEASED) {
         sh.pill_touch = false;
         int hit = pill_hit(p);
         sh.press_card = -1;
-        if (dx > 90 && abs(dy) < dx) {
-            if (sh.group) group_leave();
-            else shell_home();
+        if (sh.pill_axis_x || (dx > 90 && abs(dy) < dx)) {
+            if (dx > 85) {
+                if (sh.group) group_leave_anim(true, sh.group_shift - 220.0f);
+                else {
+                    sh.group_shift = 0;
+                    sh.group_opa = 1.0f;
+                    shell_home_anim(LV_SCREEN_LOAD_ANIM_MOVE_RIGHT);
+                }
+            } else {
+                group_anim_start(sh.group_shift);
+            }
             return;
         }
         if (!sh.pill_dragging && abs(dx) < 12 && abs(dy) < 12) {
@@ -552,6 +605,7 @@ static void list_layout(void)
     bool terminal = TH_TERMINAL;
     if (!terminal) { pill_layout(); return; }
     float settle = fabsf(sh.pos - roundf(sh.pos));
+    int32_t gx = (int32_t)lroundf(sh.group_shift);
     for (int i = 0; i < app_total; i++) {
         float d = i - sh.lo - sh.pos, ad = fabsf(d);
         lv_obj_t *r = sh.rows[i], *l = sh.lens_rows[i];
@@ -567,9 +621,10 @@ static void list_layout(void)
         lv_obj_set_style_image_recolor(r, ink, 0);
         /* the plate is see-through there: hand the row over to it; the terminal fades rows out before its key strip */
         float fade = terminal ? fminf(1, fmaxf(0, (1.9f - ad) * 2)) : fminf(1, ad);
-        lv_obj_set_style_opa(r, (lv_opa_t)(255 * fade), 0);
-        lv_obj_align(r, LV_ALIGN_LEFT_MID, LENS_X + 16, (int32_t)roundf(d * ROW));
-        lv_obj_align(l, LV_ALIGN_LEFT_MID, 16, (int32_t)roundf(d * ROW));
+        lv_obj_set_style_opa(r, (lv_opa_t)lroundf(255.0f * fade * sh.group_opa), 0);
+        lv_obj_set_style_opa(l, (lv_opa_t)lroundf(255.0f * sh.group_opa), 0);
+        lv_obj_align(r, LV_ALIGN_LEFT_MID, LENS_X + 16 + gx, (int32_t)roundf(d * ROW));
+        lv_obj_align(l, LV_ALIGN_LEFT_MID, 16 + gx, (int32_t)roundf(d * ROW));
     }
     int mid = list_middle();
     if (mid != sh.tick_row) { /* a detent */
@@ -577,7 +632,7 @@ static void list_layout(void)
         if (lv_screen_active() == sh.menu_scr) voice_say(VOICE_TICK);
     }
     if (terminal) {
-        lv_obj_set_flag(sh.lens_cursor, LV_OBJ_FLAG_HIDDEN, settle > 0.02f);
+        lv_obj_set_flag(sh.lens_cursor, LV_OBJ_FLAG_HIDDEN, settle > 0.02f || fabsf(sh.group_shift) > 4.0f);
         lv_obj_update_layout(sh.lens_rows[sh.lo + mid]);
         lv_obj_align_to(sh.lens_cursor, sh.lens_rows[sh.lo + mid], LV_ALIGN_OUT_RIGHT_MID, 6, 0);
         for (int i = 0; i < sh.n; i++) th_cell_set(sh.scroll, &sh.scroll_cells[i], i == mid ? th->text : th->off);
@@ -596,12 +651,22 @@ static void list_input(lv_event_code_t code, lv_point_t p)
     int dx = p.x - sh.press.x, dy = p.y - sh.press.y;
     if (code == LV_EVENT_PRESSED) {
         lv_anim_delete(&sh, snap_exec); /* a touch catches a coasting wheel */
+        lv_anim_delete(&sh, group_anim_exec);
+        sh.group_shift = 0;
+        sh.group_opa = 1.0f;
+        sh.list_axis_x = false;
         sh.drag_from = sh.pos;
         sh.vy = 0;
     } else if (code == LV_EVENT_PRESSING) {
         uint32_t el = lv_tick_elaps(sh.last_tick);
         if (el > 0) sh.vy = 0.6f * sh.vy + 0.4f * (p.y - sh.last.y) / el; /* px per ms */
-        if (abs(dy) > abs(dx)) {
+        if (!sh.list_axis_x && abs(dx) > 8 && abs(dx) > abs(dy) && dx > 0) sh.list_axis_x = true;
+        if (sh.list_axis_x) {
+            float sx = fmaxf(0.0f, fminf(180.0f, (float)dx * 0.65f));
+            sh.group_shift = sx;
+            sh.group_opa = fmaxf(0.35f, 1.0f - sx / 300.0f);
+            list_layout();
+        } else if (abs(dy) > abs(dx)) {
             float pos = sh.drag_from - dy / ROW, lo = 0, hi = sh.n - 1;
             /* past either end it pulls back like a rubber band */
             if (pos < lo) pos = lo - (lo - pos) / (1 + (lo - pos) * 2);
@@ -610,9 +675,18 @@ static void list_input(lv_event_code_t code, lv_point_t p)
             list_layout();
         }
     } else if (code == LV_EVENT_RELEASED) {
-        if (dx > 90 && abs(dy) < dx) { /* swipe right: out of a group, or back to Pip */
-            if (sh.group) group_leave();
-            else snap_to((float)list_middle()), shell_home();
+        if (sh.list_axis_x || (dx > 90 && abs(dy) < dx)) { /* swipe right: out of a group, or back to Pip */
+            if (dx > 85) {
+                if (sh.group) group_leave_anim(true, sh.group_shift - 220.0f);
+                else {
+                    sh.group_shift = 0;
+                    sh.group_opa = 1.0f;
+                    snap_to((float)list_middle());
+                    shell_home_anim(LV_SCREEN_LOAD_ANIM_MOVE_RIGHT);
+                }
+            } else {
+                group_anim_start(sh.group_shift);
+            }
             return;
         }
         if (abs(dx) < 12 && abs(dy) < 12) {                                                  /* tap a row */
@@ -690,7 +764,7 @@ static void chrome_build(void) /* the terminal's header, hints and scroll cells,
 }
 
 /* a group (the games) takes the list's place; pos: the row to land on */
-static void group_enter(const char *id, int pos)
+static void group_enter_anim(const char *id, int pos, bool anim, float from_shift)
 {
     if (!sh.group) sh.saved_pos = sh.pos;
     sh.group = id, sh.lo = -1, sh.n = 0;
@@ -700,18 +774,36 @@ static void group_enter(const char *id, int pos)
     sh.scroll_y = sh.scroll_target = 0;
     sh.focus_idx = pos;
     chrome_build();
-    layout();
+    if (anim) {
+        group_anim_start(from_shift);
+        layout();
+    } else {
+        lv_anim_delete(&sh, group_anim_exec);
+        sh.group_shift = 0;
+        sh.group_opa = 1.0f;
+        layout();
+    }
 }
 
-static void group_leave(void)
+static void group_leave_anim(bool anim, float from_shift)
 {
     sh.group = NULL, sh.lo = 0, sh.n = app_count;
     sh.pos = sh.saved_pos, sh.tick_row = (int)sh.saved_pos;
     sh.scroll_y = sh.scroll_target = 0;
     sh.focus_idx = (int)sh.saved_pos;
     chrome_build();
-    layout();
+    if (anim) {
+        group_anim_start(from_shift);
+        layout();
+    } else {
+        lv_anim_delete(&sh, group_anim_exec);
+        sh.group_shift = 0;
+        sh.group_opa = 1.0f;
+        layout();
+    }
 }
+
+static void group_leave(void) { group_leave_anim(true, -190.0f); }
 
 static bool group_owner(int i) /* some apps are listed under this one */
 {
@@ -750,13 +842,17 @@ static void go(lv_obj_t *scr, lv_screen_load_anim_t anim, uint32_t ms, bool dele
 
 static void show_menu(lv_screen_load_anim_t anim)
 {
+    lv_anim_delete(&sh, group_anim_exec);
+    sh.group_shift = 0;
+    sh.group_opa = 1.0f;
     layout();
-    go(sh.menu_scr, anim, 250, false);
+    go(sh.menu_scr, anim, 260, false);
 }
 
 /* ---------- apps ---------- */
 
-static void back_to_menu(void);
+static void back_to_menu_anim(lv_screen_load_anim_t anim);
+static void back_to_menu(void) { back_to_menu_anim(LV_SCREEN_LOAD_ANIM_MOVE_BOTTOM); }
 
 static void app_gesture(lv_event_t *e)
 {
@@ -764,10 +860,10 @@ static void app_gesture(lv_event_t *e)
     if (sh.open < 0) return;
     lv_dir_t d = lv_indev_get_gesture_dir(lv_indev_active());
     if (d == LV_DIR_RIGHT && (strcmp(apps[sh.open].id, "qr") != 0 || profile_links() <= 1)) {
-        back_to_menu();
+        back_to_menu_anim(LV_SCREEN_LOAD_ANIM_MOVE_RIGHT);
         return;
     }
-    if (!apps[sh.open].vertical && d == LV_DIR_BOTTOM) back_to_menu();
+    if (!apps[sh.open].vertical && d == LV_DIR_BOTTOM) back_to_menu_anim(LV_SCREEN_LOAD_ANIM_MOVE_BOTTOM);
 }
 
 static void close_app(void)
@@ -777,11 +873,11 @@ static void close_app(void)
     sh.open = -1;
 }
 
-static void open_app(int i)
+static void open_app_anim(int i, lv_screen_load_anim_t anim)
 {
     if (sh.style == MENU_LIST && group_owner(i)) { /* the list turns into the group */
-        group_enter(apps[i].id, 0);
-        if (lv_screen_active() != sh.menu_scr) show_menu(LV_SCREEN_LOAD_ANIM_FADE_IN);
+        group_enter_anim(apps[i].id, 0, true, 190.0f);
+        if (lv_screen_active() != sh.menu_scr) show_menu(anim);
         return;
     }
     lv_obj_t *old = sh.open >= 0 ? sh.app_scr : NULL; /* jumping from one app straight into another */
@@ -800,49 +896,57 @@ static void open_app(int i)
         if (old) lv_obj_delete_async(old);
         return;
     }
-    if (apps[i].vertical) { lv_screen_load_anim(sh.app_scr, LV_SCREEN_LOAD_ANIM_FADE_IN, 200, 0, old != NULL); return; } /* no pull-down */
-    lv_obj_t *pill = lv_obj_create(sh.app_scr); /* "pull down to go back" handle */
-    lv_obj_remove_style_all(pill);
-    lv_obj_set_size(pill, 44, 5);
-    lv_obj_set_style_radius(pill, 3, 0);
-    lv_obj_set_style_bg_opa(pill, LV_OPA_50, 0);
-    lv_obj_set_style_bg_color(pill, lv_color_hex(th->dim), 0);
-    lv_obj_align(pill, LV_ALIGN_TOP_MID, 0, 14);
-    lv_screen_load_anim(sh.app_scr, LV_SCREEN_LOAD_ANIM_FADE_IN, 200, 0, old != NULL); /* the replaced app goes after */
+    if (!apps[i].vertical) {
+        lv_obj_t *pill = lv_obj_create(sh.app_scr); /* "pull down to go back" handle */
+        lv_obj_remove_style_all(pill);
+        lv_obj_set_size(pill, 44, 5);
+        lv_obj_set_style_radius(pill, 3, 0);
+        lv_obj_set_style_bg_opa(pill, LV_OPA_50, 0);
+        lv_obj_set_style_bg_color(pill, lv_color_hex(th->dim), 0);
+        lv_obj_align(pill, LV_ALIGN_TOP_MID, 0, 14);
+    }
+    lv_screen_load_anim(sh.app_scr, anim, 260, 0, old != NULL); /* the replaced app goes after */
 }
 
-static void back_to_menu(void)
+static void open_app(int i) { open_app_anim(i, LV_SCREEN_LOAD_ANIM_MOVE_LEFT); }
+
+static void back_to_menu_anim(lv_screen_load_anim_t anim)
 {
     if (sh.open < 0) return;
     const char *group = apps[sh.open].group;
-    if (group && sh.style != MENU_LIST) { shell_open(group); return; } /* out of a game: back to the games' own screen */
+    if (group && sh.style != MENU_LIST) { shell_open_anim(group, anim); return; } /* out of a game: back to the games' own screen */
     int i = sh.open;
     close_app();
     if (group) { /* or to the games in the list, on this one */
         int lo = i;
         while (lo > app_count && apps[lo - 1].group && !strcmp(apps[lo - 1].group, group)) lo--;
-        group_enter(group, i - lo);
+        group_enter_anim(group, i - lo, false, 0.0f);
     }
+    lv_anim_delete(&sh, group_anim_exec);
+    sh.group_shift = 0;
+    sh.group_opa = 1.0f;
     layout();
-    go(sh.menu_scr, LV_SCREEN_LOAD_ANIM_MOVE_BOTTOM, 250, true); /* the app's screen goes when the slide is done */
+    go(sh.menu_scr, anim, 260, true); /* the app's screen goes when the slide is done */
 }
 
 /* ---------- navigation ---------- */
 
-bool shell_open(const char *id)
+static bool shell_open_anim(const char *id, lv_screen_load_anim_t anim)
 {
     for (int i = 0; i < app_total; i++)
         if (!strcmp(apps[i].id, id)) {
             if (i < app_count) {
-                if (sh.group) group_leave();
+                if (sh.group) group_leave_anim(false, 0.0f);
                 sh.pos = (float)i, sh.pan_x = -sh.hx[i], sh.pan_y = -sh.hy[i];
             } /* a grouped one leaves the menu where it was */
             layout();
-            open_app(i);
+            open_app_anim(i, anim);
             return true;
         }
     return false;
 }
+
+bool shell_open(const char *id) { return shell_open_anim(id, LV_SCREEN_LOAD_ANIM_MOVE_LEFT); }
 
 void shell_set_theme(int theme)
 {
@@ -874,14 +978,16 @@ void shell_updating(void)
     th_text_at(o, th->small, th->accent, th_label("Не отключай кабель"), -1, 252);
 }
 
-void shell_home(void)
+static void shell_home_anim(lv_screen_load_anim_t anim)
 {
     if (lv_screen_active() == sh.pip_scr) return;
-    if (sh.group) group_leave(); /* the menu comes back as the menu */
+    if (sh.group) group_leave_anim(false, 0.0f); /* the menu comes back as the menu */
     bool app = sh.open >= 0;
     close_app();
-    go(sh.pip_scr, LV_SCREEN_LOAD_ANIM_MOVE_BOTTOM, 250, app); /* an app screen is deleted after */
+    go(sh.pip_scr, anim, 260, app); /* an app screen is deleted after */
 }
+
+void shell_home(void) { shell_home_anim(LV_SCREEN_LOAD_ANIM_MOVE_BOTTOM); }
 
 /* Top (PWR): Pip -> menu -> the app in the middle; apps may use it. Bottom (BOOT): "meet" on Pip,
    back to Pip from the menu, back to the menu from an app unless the app uses it. */
@@ -898,14 +1004,14 @@ void shell_button(int id)
     if (phone_button(id)) return; /* a call, the pairing or a banner answers first */
     lv_obj_t *now = lv_screen_active();
     if (now == sh.pip_scr) {
-        if (id == PIP_BTN_PWR) show_menu(LV_SCREEN_LOAD_ANIM_FADE_IN);
+        if (id == PIP_BTN_PWR) show_menu(LV_SCREEN_LOAD_ANIM_MOVE_LEFT);
         else pip_button(PIP_BTN_BOOT);
     } else if (now == sh.menu_scr) {
         if (id == PIP_BTN_PWR) open_app(sh.style == MENU_HONEYCOMB ? hex_focus() : sh.style == MENU_LIST ? sh.lo + list_middle() : car_middle());
         else if (sh.group) group_leave(); /* out of the games first */
-        else shell_home();
+        else shell_home_anim(LV_SCREEN_LOAD_ANIM_MOVE_BOTTOM);
     } else if (sh.open >= 0) {
-        if (!(apps[sh.open].button && apps[sh.open].button(id))) back_to_menu();
+        if (!(apps[sh.open].button && apps[sh.open].button(id))) back_to_menu_anim(LV_SCREEN_LOAD_ANIM_MOVE_BOTTOM);
     }
 }
 

@@ -36,6 +36,17 @@ a{color:var(--acc)}
 .eyes.springing i{transition:none;animation:none}
 body:not(.linked) .eyes:not(.surprised):not(.springing) i{height:8px;opacity:.55;transform:translateY(10px);animation:none}
 .eyes.surprised i{opacity:1;height:46px;border-radius:16px}
+.screen.monokuma{background:linear-gradient(90deg,#f5f6f9 50%,#07080b 50%)}
+.screen.monokuma .eyes{gap:24%;width:66%;justify-content:space-between;transform:translateY(-11%)}
+.screen.monokuma .eyes i:first-child{width:24%;aspect-ratio:1/1.15;height:auto;border-radius:50%;background:#090a0e;box-shadow:inset 4px 5px 0 -2px rgba(255,255,255,.35)}
+.screen.monokuma .eyes i:last-child{width:38%;aspect-ratio:1.22/1;height:auto;border-radius:0;background:radial-gradient(circle at 38% 54%,#ff3846 0 18%,#9a0011 22% 32%,#ff1e2d 36% 48%,#7d000e 53% 65%,#ff202f 68% 100%);clip-path:polygon(0% 72%,18% 36%,38% 24%,54% 46%,100% 4%,82% 72%,62% 78%,50% 60%,34% 78%);filter:drop-shadow(0 0 8px rgba(255,30,45,.75))}
+body:not(.linked) .screen.monokuma .eyes:not(.surprised):not(.springing) i:first-child{height:6px;aspect-ratio:auto;border-radius:4px;opacity:.75;transform:translateY(8px)}
+body:not(.linked) .screen.monokuma .eyes:not(.surprised):not(.springing) i:last-child{height:6px;aspect-ratio:auto;clip-path:none;border-radius:4px;background:#ff1e2d;opacity:.85;transform:translateY(8px)}
+.screen .mono-muzzle{display:none;position:absolute;left:50%;bottom:16%;width:42%;height:26%;transform:translateX(-50%);background:#f8f9fc;border:2.5px solid #07080b;border-radius:50%;z-index:2;pointer-events:none}
+.screen.monokuma .mono-muzzle{display:block}
+.screen .mono-muzzle::before{content:"";position:absolute;left:50%;top:16%;width:24%;height:28%;transform:translateX(-50%);background:#07080b;border-radius:40% 40% 65% 65%}
+.screen .mono-muzzle::after{content:"";position:absolute;left:50%;top:42%;width:2.5px;height:24%;transform:translateX(-50%);background:#07080b}
+.screen .mono-muzzle i{position:absolute;left:48%;top:50%;width:105%;height:34%;border-bottom:3px solid #07080b;border-right:3px solid #07080b;border-radius:0 0 60% 20%;background:linear-gradient(90deg,transparent 0 28%,#fff 28% 100%);transform:rotate(-11deg)}
 @keyframes blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.08)}}
 .status{display:flex;gap:8px;align-items:center;font-weight:600}
 .dot{width:10px;height:10px;border-radius:50%;background:var(--bad);flex:none}
@@ -140,7 +151,7 @@ details p{margin:8px 0 0}
     <div class="brand"><h1>n1x</h1><span>панель брелока</span></div>
 
     <div class="device">
-      <div class="screen" id="pipScreen" title="Нажми для эмоции удивления" aria-hidden="true"><canvas class="eye-fx" id="eyeFxCanvas"></canvas><div class="eyes" id="pipEyes"><i></i><i></i></div></div>
+      <div class="screen" id="pipScreen" title="Нажми для эмоции удивления" aria-hidden="true"><canvas class="eye-fx" id="eyeFxCanvas"></canvas><div class="eyes" id="pipEyes"><i></i><i></i></div><div class="mono-muzzle" aria-hidden="true"><i></i></div></div>
       <div class="status"><span class="dot"></span><span id="state">Не подключён</span></div>
       <dl class="facts">
         <dt>Настроение</dt><dd id="mood">—</dd>
@@ -231,7 +242,7 @@ details p{margin:8px 0 0}
           <div><label for="bright">Яркость</label>
             <div class="range"><input type="range" id="bright" min="10" max="100" step="5" value="80"><output id="brightOut">80%</output></div></div>
           <div><label for="theme">Оформление</label>
-            <select id="theme"><option value="1">Приборка — строгое, с акцентом</option><option value="3">Диагностика — ретро-терминал</option><option value="4">Nothing OS — матрица точек</option></select></div>
+            <select id="theme"><option value="1">Приборка — строгое, с акцентом</option><option value="3">Диагностика — ретро-терминал</option><option value="4">Nothing OS — матрица точек</option><option value="5">Монокума — бело-чёрный и алый</option></select></div>
           <div><label for="uiColorInput">Цвет интерфейса</label>
             <div class="row" style="gap:8px;min-height:40px">
               <div id="panelUiSwatches" class="row" style="gap:6px"></div>
@@ -263,6 +274,7 @@ details p{margin:8px 0 0}
                     <option value="default">Обычные (n1x)</option>
                     <option value="retro">Точки</option>
                     <option value="stars">Звёздочки</option>
+                    <option value="monokuma">Монокума</option>
                   </select>
                 </div>
                 <div>
@@ -315,6 +327,11 @@ details p{margin:8px 0 0}
               <div style="margin-top:10px">
                 <label for="lookIntervalInput">Смена взгляда каждые</label>
                 <div class="range"><input type="range" id="lookIntervalInput" min="1" max="30" step="0.5" value="2"><output id="lookIntervalOut">2 с</output><button type="button" id="lookRandomBtn" class="rnd-btn" title="Отключить бегунок и менять взгляд в случайное время">Рандом</button></div>
+              </div>
+              <div style="margin-top:10px">
+                <label for="headTurnIntervalInput">Поворот головы каждые</label>
+                <div class="range"><input type="range" id="headTurnIntervalInput" min="1" max="30" step="0.5" value="5"><output id="headTurnIntervalOut">5 с</output><button type="button" id="headTurnRandomBtn" class="rnd-btn" title="Отключить бегунок и поворачивать голову в случайное время">Рандом</button></div>
+                <small style="display:block;margin-top:4px;color:var(--muted)">Работает при нейтральной и живых эмоциях с углом до 15° (нейтральный, весёлый, любопытный, игривый, влюблённый, думает и др.).</small>
               </div>
               <p class="muted" style="margin-top:10px">Изменения сразу применяются в 3D-симуляторе и сохраняются в браузере.</p>
             </div>
@@ -407,6 +424,15 @@ details p{margin:8px 0 0}
         <div class="card wide">
           <h3>Что n1x замечает</h3>
           <div class="toggles" id="feats"></div>
+        </div>
+
+        <div class="card wide">
+          <h3>Резервная копия</h3>
+          <p class="muted">Сохраняет все настройки (экран, глаза, часы, уведомления, датчики), данные бейджа и ссылки Quick QR в скачиваемый JSON-файл.</p>
+          <div class="row">
+            <button type="button" id="exportBackup">Экспортировать настройки (JSON)</button>
+            <span class="saved" id="exportedBackup">Файл скачан</span>
+          </div>
         </div>
       </div>
     </section>
@@ -617,7 +643,7 @@ function readLocalSettings() {
   } catch {}
   const rawUi = localStorage.getItem('keypet.uiColor');
   return {
-    theme: [1, 3, 4].includes(num('keypet.theme', 1)) ? num('keypet.theme', 1) : 1,
+    theme: [1, 3, 4, 5].includes(num('keypet.theme', 1)) ? num('keypet.theme', 1) : 1,
     uiColor: /^#[0-9a-f]{6}$/i.test(rawUi || '') ? rawUi : '#ff5a1f',
     power: [15, 30, 60, 120, 300, 0].includes(num('keypet.power', 30)) ? num('keypet.power', 30) : 30,
     bright: Math.max(10, Math.min(100, num('keypet.bright', 80))),
@@ -641,7 +667,7 @@ function collectFeatsFromUi() {
 }
 function syncAllOsSettingsToSim(saveLocal = true) {
   const tv = Number($('theme').value);
-  const theme = [1, 3, 4].includes(tv) ? tv : 1;
+  const theme = [1, 3, 4, 5].includes(tv) ? tv : 1;
   const uiColor = curUiColor || '#ff5a1f';
   const power = Number($('power').value);
   const bright = Math.max(10, Math.min(100, Number($('bright').value) || 80));
@@ -729,15 +755,103 @@ $('saveLinks').onclick = async () => {
 $('power').onchange = e => { syncAllOsSettingsToSim(true); send('power ' + e.target.value); };
 $('bright').onchange = e => { syncAllOsSettingsToSim(true); send('bright ' + e.target.value); };
 $('eco').onchange = e => { syncAllOsSettingsToSim(true); send('eco ' + (e.target.checked ? 1 : 0)); };
-$('theme').onchange = e => { syncAllOsSettingsToSim(true); send('theme ' + e.target.value); };
+$('theme').onchange = e => {
+  syncAllOsSettingsToSim(true);
+  send('theme ' + e.target.value);
+  if (Number(e.target.value) === 5 && curEyeShape !== 'monokuma') {
+    applyEyeStyle('monokuma', curEyeColor, curPupilColor, true, curEyeGlow, curPupilStyle, curAutoPupilStyle, curEmotionPupils);
+  }
+};
 $('privacy').onchange = e => { syncAllOsSettingsToSim(true); send('privacy ' + e.target.value); };
 $('feats').onchange = e => { syncAllOsSettingsToSim(true); send(`feat ${e.target.id.slice(1)} ${e.target.checked ? 1 : 0}`); };
+
+function buildSettingsBackup() {
+  const tv = Number($('theme').value);
+  return {
+    app: 'n1x-keypet',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    firmwareVersion: (cfg && cfg.ver) || (fw && fw.version) || null,
+    badge: {
+      first: clean($('first').value),
+      last: clean($('last').value),
+      org: clean($('org').value)
+    },
+    quickQr: {
+      links: collectLinksFromUi().map(([title, label, url], index) => ({
+        index: index + 1,
+        title,
+        label,
+        url
+      }))
+    },
+    preferences: {
+      screenAndBattery: {
+        eco: !!$('eco').checked,
+        sleepTimeoutSec: Number($('power').value),
+        brightness: Math.max(10, Math.min(100, Number($('bright').value) || 80)),
+        theme: [1, 3, 4, 5].includes(tv) ? tv : 1,
+        uiColor: curUiColor || '#ff5a1f'
+      },
+      notifications: {
+        privacy: Number($('privacy').value)
+      },
+      eyes: {
+        shape: curEyeShape,
+        color: curEyeColor,
+        pupilStyle: curPupilStyle,
+        pupilColor: curPupilColor,
+        emotionPupils: !!curEmotionPupils,
+        autoPupilStyle: !!curAutoPupilStyle,
+        glow: !!curEyeGlow,
+        pupilIntervalSec: curPupilIntervalSec,
+        pupilRandom: !!curPupilRandom,
+        moodIntervalSec: curMoodIntervalSec,
+        moodRandom: !!curMoodRandom,
+        lookIntervalSec: curLookIntervalSec,
+        lookRandom: !!curLookRandom,
+        headTurnIntervalSec: curHeadTurnIntervalSec,
+        headTurnRandom: !!curHeadTurnRandom
+      },
+      clock: {
+        tz: curClockCfg.tz,
+        style: curClockCfg.style,
+        color: curClockCfg.color,
+        h24: !!curClockCfg.h24,
+        showSec: !!curClockCfg.showSec,
+        showDate: !!curClockCfg.showDate,
+        showBat: !!curClockCfg.showBat,
+        showSteps: !!curClockCfg.showSteps
+      },
+      features: collectFeatsFromUi()
+    }
+  };
+}
+
+function exportSettingsBackup() {
+  const backup = buildSettingsBackup();
+  const json = JSON.stringify(backup, null, 2) + '\n';
+  const blob = new Blob([json], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const dateTag = new Date().toISOString().slice(0, 10);
+  const a = Object.assign(document.createElement('a'), {
+    href: url,
+    download: `n1x-backup-${dateTag}.json`
+  });
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  flashSaved('exportedBackup');
+}
+
+if ($('exportBackup')) $('exportBackup').onclick = exportSettingsBackup;
 
 /* ---------- Eye customization (synced with 3D simulator) ---------- */
 const EYE_PRESETS = ['#ffffff', '#6ee7d2', '#ff5a1f', '#ff5f87', '#ffd60a', '#34c759', '#bf5af2'];
 const PUPIL_PRESETS = ['#050609', '#1e293b', '#ff5a1f', '#34c759', '#38bdf8', '#bf5af2', '#ff375f'];
 const UI_PRESETS = ['#ff5a1f', '#38bdf8', '#34c759', '#bf5af2', '#ff375f', '#ffd60a', '#ffffff'];
-const VALID_EYE_SHAPES = new Set(['default', 'retro', 'stars']);
+const VALID_EYE_SHAPES = new Set(['default', 'retro', 'stars', 'monokuma']);
 const normalizeEyeShape = s => VALID_EYE_SHAPES.has(s) ? s : 'default';
 const VALID_PUPIL_STYLES = new Set(['default', 'slit', 'star', 'heart', 'spark']);
 const normalizePupilStyle = s => VALID_PUPIL_STYLES.has(s) ? s : 'default';
@@ -752,9 +866,11 @@ let curUiColor = /^#[0-9a-f]{6}$/i.test(localStorage.getItem('keypet.uiColor') |
 let curPupilIntervalSec = Math.max(1, Math.min(30, Number(localStorage.getItem('keypet.pupilIntervalSec')) || 8));
 let curMoodIntervalSec = Math.max(1, Math.min(30, Number(localStorage.getItem('keypet.moodIntervalSec')) || 5));
 let curLookIntervalSec = Math.max(1, Math.min(30, Number(localStorage.getItem('keypet.lookIntervalSec')) || 2));
+let curHeadTurnIntervalSec = Math.max(1, Math.min(30, Number(localStorage.getItem('keypet.headTurnIntervalSec')) || 5));
 let curPupilRandom = localStorage.getItem('keypet.pupilRandom') === '1';
 let curMoodRandom = localStorage.getItem('keypet.moodRandom') === '1';
 let curLookRandom = localStorage.getItem('keypet.lookRandom') === '1';
+let curHeadTurnRandom = localStorage.getItem('keypet.headTurnRandom') === '1';
 
 function applyUiColor(col, broadcast = true) {
   curUiColor = /^#[0-9a-f]{6}$/i.test(col || '') ? col : '#ff5a1f';
@@ -893,6 +1009,7 @@ const eyePreviewAnim = {
   targetShape: curEyeShape,
   shapeMorph: 1,
   retroMix: curEyeShape === 'retro' ? 1 : 0,
+  monoMix: curEyeShape === 'monokuma' ? 1 : 0,
   glowMix: curEyeGlow ? 1 : 0,
   eyeRgb: parsePreviewRgb(curEyeColor, [255, 255, 255]),
   pupilRgb: parsePreviewRgb(curPupilColor, [5, 6, 9]),
@@ -915,11 +1032,31 @@ function renderEyePreviewFrame() {
 
   const st = eyePreviewAnim;
   const rMix = Math.max(0, Math.min(1, st.retroMix));
+  const mMix = Math.max(0, Math.min(1, st.monoMix));
   const gMix = Math.max(0, Math.min(1, st.glowMix));
   const er = Math.round(st.eyeRgb[0]), eg = Math.round(st.eyeRgb[1]), eb = Math.round(st.eyeRgb[2]);
   const pr = Math.round(st.pupilRgb[0]), pg = Math.round(st.pupilRgb[1]), pb = Math.round(st.pupilRgb[2]);
   const eyeCss = `rgb(${er},${eg},${eb})`;
   const pupilCss = `rgb(${pr},${pg},${pb})`;
+
+  if (mMix > 0.008) {
+    ctx.save();
+    ctx.globalAlpha = mMix;
+    ctx.beginPath();
+    ctx.arc(W / 2, H / 2, W / 2, 0, Math.PI * 2);
+    ctx.clip();
+    const wG = ctx.createRadialGradient(W * 0.25, H * 0.28, 6, W * 0.25, H * 0.5, W * 0.6);
+    wG.addColorStop(0, '#ffffff');
+    wG.addColorStop(1, '#dfe3ec');
+    ctx.fillStyle = wG;
+    ctx.fillRect(0, 0, W / 2, H);
+    ctx.fillStyle = '#07080b';
+    ctx.fillRect(W / 2, 0, W / 2, H);
+    ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(W / 2, 0); ctx.lineTo(W / 2, H); ctx.stroke();
+    ctx.restore();
+  }
 
   if (rMix > 0.008) {
     ctx.fillStyle = `rgba(255,255,255,${(0.06 * rMix).toFixed(4)})`;
@@ -930,7 +1067,8 @@ function renderEyePreviewFrame() {
     }
   }
 
-  if (gMix > 0.01 && typeof ctx.createRadialGradient === 'function') {
+  const stdGMix = gMix * (1 - mMix);
+  if (stdGMix > 0.01 && typeof ctx.createRadialGradient === 'function') {
     const drawGlow = ex => {
       const ey = H / 2;
       const rxG = st.dispShape === 'stars' ? 40 : 38;
@@ -940,9 +1078,9 @@ function renderEyePreviewFrame() {
       ctx.translate(ex, ey);
       ctx.scale(1, ryG / rxG);
       const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rxG);
-      g.addColorStop(0, `rgba(${er},${eg},${eb},${(0.24 * gMix).toFixed(4)})`);
-      g.addColorStop(0.38, `rgba(${er},${eg},${eb},${(0.11 * gMix).toFixed(4)})`);
-      g.addColorStop(0.72, `rgba(${er},${eg},${eb},${(0.03 * gMix).toFixed(4)})`);
+      g.addColorStop(0, `rgba(${er},${eg},${eb},${(0.24 * stdGMix).toFixed(4)})`);
+      g.addColorStop(0.38, `rgba(${er},${eg},${eb},${(0.11 * stdGMix).toFixed(4)})`);
+      g.addColorStop(0.72, `rgba(${er},${eg},${eb},${(0.03 * stdGMix).toFixed(4)})`);
       g.addColorStop(1, `rgba(${er},${eg},${eb},0)`);
       ctx.fillStyle = g;
       ctx.beginPath();
@@ -1049,8 +1187,99 @@ function renderEyePreviewFrame() {
     ctx.restore();
   };
 
-  drawOne(W / 2 - 30);
-  drawOne(W / 2 + 30);
+  if (mMix < 0.992) {
+    ctx.save();
+    ctx.globalAlpha = 1 - mMix;
+    drawOne(W / 2 - 30);
+    drawOne(W / 2 + 30);
+    ctx.restore();
+  }
+  if (mMix > 0.008) {
+    ctx.save();
+    ctx.globalAlpha = mMix;
+    // Left black bear eye
+    const lx = W / 2 - 32, ly = H / 2 - 12;
+    ctx.fillStyle = '#090a0e';
+    ctx.beginPath();
+    ctx.ellipse(lx, ly, 12.5 * sx, 14.5 * sy, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.88)';
+    ctx.beginPath();
+    ctx.ellipse(lx - 3.5, ly - 4.5, 2.5, 3.2, -0.35, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Right crimson jagged eye + glow
+    const rxC = W / 2 + 33, ryC = H / 2 - 14;
+    if (gMix > 0.02 && typeof ctx.createRadialGradient === 'function') {
+      const rg = ctx.createRadialGradient(rxC, ryC, 2, rxC, ryC, 34);
+      rg.addColorStop(0, `rgba(255, 30, 45, ${(0.34 * gMix).toFixed(3)})`);
+      rg.addColorStop(1, 'rgba(255, 30, 45, 0)');
+      ctx.fillStyle = rg;
+      ctx.beginPath(); ctx.arc(rxC, ryC, 34, 0, Math.PI * 2); ctx.fill();
+    }
+    const mapJ = (u, v) => [rxC + u * 23 * sx, ryC + v * 19 * sy];
+    ctx.save();
+    ctx.beginPath();
+    let p0 = mapJ(-1.02, 0.34); ctx.moveTo(p0[0], p0[1]);
+    let pc = mapJ(-0.70, -0.28), p1 = mapJ(-0.28, -0.34); ctx.quadraticCurveTo(pc[0], pc[1], p1[0], p1[1]);
+    pc = mapJ(-0.02, -0.30); p1 = mapJ(0.11, -0.02); ctx.quadraticCurveTo(pc[0], pc[1], p1[0], p1[1]);
+    pc = mapJ(0.56, -0.14); p1 = mapJ(1.06, -0.78); ctx.quadraticCurveTo(pc[0], pc[1], p1[0], p1[1]);
+    pc = mapJ(0.84, 0.24); p1 = mapJ(0.44, 0.34); ctx.quadraticCurveTo(pc[0], pc[1], p1[0], p1[1]);
+    pc = mapJ(0.18, 0.44); p1 = mapJ(-0.03, 0.14); ctx.quadraticCurveTo(pc[0], pc[1], p1[0], p1[1]);
+    pc = mapJ(-0.18, 0.42); p1 = mapJ(-0.36, 0.38); ctx.quadraticCurveTo(pc[0], pc[1], p1[0], p1[1]);
+    pc = mapJ(-0.68, 0.38); p1 = mapJ(-1.02, 0.34); ctx.quadraticCurveTo(pc[0], pc[1], p1[0], p1[1]);
+    ctx.closePath();
+    ctx.fillStyle = '#ea081e';
+    ctx.fill();
+    ctx.clip();
+    const ix = rxC - 4, iy = ryC + 1;
+    ctx.strokeStyle = 'rgba(92, 0, 12, 0.85)'; ctx.lineWidth = 2.0;
+    ctx.beginPath(); ctx.arc(ix, iy, 12, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255, 68, 78, 0.85)'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.arc(ix, iy, 8.2, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#ff3b48';
+    ctx.beginPath(); ctx.arc(ix, iy, 3.6, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    // Mini white muzzle + black nose + asymmetric grin
+    const mx = W / 2, my = H / 2 + 25;
+    ctx.fillStyle = '#f8f9fc';
+    ctx.strokeStyle = '#07080b';
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.ellipse(mx, my, 24, 15.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#090a0e';
+    ctx.beginPath();
+    ctx.moveTo(mx - 13, my + 4);
+    ctx.quadraticCurveTo(mx - 7, my + 5, mx - 1.5, my + 5);
+    ctx.quadraticCurveTo(mx - 3, my + 12, mx - 9, my + 11.5);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(mx - 1.5, my + 5);
+    ctx.quadraticCurveTo(mx + 20, my + 5, mx + 52, my - 15);
+    ctx.quadraticCurveTo(mx + 44, my + 2, mx + 24, my + 9);
+    ctx.quadraticCurveTo(mx + 10, my + 12, mx - 1.5, my + 12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#07080b';
+    ctx.beginPath();
+    ctx.moveTo(mx - 6, my - 7);
+    ctx.quadraticCurveTo(mx, my - 9, mx + 6, my - 7);
+    ctx.quadraticCurveTo(mx + 5, my - 2, mx, my - 0.5);
+    ctx.quadraticCurveTo(mx - 5, my - 2, mx - 6, my - 7);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(mx, my - 1); ctx.lineTo(mx, my + 5); ctx.stroke();
+    ctx.restore();
+  }
 }
 
 function startEyePreviewAnim() {
@@ -1076,6 +1305,14 @@ function startEyePreviewAnim() {
       active = true;
     } else {
       st.retroMix = rTarget;
+    }
+
+    const mTarget = st.targetShape === 'monokuma' ? 1 : 0;
+    if (Math.abs(st.monoMix - mTarget) > 0.002) {
+      st.monoMix += (mTarget - st.monoMix) * (1 - Math.exp(-dt * 14));
+      active = true;
+    } else {
+      st.monoMix = mTarget;
     }
 
     const gTarget = curEyeGlow ? 1 : 0;
@@ -1179,6 +1416,7 @@ function applyEyeStyle(shape, color, pupilCol = curPupilColor, broadcast = true,
   }
   if ($('eyeGlowToggle')) $('eyeGlowToggle').checked = curEyeGlow;
   document.documentElement.style.setProperty('--eye-col', /^#[0-9a-f]{6}$/i.test(color || '') ? color : '#ffffff');
+  if (pipScreenEl) pipScreenEl.classList.toggle('monokuma', shape === 'monokuma');
 
   if (shapeChanged) {
     eyePreviewAnim.prevShape = eyePreviewAnim.dispShape;
@@ -1264,6 +1502,17 @@ function applyLookInterval(sec, broadcast = true) {
   $('lookRandomBtn').classList.toggle('on', curLookRandom);
   if (broadcast) postToSim({ type: 'pip-look-interval', seconds: curLookIntervalSec });
 }
+function applyHeadTurnInterval(sec, broadcast = true) {
+  curHeadTurnIntervalSec = Math.max(1, Math.min(30, Number(sec) || 5));
+  localStorage.setItem('keypet.headTurnIntervalSec', String(curHeadTurnIntervalSec));
+  if ($('headTurnIntervalInput')) {
+    $('headTurnIntervalInput').value = String(curHeadTurnIntervalSec);
+    $('headTurnIntervalInput').disabled = curHeadTurnRandom;
+  }
+  if ($('headTurnIntervalOut')) $('headTurnIntervalOut').textContent = curHeadTurnRandom ? 'рандом' : (curHeadTurnIntervalSec + ' с');
+  if ($('headTurnRandomBtn')) $('headTurnRandomBtn').classList.toggle('on', curHeadTurnRandom);
+  if (broadcast) postToSim({ type: 'pip-head-turn-interval', seconds: curHeadTurnIntervalSec });
+}
 function applyPupilRandom(on, broadcast = true) {
   curPupilRandom = !!on;
   localStorage.setItem('keypet.pupilRandom', curPupilRandom ? '1' : '0');
@@ -1282,18 +1531,26 @@ function applyLookRandom(on, broadcast = true) {
   applyLookInterval(curLookIntervalSec, false);
   if (broadcast) postToSim({ type: 'pip-look-random', random: curLookRandom });
 }
+function applyHeadTurnRandom(on, broadcast = true) {
+  curHeadTurnRandom = !!on;
+  localStorage.setItem('keypet.headTurnRandom', curHeadTurnRandom ? '1' : '0');
+  applyHeadTurnInterval(curHeadTurnIntervalSec, false);
+  if (broadcast) postToSim({ type: 'pip-head-turn-random', random: curHeadTurnRandom });
+}
 if ($('pupilIntervalInput')) $('pupilIntervalInput').oninput = e => applyPupilInterval(e.target.value);
 $('moodIntervalInput').oninput = e => applyMoodInterval(e.target.value);
 $('lookIntervalInput').oninput = e => applyLookInterval(e.target.value);
+if ($('headTurnIntervalInput')) $('headTurnIntervalInput').oninput = e => applyHeadTurnInterval(e.target.value);
 if ($('pupilRandomBtn')) $('pupilRandomBtn').onclick = () => applyPupilRandom(!curPupilRandom);
 $('moodRandomBtn').onclick = () => applyMoodRandom(!curMoodRandom);
 $('lookRandomBtn').onclick = () => applyLookRandom(!curLookRandom);
+if ($('headTurnRandomBtn')) $('headTurnRandomBtn').onclick = () => applyHeadTurnRandom(!curHeadTurnRandom);
 function handleIncomingOsSettings(d) {
   if (!d || typeof d !== 'object') return;
   if (typeof d.uiColor === 'string' && /^#[0-9a-f]{6}$/i.test(d.uiColor)) {
     applyUiColor(d.uiColor, false);
   }
-  if (d.theme === 1 || d.theme === 3 || d.theme === 4) {
+  if (d.theme === 1 || d.theme === 3 || d.theme === 4 || d.theme === 5) {
     $('theme').value = String(d.theme);
     localStorage.setItem('keypet.theme', String(d.theme));
     send('theme ' + d.theme);
@@ -1407,7 +1664,11 @@ function drawClockPreview() {
   const col = cfg.color || '#ffffff';
   const themeVal = Number($('theme')?.value);
   const uiAcc = /^#[0-9a-f]{6}$/i.test(curUiColor || '') ? curUiColor : '#ff5a1f';
-  const acc = (themeVal === 3 && uiAcc.toLowerCase() === '#ff5a1f') ? '#34c759' : uiAcc;
+  const acc = (themeVal === 3 && uiAcc.toLowerCase() === '#ff5a1f')
+    ? '#34c759'
+    : (themeVal === 5 && uiAcc.toLowerCase() === '#ff5a1f')
+      ? '#ff1e2d'
+      : uiAcc;
   const accSoft = `rgba(${parseInt(acc.slice(1,3),16)},${parseInt(acc.slice(3,5),16)},${parseInt(acc.slice(5,7),16)},0.45)`;
   if (themeVal === 4) {
     ctx.fillStyle = 'rgba(255,255,255,0.08)';
@@ -1417,6 +1678,14 @@ function drawClockPreview() {
         ctx.beginPath(); ctx.arc(x, y, 1.1, 0, Math.PI * 2); ctx.fill();
       }
     }
+  } else if (themeVal === 5) {
+    ctx.save();
+    ctx.beginPath(); ctx.arc(cx, cy, W / 2, 0, Math.PI * 2); ctx.clip();
+    ctx.fillStyle = 'rgba(255,255,255,0.05)';
+    ctx.fillRect(0, 0, cx, H);
+    ctx.fillStyle = 'rgba(255,255,255,0.12)';
+    ctx.fillRect(cx - 0.5, 0, 1, H);
+    ctx.restore();
   }
   const pct = siteBat.level;
   const batCol = pct > 10 ? acc : '#ff453a';
@@ -1636,9 +1905,11 @@ addEventListener('message', e => {
     if (d.pupilIntervalSec != null) applyPupilInterval(d.pupilIntervalSec, false);
     if (d.moodIntervalSec != null) applyMoodInterval(d.moodIntervalSec, false);
     if (d.lookIntervalSec != null) applyLookInterval(d.lookIntervalSec, false);
+    if (d.headTurnIntervalSec != null) applyHeadTurnInterval(d.headTurnIntervalSec, false);
     if (d.pupilRandom != null) applyPupilRandom(d.pupilRandom, false);
     if (d.moodRandom != null) applyMoodRandom(d.moodRandom, false);
     if (d.lookRandom != null) applyLookRandom(d.lookRandom, false);
+    if (d.headTurnRandom != null) applyHeadTurnRandom(d.headTurnRandom, false);
     if (d.clockCfg) applyClockCfg(d.clockCfg, false);
     if (typeof d.steps === 'number' && Number.isFinite(d.steps)) {
       siteSteps = Math.max(0, Math.round(d.steps));
@@ -1663,9 +1934,11 @@ addEventListener('storage', e => {
   if (e.key === 'keypet.pupilIntervalSec' && e.newValue) applyPupilInterval(e.newValue, false);
   if (e.key === 'keypet.moodIntervalSec' && e.newValue) applyMoodInterval(e.newValue, false);
   if (e.key === 'keypet.lookIntervalSec' && e.newValue) applyLookInterval(e.newValue, false);
+  if (e.key === 'keypet.headTurnIntervalSec' && e.newValue) applyHeadTurnInterval(e.newValue, false);
   if (e.key === 'keypet.pupilRandom') applyPupilRandom(e.newValue === '1', false);
   if (e.key === 'keypet.moodRandom') applyMoodRandom(e.newValue === '1', false);
   if (e.key === 'keypet.lookRandom') applyLookRandom(e.newValue === '1', false);
+  if (e.key === 'keypet.headTurnRandom') applyHeadTurnRandom(e.newValue === '1', false);
   if (e.key === 'keypet.badgeFirst' || e.key === 'keypet.badgeLast' || e.key === 'keypet.badgeOrg') readBadgeLocal();
   if (e.key === 'keypet.simSteps' && e.newValue !== null) {
     siteSteps = Math.max(0, Math.round(Number(e.newValue) || 0));
@@ -1685,6 +1958,7 @@ applyEyeStyle(curEyeShape, curEyeColor, curPupilColor, true, curEyeGlow, curPupi
 applyPupilInterval(curPupilIntervalSec);
 applyMoodInterval(curMoodIntervalSec);
 applyLookInterval(curLookIntervalSec);
+applyHeadTurnInterval(curHeadTurnIntervalSec);
 applyClockCfg(curClockCfg);
 
 /* ---------- tabs ---------- */
@@ -1694,9 +1968,11 @@ $('simFrame').addEventListener('load', () => {
   applyPupilInterval(curPupilIntervalSec);
   applyMoodInterval(curMoodIntervalSec);
   applyLookInterval(curLookIntervalSec);
+  applyHeadTurnInterval(curHeadTurnIntervalSec);
   applyPupilRandom(curPupilRandom);
   applyMoodRandom(curMoodRandom);
   applyLookRandom(curLookRandom);
+  applyHeadTurnRandom(curHeadTurnRandom);
   applyClockCfg(curClockCfg);
   if (siteBat.fromDevice) postToSim({ type: 'pip-battery', level: siteBat.level, charging: siteBat.charging });
   syncBadgeToSim(false);
@@ -1708,7 +1984,7 @@ $('tabs').onclick = e => {
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
   document.querySelectorAll('section[data-tab]').forEach(s => s.hidden = s.dataset.tab !== t);
   if (t === 'sim') {
-    if (!$('simFrame').src) $('simFrame').src = '/simulator/';
+    if (!$('simFrame').src) $('simFrame').src = '/simulator/?v=' + Date.now();
     else {
       applyClockCfg(curClockCfg);
       syncBadgeToSim(false);

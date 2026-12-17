@@ -277,7 +277,8 @@ void th_wipe(lv_obj_t *scr, uint32_t bg)
     lv_anim_set_var(&a, curtain);
     lv_anim_set_exec_cb(&a, curtain_exec);
     lv_anim_set_values(&a, 0, LV_VER_RES);
-    lv_anim_set_duration(&a, 220);
+    lv_anim_set_duration(&a, 250);
+    lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
     lv_anim_set_completed_cb(&a, curtain_done);
     lv_anim_start(&a);
 }
