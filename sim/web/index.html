@@ -251,6 +251,12 @@ function createJsFallbackPip() {
   const blendCanvas = document.createElement('canvas');
   blendCanvas.width = S; blendCanvas.height = S;
   const blendCtx = blendCanvas.getContext('2d');
+  const transFromCanvas = document.createElement('canvas');
+  transFromCanvas.width = S; transFromCanvas.height = S;
+  const transFromCtx = transFromCanvas.getContext('2d');
+  const transToCanvas = document.createElement('canvas');
+  transToCanvas.width = S; transToCanvas.height = S;
+  const transToCtx = transToCanvas.getContext('2d');
   const nothingSampleCanvas = document.createElement('canvas');
   nothingSampleCanvas.width = NOTHING_G; nothingSampleCanvas.height = NOTHING_G;
   const nothingSampleCtx = nothingSampleCanvas.getContext('2d', { willReadFrequently: true });
@@ -921,6 +927,29 @@ function createJsFallbackPip() {
     return null;
   }
   let menuScroll = 0, menuScrollTarget = 0, menuVel = 0;
+  let menuFocusVis = 1, gamesFocusVis = 0, qrFocusVis = 0;
+  const screenTrans = {
+    active: false,
+    from: 'pip',
+    to: 'pip',
+    dir: 1,
+    axis: 'x',
+    t: 1,
+    startP: 0,
+    dur: 0.36,
+    fromDrag: false
+  };
+  const swipeBack = {
+    active: false,
+    gestureLock: 'none',
+    from: 'menu',
+    to: 'pip',
+    p: 0,
+    vx: 0,
+    lastX: 0,
+    lastAt: 0,
+    canceling: false
+  };
   let menuHover = { x: -1, y: -1, active: false }, menuPressedKey = null, menuPressedAt = 0;
   let menuDragMoved = false, menuLastDragY = 0, menuLastDragAt = 0;
   let phoneState = '—', phoneShots = 0, hostState = 'off', hostNexts = 0, hostPrevs = 0, hostClicks = 0, hostScroll = 0;
@@ -1265,7 +1294,8 @@ function createJsFallbackPip() {
     st.mood = 'asleep';
     st.reaction = '';
     reactLeft = 0;
-    st.screen = 'pip';
+    if (st.screen !== 'pip') navigateScreen('pip', { dir: -1, dur: 0.38 });
+    else st.screen = 'pip';
     displayOn = true;
     wakeTapCount = 0;
     lastWakeTapAt = -10;
@@ -1402,6 +1432,57 @@ function createJsFallbackPip() {
     });
   }
   function isListScreen(s) { return s === 'menu' || s === 'games' || s === 'qr'; }
+  function getScreenDepth(scr) {
+    if (scr === 'pip') return 0;
+    if (scr === 'menu') return 1;
+    if (GAME_IDS.has(scr) || scr === 'qr_view') return 3;
+    return 2;
+  }
+  function getBackScreen(scr) {
+    if (scr === 'pip' || scr === 'g2048' || (scr === 'flappy' && flappy.state === 'playing')) return null;
+    if (scr === 'games' || scr === 'qr') return 'menu';
+    if (GAME_IDS.has(scr)) return 'games';
+    if (scr === 'qr_view') return 'qr';
+    return scr === 'menu' ? 'pip' : 'menu';
+  }
+  function navigateScreen(nextScreen, opts = {}) {
+    if (!nextScreen) return;
+    const prevScreen = st.screen;
+    if (nextScreen === prevScreen && !opts.force) return;
+    const dir = typeof opts.dir === 'number' ? opts.dir : (getScreenDepth(nextScreen) < getScreenDepth(prevScreen) ? -1 : 1);
+    const axis = opts.axis || 'x';
+    const dur = opts.dur || (dir === 1 ? 0.36 : 0.33);
+    const fromDrag = !!opts.fromDrag;
+    const startP = typeof opts.startP === 'number' ? Math.max(0, Math.min(0.98, opts.startP)) : 0;
+    if (screenTrans.active && !fromDrag && nextScreen === screenTrans.from) {
+      const eCur = 1 - Math.pow(1 - Math.max(0, Math.min(1, screenTrans.t)), 3.6);
+      screenTrans.from = prevScreen;
+      screenTrans.to = nextScreen;
+      screenTrans.dir = dir;
+      screenTrans.axis = axis;
+      screenTrans.startP = Math.max(0.02, 1 - eCur);
+      screenTrans.t = 0;
+      screenTrans.dur = Math.max(0.18, dur * (1 - screenTrans.startP * 0.55));
+      screenTrans.fromDrag = true;
+    } else {
+      screenTrans.active = true;
+      screenTrans.from = prevScreen;
+      screenTrans.to = nextScreen;
+      screenTrans.dir = dir;
+      screenTrans.axis = axis;
+      screenTrans.startP = startP;
+      screenTrans.t = 0;
+      screenTrans.dur = dur;
+      screenTrans.fromDrag = fromDrag;
+    }
+    if (!fromDrag) {
+      swipeBack.active = false;
+      swipeBack.canceling = false;
+      swipeBack.p = 0;
+      swipeBack.gestureLock = 'none';
+    }
+    st.screen = nextScreen;
+  }
   function getMenuItems(listScr = st.screen) { return listScr === 'games' ? GAME_ITEMS : listScr === 'qr' ? getQrItems() : MENU_ITEMS; }
   function getListScrollBounds(listScr = st.screen) {
     const count = getMenuItems(listScr).length;
@@ -1619,16 +1700,16 @@ function createJsFallbackPip() {
     if (fromScreen === 'qr') {
       if (item.isEmpty) { M._sim_say(10); return; }
       qrIndex = item.qrIdx || 0;
-      st.screen = 'qr_view';
+      navigateScreen('qr_view', { dir: 1 });
       return;
     }
     if (item.id === 'qr') {
       const qCount = getQrItems().length;
       qrScroll = qrScrollTarget = qCount <= 1 ? -90 : 0;
-      qrIdx = qCount <= 1 ? 0 : 1;
+      qrIdx = qrFocusVis = qCount <= 1 ? 0 : 1;
     } else if (item.id === 'games') {
       gamesScroll = gamesScrollTarget = 0;
-      gamesIdx = GAME_ITEMS.length > 1 ? 1 : 0;
+      gamesIdx = gamesFocusVis = GAME_ITEMS.length > 1 ? 1 : 0;
     } else if (item.id === 'calc') {
       calcSt.pressed = null;
     } else if (item.id === 'dino') dinoReset(false);
@@ -1640,7 +1721,7 @@ function createJsFallbackPip() {
     else if (item.id === 'coin') { coinSt.spin = 0; coinSt.landed = true; }
     else if (item.id === 'dice') { diceSt.tossing = false; diceSt.t = 1; }
     else if (item.id === 'maze') { mazeSt.x = 1.5; mazeSt.y = 1.5; }
-    st.screen = item.id;
+    navigateScreen(item.id, { dir: item.id === 'pip' ? -1 : 1 });
   }
   function getEmotionPupilScale(m, isRight) {
     if (m === 'shocked') return 0.58;
@@ -1899,11 +1980,14 @@ function createJsFallbackPip() {
     return { stage: 'arc', arcCurve: 0, popScale: 0, pulse: 1, green: false, elapsed: 0 };
   }
   function renderPillListScreen(listScr, font) {
-    const hoveredRow = menuHover.active ? hitListRow(menuHover.x, menuHover.y, listScr) : null;
+    const hoveredRow = (!screenTrans.active && !swipeBack.active && menuHover.active) ? hitListRow(menuHover.x, menuHover.y, listScr) : null;
     const pressedKey = listScr === 'games' ? gamesPressedKey : listScr === 'qr' ? qrPressedKey : menuPressedKey;
     const pressedAt = listScr === 'games' ? gamesPressedAt : listScr === 'qr' ? qrPressedAt : menuPressedAt;
     const activeIdx = listScr === 'games' ? gamesIdx : listScr === 'qr' ? qrIdx : menuIdx;
-    const flashActive = pressedKey !== null && (tSec - pressedAt) < 0.16;
+    const focusVis = listScr === 'games' ? gamesFocusVis : listScr === 'qr' ? qrFocusVis : menuFocusVis;
+    const enteringList = screenTrans.active && screenTrans.to === listScr && screenTrans.dir === 1;
+    const enterBaseT = enteringList ? Math.max(0, Math.min(1, screenTrans.t)) : 1;
+    const flashActive = pressedKey !== null && (tSec - pressedAt) < 0.22;
     const rows = getListLayout(listScr);
     ctx.save();
     ctx.beginPath();
@@ -1912,26 +1996,35 @@ function createJsFallbackPip() {
     for (const r of rows) {
       if (r.y + r.h < -10 || r.y > S + 10 || r.alpha <= 0.015) continue;
       const isHover = hoveredRow && hoveredRow.index === r.index;
-      const isBtnFocus = r.index === activeIdx && !hoveredRow;
+      const focusAmt = hoveredRow ? 0 : Math.max(0, 1 - Math.abs(r.index - focusVis));
       const key = listScr === 'qr' ? 'qr_' + r.index : r.item.id;
       const isPress = flashActive && pressedKey === key;
-      const scale = r.scale * (isPress ? 0.968 : 1);
+      let enterScale = 1, enterAlpha = 1, enterX = 0;
+      if (enteringList) {
+        const lag = Math.min(0.24, Math.abs(r.index - activeIdx) * 0.048);
+        const uRow = Math.max(0, Math.min(1, (enterBaseT - lag) / Math.max(0.01, 1 - lag)));
+        const eRow = 1 - Math.pow(1 - uRow, 3.2);
+        enterScale = 0.92 + 0.08 * eRow;
+        enterAlpha = Math.min(1, eRow * 1.15);
+        enterX = (1 - eRow) * (18 + Math.abs(r.index - activeIdx) * 9);
+      }
+      const scale = r.scale * enterScale * (1 + 0.014 * focusAmt) * (isPress ? 0.962 : 1);
       ctx.save();
-      ctx.globalAlpha = r.alpha;
-      ctx.translate(S / 2, r.cy);
+      ctx.globalAlpha = r.alpha * enterAlpha;
+      ctx.translate(S / 2 + enterX, r.cy);
       ctx.scale(scale, scale);
       ctx.translate(-S / 2, -r.cy);
       const isNothing = st.theme === 4;
       const itemAcc = getEffectiveAcc();
       const fill = isNothing
-        ? (isPress ? mixHexColor(itemAcc, [0, 0, 0], 0.89) : isHover ? mixHexColor(itemAcc, [0, 0, 0], 0.93) : isBtnFocus ? mixHexColor(itemAcc, [0, 0, 0], 0.95) : '#050506')
-        : (isPress ? mixHexColor(itemAcc, [0, 0, 0], 0.88) : isHover ? mixHexColor(itemAcc, [0, 0, 0], 0.93) : isBtnFocus ? mixHexColor(itemAcc, [0, 0, 0], 0.95) : '#000000');
-      const border = isNothing
-        ? (isHover || isBtnFocus ? itemAcc : accRgba(itemAcc, 0.35))
-        : (isHover || isBtnFocus ? itemAcc : accRgba(itemAcc, 0.26));
+        ? (isPress ? mixHexColor(itemAcc, [0, 0, 0], 0.88) : isHover ? mixHexColor(itemAcc, [0, 0, 0], 0.93) : focusAmt > 0.02 ? mixHexColor(itemAcc, [0, 0, 0], 1 - 0.055 * focusAmt) : '#050506')
+        : (isPress ? mixHexColor(itemAcc, [0, 0, 0], 0.87) : isHover ? mixHexColor(itemAcc, [0, 0, 0], 0.93) : focusAmt > 0.02 ? mixHexColor(itemAcc, [0, 0, 0], 1 - 0.055 * focusAmt) : '#000000');
+      const baseBorderA = isNothing ? 0.35 : 0.26;
+      const borderA = isHover ? 1 : (baseBorderA + (1 - baseBorderA) * focusAmt);
+      const border = borderA >= 0.98 ? itemAcc : accRgba(itemAcc, borderA.toFixed(3));
       ctx.fillStyle = fill;
       ctx.strokeStyle = border;
-      ctx.lineWidth = isNothing ? 1.4 : (isHover || isBtnFocus ? 1.5 : 1.1);
+      ctx.lineWidth = isNothing ? 1.4 : (1.1 + 0.42 * (isHover ? 1 : focusAmt));
       if (isNothing) ctx.setLineDash([2, 4]);
       ctx.beginPath();
       ctx.roundRect(r.x, r.y, r.w, r.h, 40);
@@ -1939,11 +2032,14 @@ function createJsFallbackPip() {
       ctx.stroke();
       if (isNothing) {
         ctx.setLineDash([]);
-        if (isHover || isBtnFocus) {
+        if (isHover || focusAmt > 0.25) {
+          ctx.save();
+          ctx.globalAlpha *= isHover ? 1 : focusAmt;
           ctx.fillStyle = itemAcc;
           ctx.beginPath();
           ctx.arc(r.x + r.w - 20, r.y + r.h / 2, 4, 0, Math.PI * 2);
           ctx.fill();
+          ctx.restore();
         }
       }
 
@@ -2405,8 +2501,8 @@ function createJsFallbackPip() {
     ctx.fillText(txt, ix + 15, cy + 0.5);
     ctx.restore();
   }
-  function drawNothingDotMatrixOutput(aodDim = false) {
-    ctx = mainCtx;
+  function drawNothingDotMatrixOutput(aodDim = false, destCtx = mainCtx) {
+    ctx = destCtx || mainCtx;
     ctx.drawImage(nothingLatticeCanvas, 0, 0);
     for (let i = 0; i < lastEyeGlows.length; i++) {
       const g = lastEyeGlows[i];
@@ -2479,53 +2575,165 @@ function createJsFallbackPip() {
     }
     ctx.restore();
   }
-  function renderScreen() {
-    const isPipScreen = st.screen === 'pip';
-    const rMix = isPipScreen ? Math.max(0, Math.min(1, retroMix)) : 0;
-    const usePureNothing = isPipScreen && rMix >= 0.992;
-    const useBlendNothing = isPipScreen && rMix > 0.008 && rMix < 0.992;
-    if (usePureNothing) {
-      renderScreenBody(nothingCtx, true);
-      const sleepDim = !!(st.aod || st.asleep) && sleepAnim >= 0.50;
-      drawNothingDotMatrixOutput(sleepDim);
-    } else if (useBlendNothing) {
-      renderScreenBody(blendCtx, false);
-      renderScreenBody(nothingCtx, true);
-      const sleepDim = !!(st.aod || st.asleep) && sleepAnim >= 0.50;
-      drawNothingDotMatrixOutput(sleepDim);
-      mainCtx.save();
-      mainCtx.globalAlpha = 1 - rMix;
-      mainCtx.drawImage(blendCanvas, 0, 0);
-      mainCtx.restore();
-    } else {
-      renderScreenBody(mainCtx, false);
-    }
-    if (usePureNothing || useBlendNothing) {
-      const sleepDim = !!(st.aod || st.asleep) && sleepAnim >= 0.50;
-      // Draw crisp legible text overlays on top of dot-matrix Pip face
-      ctx = mainCtx;
-      if (sleepDim && typeof drawNothingPipCrispAodText === 'function') {
-        drawNothingPipCrispAodText();
+  function renderSingleScreen(scr, destCtx) {
+    const savedScr = st.screen;
+    st.screen = scr;
+    try {
+      const isPipScreen = scr === 'pip';
+      const rMix = isPipScreen ? Math.max(0, Math.min(1, retroMix)) : 0;
+      const usePureNothing = isPipScreen && rMix >= 0.992;
+      const useBlendNothing = isPipScreen && rMix > 0.008 && rMix < 0.992;
+      if (usePureNothing) {
+        renderScreenBody(nothingCtx, true);
+        const sleepDim = !!(st.aod || st.asleep) && sleepAnim >= 0.50;
+        drawNothingDotMatrixOutput(sleepDim, destCtx);
+      } else if (useBlendNothing) {
+        renderScreenBody(blendCtx, false);
+        renderScreenBody(nothingCtx, true);
+        const sleepDim = !!(st.aod || st.asleep) && sleepAnim >= 0.50;
+        drawNothingDotMatrixOutput(sleepDim, destCtx);
+        destCtx.save();
+        destCtx.globalAlpha = 1 - rMix;
+        destCtx.drawImage(blendCanvas, 0, 0);
+        destCtx.restore();
       } else {
-        if (wakeAodAlpha > 0.01 && typeof drawNothingPipCrispAodText === 'function') {
-          drawNothingPipCrispAodText(wakeAodAlpha);
-        }
-        if (chargeOverlayUntil > tSec) drawChargeBezelOverlay(true, false);
-        if (notifyBannerUntil > tSec && notifyBannerText) {
-          ctx.save();
-          ctx.fillStyle = 'rgba(16, 16, 20, 0.95)';
-          ctx.strokeStyle = getEffectiveAcc();
-          ctx.lineWidth = 1.5;
-          ctx.beginPath(); ctx.roundRect(76, 44, S - 152, 42, 21); ctx.fill(); ctx.stroke();
-          ctx.fillStyle = '#f2f2f5';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.font = '600 13px "Courier New", monospace';
-          ctx.fillText(notifyBannerText, S / 2, 65, S - 180);
-          ctx.restore();
+        renderScreenBody(destCtx, false);
+      }
+      if (usePureNothing || useBlendNothing) {
+        const sleepDim = !!(st.aod || st.asleep) && sleepAnim >= 0.50;
+        // Draw crisp legible text overlays on top of dot-matrix Pip face
+        ctx = destCtx;
+        if (sleepDim && typeof drawNothingPipCrispAodText === 'function') {
+          drawNothingPipCrispAodText();
+        } else {
+          if (wakeAodAlpha > 0.01 && typeof drawNothingPipCrispAodText === 'function') {
+            drawNothingPipCrispAodText(wakeAodAlpha);
+          }
+          if (chargeOverlayUntil > tSec) drawChargeBezelOverlay(true, false);
+          if (notifyBannerUntil > tSec && notifyBannerText) {
+            ctx.save();
+            ctx.fillStyle = 'rgba(16, 16, 20, 0.95)';
+            ctx.strokeStyle = getEffectiveAcc();
+            ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.roundRect(76, 44, S - 152, 42, 21); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#f2f2f5';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.font = '600 13px "Courier New", monospace';
+            ctx.fillText(notifyBannerText, S / 2, 65, S - 180);
+            ctx.restore();
+          }
         }
       }
+    } finally {
+      st.screen = savedScr;
     }
+  }
+  function renderScreen() {
+    if (!screenTrans.active && !swipeBack.active) {
+      renderSingleScreen(st.screen, mainCtx);
+      return;
+    }
+    const isSwipeNow = swipeBack.active && !screenTrans.active;
+    const fromScr = isSwipeNow ? swipeBack.from : screenTrans.from;
+    const toScr = isSwipeNow ? swipeBack.to : screenTrans.to;
+    const dir = isSwipeNow ? -1 : screenTrans.dir;
+    const axis = isSwipeNow ? 'x' : screenTrans.axis;
+
+    renderSingleScreen(fromScr, transFromCtx);
+    renderSingleScreen(toScr, transToCtx);
+
+    mainCtx.save();
+    mainCtx.fillStyle = '#000000';
+    mainCtx.fillRect(0, 0, S, S);
+    mainCtx.beginPath();
+    mainCtx.arc(S / 2, S / 2, S / 2, 0, Math.PI * 2);
+    mainCtx.clip();
+
+    if (dir === 1) {
+      const u = Math.max(0, Math.min(1, screenTrans.t));
+      const ePos = 1 - Math.pow(1 - u, 4.2);
+      const eBg = 1 - Math.pow(1 - u, 3.2);
+      const fgAlpha = Math.min(1, Math.pow(u, 0.56) * 1.15);
+
+      const bgScale = 1 - 0.14 * eBg;
+      const bgTx = -56 * eBg;
+      const bgAlpha = Math.max(0, 1 - 0.88 * Math.pow(eBg, 1.15));
+      if (bgAlpha > 0.01) {
+        mainCtx.save();
+        mainCtx.globalAlpha = bgAlpha;
+        mainCtx.translate(S / 2 + bgTx, S / 2);
+        mainCtx.scale(bgScale, bgScale);
+        mainCtx.translate(-S / 2, -S / 2);
+        mainCtx.beginPath();
+        mainCtx.arc(S / 2, S / 2, S / 2, 0, Math.PI * 2);
+        mainCtx.clip();
+        mainCtx.drawImage(transFromCanvas, 0, 0);
+        mainCtx.fillStyle = `rgba(0,0,0,${(0.36 * eBg).toFixed(3)})`;
+        mainCtx.fillRect(0, 0, S, S);
+        mainCtx.restore();
+      }
+
+      const fgTx = (1 - ePos) * (S * 0.54);
+      const fgScale = 0.90 + 0.10 * ePos;
+      mainCtx.save();
+      mainCtx.globalAlpha = fgAlpha;
+      mainCtx.translate(S / 2 + fgTx, S / 2);
+      mainCtx.scale(fgScale, fgScale);
+      mainCtx.translate(-S / 2, -S / 2);
+      mainCtx.beginPath();
+      mainCtx.arc(S / 2, S / 2, S / 2, 0, Math.PI * 2);
+      mainCtx.clip();
+      mainCtx.drawImage(transToCanvas, 0, 0);
+      mainCtx.restore();
+    } else {
+      let ePos;
+      if (isSwipeNow) {
+        ePos = Math.max(0, Math.min(1, swipeBack.p));
+      } else {
+        const u = Math.max(0, Math.min(1, screenTrans.t));
+        const easeU = screenTrans.fromDrag ? (1 - Math.pow(1 - u, 3.0)) : (1 - Math.pow(1 - u, 4.0));
+        ePos = screenTrans.startP + (1 - screenTrans.startP) * easeU;
+      }
+
+      const bgScale = 0.86 + 0.14 * ePos;
+      const bgTx = axis === 'y' ? 0 : (-56 * (1 - ePos));
+      const bgTy = axis === 'y' ? (-26 * (1 - ePos)) : 0;
+      const bgAlpha = 0.14 + 0.86 * Math.pow(ePos, 0.85);
+      mainCtx.save();
+      mainCtx.globalAlpha = bgAlpha;
+      mainCtx.translate(S / 2 + bgTx, S / 2 + bgTy);
+      mainCtx.scale(bgScale, bgScale);
+      mainCtx.translate(-S / 2, -S / 2);
+      mainCtx.beginPath();
+      mainCtx.arc(S / 2, S / 2, S / 2, 0, Math.PI * 2);
+      mainCtx.clip();
+      mainCtx.drawImage(transToCanvas, 0, 0);
+      const scrim = 0.34 * (1 - ePos);
+      if (scrim > 0.008) {
+        mainCtx.fillStyle = `rgba(0,0,0,${scrim.toFixed(3)})`;
+        mainCtx.fillRect(0, 0, S, S);
+      }
+      mainCtx.restore();
+
+      const fgTx = axis === 'y' ? 0 : (ePos * (S * 0.80));
+      const fgTy = axis === 'y' ? (ePos * (S * 0.72)) : 0;
+      const fgScale = 1 - 0.08 * ePos;
+      const fgAlpha = Math.max(0, 1 - Math.pow(ePos, 1.35) * 0.96);
+      if (fgAlpha > 0.01) {
+        mainCtx.save();
+        mainCtx.globalAlpha = fgAlpha;
+        mainCtx.translate(S / 2 + fgTx, S / 2 + fgTy);
+        mainCtx.scale(fgScale, fgScale);
+        mainCtx.translate(-S / 2, -S / 2);
+        mainCtx.beginPath();
+        mainCtx.arc(S / 2, S / 2, S / 2, 0, Math.PI * 2);
+        mainCtx.clip();
+        mainCtx.drawImage(transFromCanvas, 0, 0);
+        mainCtx.restore();
+      }
+    }
+    mainCtx.restore();
   }
   function drawNothingPipCrispAodText(alphaScale = 1) {
     const clockCfg = typeof getClockCfg === 'function' ? getClockCfg() : { tz: 'auto', h24: true };
@@ -3948,7 +4156,7 @@ function createJsFallbackPip() {
       } else if (st.screen === 'qr_view') {
         const activeLinks = (osCfg.links || []).filter(l => l && (l[0] || l[1] || l[2]));
         if (!activeLinks.length) {
-          st.screen = 'qr';
+          navigateScreen('qr', { dir: -1 });
         } else {
           const idx = qrIndex % activeLinks.length;
           const [qTitle, qHandle, qUrl] = activeLinks[idx];
@@ -5908,7 +6116,7 @@ function createJsFallbackPip() {
       const items = getMenuItems();
       if (id === 0) {
         if (st.screen === 'pip') {
-          st.screen = 'menu';
+          navigateScreen('menu', { dir: 1 });
           const [minS, maxS] = getListScrollBounds('menu');
           menuScrollTarget = Math.max(minS, Math.min(maxS, menuScrollTarget));
         } else if (isListScreen(st.screen)) {
@@ -5922,11 +6130,11 @@ function createJsFallbackPip() {
         } else if (st.screen === 'badge') {
           badgeLook = (badgeLook + 1) % 3;
         } else if (GAME_IDS.has(st.screen)) {
-          st.screen = 'games';
+          navigateScreen('games', { dir: -1 });
         } else if (st.screen === 'qr_view') {
-          st.screen = 'qr';
+          navigateScreen('qr', { dir: -1 });
         } else {
-          st.screen = 'menu';
+          navigateScreen('menu', { dir: -1 });
         }
       } else {
         if (isListScreen(st.screen)) {
@@ -5939,11 +6147,11 @@ function createJsFallbackPip() {
           else if (st.screen === 'qr') { qrIdx = nextIdx; qrScrollTarget = nextTarget; }
           else { menuIdx = nextIdx; menuScrollTarget = nextTarget; }
         } else if (GAME_IDS.has(st.screen)) {
-          st.screen = 'games';
+          navigateScreen('games', { dir: -1 });
         } else if (st.screen === 'qr_view') {
-          st.screen = 'qr';
+          navigateScreen('qr', { dir: -1 });
         } else if (st.screen !== 'pip') {
-          st.screen = 'menu';
+          navigateScreen('menu', { dir: -1 });
         }
       }
     },
@@ -5989,6 +6197,13 @@ function createJsFallbackPip() {
         touchDown = true; didPet = false; touchStart = [x, y]; touchLast = [x, y];
         menuDragMoved = false; menuLastDragY = y; menuLastDragAt = tSec; menuVel = 0; gamesVel = 0; qrVel = 0;
         settingsDragMoved = false; settingsVel = 0;
+        swipeBack.active = false;
+        swipeBack.canceling = false;
+        swipeBack.p = 0;
+        swipeBack.gestureLock = 'none';
+        swipeBack.vx = 0;
+        swipeBack.lastX = x;
+        swipeBack.lastAt = tSec;
         if (isListScreen(st.screen)) {
           const r = hitListRow(x, y, st.screen);
           if (r) {
@@ -6020,6 +6235,10 @@ function createJsFallbackPip() {
           settingsPressedId = r ? r.id : null;
         }
       } else if (down && touchDown) {
+        const dxTotal = x - touchStart[0];
+        const dyTotal = y - touchStart[1];
+        const distTotal = Math.hypot(dxTotal, dyTotal);
+        const backDest = getBackScreen(st.screen);
         if (st.asleep) {
           // While sleeping in AOD, do not pet or wake on drag; wait for 3 clean taps
         } else if (st.screen === 'pip' && Math.hypot(x - touchLast[0], y - touchLast[1]) > 14) {
@@ -6038,14 +6257,31 @@ function createJsFallbackPip() {
           }
           refreshCareMood(false);
         } else if (isListScreen(st.screen)) {
-          const stepY = y - touchLast[1];
-          if (Math.hypot(x - touchStart[0], y - touchStart[1]) > 8) {
-            menuDragMoved = true;
+          if (swipeBack.gestureLock === 'none' && distTotal > 8) {
             if (st.screen === 'games') gamesPressedKey = null;
             else if (st.screen === 'qr') qrPressedKey = null;
             else menuPressedKey = null;
+            if (backDest && dxTotal > 7 && dxTotal > Math.abs(dyTotal) * 1.15) {
+              swipeBack.gestureLock = 'swipe_back';
+              swipeBack.active = true;
+              swipeBack.canceling = false;
+              swipeBack.from = st.screen;
+              swipeBack.to = backDest;
+              swipeBack.lastX = x;
+              swipeBack.lastAt = tSec;
+            } else {
+              swipeBack.gestureLock = 'vertical';
+              menuDragMoved = true;
+            }
           }
-          if (menuDragMoved) {
+          if (swipeBack.gestureLock === 'swipe_back') {
+            const dtSw = Math.max(0.008, tSec - swipeBack.lastAt);
+            swipeBack.vx = 0.55 * swipeBack.vx + 0.45 * ((x - swipeBack.lastX) / dtSw);
+            swipeBack.lastX = x;
+            swipeBack.lastAt = tSec;
+            swipeBack.p = Math.max(0, Math.min(0.98, (dxTotal - 8) / (S * 0.62)));
+          } else if (menuDragMoved) {
+            const stepY = y - touchLast[1];
             const [minS, maxS] = getListScrollBounds(st.screen);
             const curTgt = st.screen === 'games' ? gamesScrollTarget : st.screen === 'qr' ? qrScrollTarget : menuScrollTarget;
             let next = curTgt - stepY;
@@ -6066,12 +6302,29 @@ function createJsFallbackPip() {
             menuLastDragAt = tSec;
           }
         } else if (st.screen === 'settings') {
-          const stepY = y - touchLast[1];
-          if (Math.hypot(x - touchStart[0], y - touchStart[1]) > 8) {
-            settingsDragMoved = true;
+          if (swipeBack.gestureLock === 'none' && distTotal > 8) {
             settingsPressedId = null;
+            if (backDest && dxTotal > 7 && dxTotal > Math.abs(dyTotal) * 1.15) {
+              swipeBack.gestureLock = 'swipe_back';
+              swipeBack.active = true;
+              swipeBack.canceling = false;
+              swipeBack.from = st.screen;
+              swipeBack.to = backDest;
+              swipeBack.lastX = x;
+              swipeBack.lastAt = tSec;
+            } else {
+              swipeBack.gestureLock = 'vertical';
+              settingsDragMoved = true;
+            }
           }
-          if (settingsDragMoved) {
+          if (swipeBack.gestureLock === 'swipe_back') {
+            const dtSw = Math.max(0.008, tSec - swipeBack.lastAt);
+            swipeBack.vx = 0.55 * swipeBack.vx + 0.45 * ((x - swipeBack.lastX) / dtSw);
+            swipeBack.lastX = x;
+            swipeBack.lastAt = tSec;
+            swipeBack.p = Math.max(0, Math.min(0.98, (dxTotal - 8) / (S * 0.62)));
+          } else if (settingsDragMoved) {
+            const stepY = y - touchLast[1];
             const maxSS = getOsSettingsMaxScroll();
             let next = settingsScrollTarget - stepY;
             if (next < 0) next = next * 0.35;
@@ -6082,13 +6335,33 @@ function createJsFallbackPip() {
             menuLastDragY = y;
             menuLastDragAt = tSec;
           }
-        } else if (Math.hypot(x - touchStart[0], y - touchStart[1]) > 10) {
+        } else if (distTotal > 10) {
           swPressedBtn = null;
           timerPressedBtn = null;
           calcSt.pressed = null;
           flappy.pressedBtn = null;
           g2048.pressedBtn = null;
           carePressedBtn = null;
+          if (swipeBack.gestureLock === 'none') {
+            if (backDest && dxTotal > 9 && dxTotal > Math.abs(dyTotal) * 1.2) {
+              swipeBack.gestureLock = 'swipe_back';
+              swipeBack.active = true;
+              swipeBack.canceling = false;
+              swipeBack.from = st.screen;
+              swipeBack.to = backDest;
+              swipeBack.lastX = x;
+              swipeBack.lastAt = tSec;
+            } else {
+              swipeBack.gestureLock = 'vertical';
+            }
+          }
+          if (swipeBack.gestureLock === 'swipe_back') {
+            const dtSw = Math.max(0.008, tSec - swipeBack.lastAt);
+            swipeBack.vx = 0.55 * swipeBack.vx + 0.45 * ((x - swipeBack.lastX) / dtSw);
+            swipeBack.lastX = x;
+            swipeBack.lastAt = tSec;
+            swipeBack.p = Math.max(0, Math.min(0.98, (dxTotal - 10) / (S * 0.62)));
+          }
         }
         touchLast = [x, y];
       } else if (!down && touchDown) {
@@ -6102,6 +6375,23 @@ function createJsFallbackPip() {
         settingsPressedId = null;
         const dx = touchLast[0] - touchStart[0];
         const dy = touchLast[1] - touchStart[1];
+        if (swipeBack.active && swipeBack.gestureLock === 'swipe_back') {
+          const shouldCommit = swipeBack.p >= 0.28 || (swipeBack.vx > 240 && swipeBack.p >= 0.08);
+          if (shouldCommit) {
+            const startP = Math.max(0.02, swipeBack.p);
+            const remDur = Math.max(0.16, Math.min(0.32, (1 - startP) * 0.34));
+            navigateScreen(swipeBack.to, { dir: -1, startP, dur: remDur, fromDrag: true });
+            swipeBack.active = false;
+            swipeBack.canceling = false;
+            swipeBack.p = 0;
+            swipeBack.gestureLock = 'none';
+          } else {
+            swipeBack.canceling = true;
+            swipeBack.gestureLock = 'none';
+          }
+          return;
+        }
+        swipeBack.gestureLock = 'none';
         if (st.asleep) {
           if (Math.hypot(dx, dy) < 28) {
             if (tSec - lastWakeTapAt > 2.2) wakeTapCount = 0;
@@ -6145,7 +6435,7 @@ function createJsFallbackPip() {
           }
         } else if (isListScreen(st.screen)) {
           if (dx > 75 && Math.abs(dy) < dx * 0.85) {
-            st.screen = (st.screen === 'games' || st.screen === 'qr') ? 'menu' : 'pip';
+            navigateScreen((st.screen === 'games' || st.screen === 'qr') ? 'menu' : 'pip', { dir: -1 });
           } else if (!menuDragMoved && Math.hypot(dx, dy) < 10) {
             const r = hitListRow(touchLast[0], touchLast[1], st.screen);
             if (r) {
@@ -6169,7 +6459,7 @@ function createJsFallbackPip() {
           }
         } else if (st.screen === 'settings') {
           if (dx > 75 && Math.abs(dy) < dx * 0.85) {
-            st.screen = 'menu';
+            navigateScreen('menu', { dir: -1 });
           } else if (!settingsDragMoved && Math.hypot(dx, dy) < 10) {
             const r = hitOsSettingRow(touchLast[0], touchLast[1]);
             if (r && typeof syncOsSettingFromUi === 'function') {
@@ -6275,21 +6565,22 @@ function createJsFallbackPip() {
             if (b) {
               if (b.id === 'restart') { g2048Reset(); M._sim_say(0); }
               else if (b.id === 'continue') { g2048.wonAck = true; M._sim_say(0); }
-              else if (b.id === 'exit') { st.screen = 'games'; }
+              else if (b.id === 'exit') { navigateScreen('games', { dir: -1 }); }
             }
           }
         } else if (st.screen === 'flappy') {
           if (flappy.state !== 'playing' && ((dx > 90 && Math.abs(dy) < dx * 0.7) || (dy > 95 && Math.abs(dx) < dy * 0.7))) {
-            st.screen = 'games';
+            navigateScreen('games', { dir: -1, axis: dy > 95 && Math.abs(dx) < dy * 0.7 ? 'y' : 'x' });
           } else if (flappy.state === 'dead' && Math.hypot(dx, dy) < 22) {
             const b = hitFlappyDeadBtn(touchLast[0], touchLast[1]);
-            if (b && b.id === 'exit') st.screen = 'games';
+            if (b && b.id === 'exit') navigateScreen('games', { dir: -1 });
             else if (b && b.id === 'retry') flappyReset(true);
             else if (tSec - flappy.deadAt >= 0.32) flappyReset(true);
           }
         } else {
           if ((dx > 50 && Math.abs(dy) < dx * 0.9) || (dy > 65 && Math.abs(dx) < dy * 0.9)) {
-            st.screen = GAME_IDS.has(st.screen) ? 'games' : st.screen === 'qr_view' ? 'qr' : 'menu';
+            const downExit = dy > 65 && Math.abs(dx) < dy * 0.9 && !(dx > 50 && dx > dy);
+            navigateScreen(GAME_IDS.has(st.screen) ? 'games' : st.screen === 'qr_view' ? 'qr' : 'menu', { dir: -1, axis: downExit ? 'y' : 'x' });
           } else if (Math.hypot(dx, dy) < 18) {
             if (st.screen === 'stopwatch') {
               const b = hitStopwatchBtn(touchLast[0], touchLast[1]);
@@ -7424,12 +7715,33 @@ function createJsFallbackPip() {
         }
       }
 
-      const scrollLerp = 1 - Math.exp(-dt * 14);
-      if (!touchDown) {
+      const scrollLerp = 1 - Math.exp(-dt * 15);
+      if (!touchDown || swipeBack.gestureLock === 'swipe_back') {
         menuScroll += (menuScrollTarget - menuScroll) * scrollLerp;
         gamesScroll += (gamesScrollTarget - gamesScroll) * scrollLerp;
         qrScroll += (qrScrollTarget - qrScroll) * scrollLerp;
         settingsScroll += (settingsScrollTarget - settingsScroll) * scrollLerp;
+      }
+      const focusLerp = 1 - Math.exp(-dt * 18);
+      menuFocusVis += (menuIdx - menuFocusVis) * focusLerp;
+      gamesFocusVis += (gamesIdx - gamesFocusVis) * focusLerp;
+      qrFocusVis += (qrIdx - qrFocusVis) * focusLerp;
+
+      if (screenTrans.active) {
+        screenTrans.t += dt / Math.max(0.08, screenTrans.dur);
+        if (screenTrans.t >= 1) {
+          screenTrans.t = 1;
+          screenTrans.active = false;
+          screenTrans.fromDrag = false;
+        }
+      }
+      if (swipeBack.active && swipeBack.canceling) {
+        swipeBack.p += (0 - swipeBack.p) * (1 - Math.exp(-dt * 20));
+        if (swipeBack.p < 0.008) {
+          swipeBack.p = 0;
+          swipeBack.active = false;
+          swipeBack.canceling = false;
+        }
       }
 
       renderScreen();
@@ -8554,7 +8866,7 @@ function tick(now) {
   clockOffset += dt * (timeSpeed - 1);
   M._sim_time(simNow(), TZ);
   const t0 = performance.now();
-  M._sim_frame(ms);
+  M._sim_frame(M._isJsFallback ? dt * 1000 : ms);
   wasmMs += (performance.now() - t0 - wasmMs) * 0.05;
   fps += (1 / Math.max(dt, 1e-3) - fps) * 0.05;
   blitScreen();
