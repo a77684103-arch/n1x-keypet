@@ -450,11 +450,47 @@ details p{margin:8px 0 0}
         </ol>
         <div class="card wide">
           <div class="flashbox">
-            <div class="row" style="gap:8px;flex-wrap:wrap">
-              <button class="main" id="flash">Прошить</button>
+            <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">
+              <button class="main" id="flash">Прошить заводскую</button>
               <button type="button" id="downloadFwBin">Скачать заводскую прошивку (.bin)</button>
             </div>
+            <div class="fields" style="margin-top:12px">
+              <div>
+                <label for="customBinFile">Свой бинарник (.bin)</label>
+                <input type="file" id="customBinFile" accept=".bin,application/octet-stream">
+                <p id="customBinInfo" class="muted" style="margin:6px 0 0;font-size:12px">Файл не выбран — можно выбрать собранный образ ESP32-S3.</p>
+              </div>
+              <div>
+                <label for="customBinAddr">Адрес записи</label>
+                <div class="row" style="gap:6px;flex-wrap:wrap">
+                  <input type="text" id="customBinAddr" value="0x0" style="width:110px">
+                  <button type="button" id="addrMerged">0x0 (merged)</button>
+                  <button type="button" id="addrApp">0x10000 (app)</button>
+                </div>
+              </div>
+            </div>
+            <div class="fields" style="margin-top:10px">
+              <div>
+                <label for="flashBaud">Скорость UART</label>
+                <select id="flashBaud">
+                  <option value="921600" selected>921600 (быстро)</option>
+                  <option value="460800">460800</option>
+                  <option value="115200">115200 (надёжно)</option>
+                </select>
+              </div>
+              <div style="display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap">
+                <label class="row" style="gap:8px;cursor:pointer;margin:0;min-height:42px">
+                  <input type="checkbox" id="flashEraseAll">
+                  <span>Стереть всю флеш перед записью</span>
+                </label>
+                <button type="button" id="flashCustomBtn" disabled>Прошить свой .bin</button>
+              </div>
+            </div>
+            <p id="flashChipInfo" class="muted" style="margin:10px 0 6px;font-size:12px"></p>
             <div><div class="bar"><i id="prog"></i></div><p id="flashState" class="muted" style="margin-top:8px">Питомец, настройки и подключённый iPhone при обновлении сохраняются.</p></div>
+            <details id="flashLogBox" style="margin-top:10px"><summary class="muted" style="cursor:pointer">Журнал прошивки (Serial)</summary>
+              <pre id="flashLog" style="margin:8px 0 0;padding:10px;border-radius:10px;background:#0a0b0e;border:1px solid var(--line);font-size:11.5px;max-height:190px;overflow:auto;white-space:pre-wrap;color:#b8bcc8"></pre>
+            </details>
           </div>
           <details class="muted"><summary>Не получается?</summary>
             <p>Брелок не появляется в списке: попробуй другой кабель или другой USB-порт. На Linux один раз выполни
@@ -2014,52 +2050,117 @@ $('batGet').onclick = () => { batRows = []; send('bat'); };
 $('batClear').onclick = () => { if (confirm('Стереть лог батареи на брелоке?')) send('bat clear'); };
 $('devOff').onclick = () => send('dev 0');
 
-/* ---------- flashing (esptool-js) ---------- */
-$('flash').onclick = async () => {
-  if (!fw) return;
-  const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-  $('flash').disabled = true;
+/* ---------- flashing (esptool-js Web Serial) ---------- */
+function appendFlashLog(chunk) {
+  const el = $('flashLog');
+  if (!el) return;
+  el.textContent += chunk;
+  el.scrollTop = el.scrollHeight;
+}
+function parseFlashAddr(raw) {
+  const s = String(raw || '').trim().toLowerCase();
+  const v = s.startsWith('0x') ? parseInt(s, 16) : parseInt(s, 10);
+  return Number.isFinite(v) && v >= 0 ? v : 0;
+}
+let selectedCustomBin = null;
+if ($('addrMerged')) $('addrMerged').onclick = () => { if ($('customBinAddr')) $('customBinAddr').value = '0x0'; };
+if ($('addrApp')) $('addrApp').onclick = () => { if ($('customBinAddr')) $('customBinAddr').value = '0x10000'; };
+if ($('customBinFile')) {
+  $('customBinFile').onchange = async e => {
+    const f = e.target.files && e.target.files[0];
+    selectedCustomBin = f || null;
+    if ($('flashCustomBtn')) $('flashCustomBtn').disabled = !f;
+    if ($('customBinInfo')) {
+      $('customBinInfo').textContent = f
+        ? `Выбран: ${f.name} (${(f.size / 1024).toFixed(1)} КБ)`
+        : 'Файл не выбран — можно выбрать собранный образ ESP32-S3.';
+    }
+  };
+}
+async function runWebSerialFlash(parts, label) {
+  if (!('serial' in navigator)) {
+    $('flashState').textContent = 'Web Serial API недоступен. Открой сайт в Chrome или Edge по HTTPS/localhost.';
+    return;
+  }
+  const flashBtn = $('flash'), customBtn = $('flashCustomBtn');
+  if (flashBtn) flashBtn.disabled = true;
+  if (customBtn) customBtn.disabled = true;
+  const logBox = $('flashLogBox'), logEl = $('flashLog'), chipEl = $('flashChipInfo');
+  if (logEl) logEl.textContent = '';
+  if (chipEl) chipEl.textContent = '';
+  if (logBox) logBox.open = true;
+  $('prog').style.width = '0%';
+  const baudrate = Math.max(115200, Number($('flashBaud') && $('flashBaud').value) || 921600);
+  const eraseAll = !!($('flashEraseAll') && $('flashEraseAll').checked);
+  let transport = null;
   try {
+    appendFlashLog(`[web-serial] Старт: ${label}, baud=${baudrate}, eraseAll=${eraseAll}\n`);
     $('flashState').textContent = 'Готовлюсь...';
-    const {ESPLoader, Transport} = await import('https://unpkg.com/esptool-js@0.6.1/bundle.js');
-    /* ask Pip to show "Обновление" first: the screen keeps that frame while the chip is in the flasher.
-       Firmware that is not Pip's (a factory one, an empty chip) never answers: then just go on after a few seconds. */
-    if (!port) await openPort(await navigator.serial.requestPort({filters: [{usbVendorId: 0x303a}]}));
+    const { ESPLoader, Transport } = await import('https://unpkg.com/esptool-js@0.6.1/bundle.js');
+    if (!port) await openPort(await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x303a }] }));
     $('flashState').textContent = 'Связываюсь с n1x...';
-    for (let t = 0; !cfg && t < 60; t++) await new Promise(r => setTimeout(r, 100));
-    if (cfg) { await send('update'); await new Promise(r => setTimeout(r, 600)); }
+    for (let t = 0; !cfg && t < 35; t++) await new Promise(r => setTimeout(r, 100));
+    if (cfg) {
+      appendFlashLog('[web-serial] Отправляю команду update...\n');
+      await send('update');
+      await new Promise(r => setTimeout(r, 600));
+    }
     const p = await closePort();
-    const transport = new Transport(p, true);
-    const loader = new ESPLoader({transport, baudrate: 921600, terminal: {clean() {}, writeLine() {}, write() {}}});
-    $('flashState').textContent = 'Связываюсь с брелоком...';
-    await loader.main();
-    const total = fw.parts.reduce((n, x) => n + x.data.length * 0.75, 0);
+    transport = new Transport(p, true);
+    const term = {
+      clean() { if (logEl) logEl.textContent = ''; },
+      writeLine(d) { appendFlashLog(String(d) + '\n'); },
+      write(d) { appendFlashLog(String(d)); }
+    };
+    const loader = new ESPLoader({ transport, baudrate, terminal: term });
+    $('flashState').textContent = 'Связываюсь с загрузчиком ESP32-S3...';
+    const chip = await loader.main();
+    if (chipEl && chip) chipEl.textContent = `Чип: ${chip}`;
+    const total = Math.max(1, parts.reduce((n, x) => n + x.data.length, 0));
     let done = 0, last = 0;
     await loader.writeFlash({
-      fileArray: fw.parts.map(x => ({data: b64(x.data), address: x.address})),
-      flashMode: 'keep', flashFreq: 'keep', flashSize: 'keep', eraseAll: false, compress: true,
-      reportProgress: (i, written, size) => {
+      fileArray: parts,
+      flashMode: 'keep', flashFreq: 'keep', flashSize: 'keep',
+      eraseAll, compress: true,
+      reportProgress: (i, written) => {
         if (written < last) done += last;
         last = written;
-        $('prog').style.width = Math.min(100, (done + written) / total * 100) + '%';
-        $('flashState').textContent = 'Прошиваю... не отключай кабель';
+        const pct = Math.min(100, (done + written) / total * 100);
+        $('prog').style.width = pct + '%';
+        $('flashState').textContent = `Прошиваю (${Math.round(pct)}%)... не отключай кабель`;
       },
     });
-    /* esptool-js 0.6.1 'hard_reset' only lets RTS go, it never pulls it: the chip stayed in the flasher with the last
-       frame on screen. Pull EN low with RTS (DTR low keeps GPIO0 high: a normal boot), then let go. */
+    appendFlashLog('[web-serial] Перезагрузка устройства...\n');
     await transport.setDTR(false);
     await transport.setRTS(true);
     await new Promise(r => setTimeout(r, 150));
     await transport.setRTS(false);
     await transport.disconnect();
     $('prog').style.width = '100%';
-    $('flashState').textContent = 'Готово! n1x перезагружается. Через несколько секунд нажми «Подключить по кабелю», чтобы настроить его.';
+    $('flashState').textContent = 'Готово! n1x перезагружается. Через несколько секунд нажми «Подключить по кабелю».';
     state('Не подключён', false);
   } catch (e) {
+    appendFlashLog(`[ошибка] ${e && e.message ? e.message : e}\n`);
     $('flashState').textContent = 'Не получилось: ' + (e.message || e) + '. Загляни в «Не получается?» ниже.';
+    try { if (transport) await transport.disconnect(); } catch {}
   }
-  $('flash').disabled = false;
+  if (flashBtn) flashBtn.disabled = false;
+  if (customBtn) customBtn.disabled = !selectedCustomBin;
+}
+$('flash').onclick = async () => {
+  if (!fw) return;
+  const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  const parts = fw.parts.map(x => ({ data: b64(x.data), address: x.address }));
+  await runWebSerialFlash(parts, `заводская v${fw.version || '1.1.0'}`);
 };
+if ($('flashCustomBtn')) {
+  $('flashCustomBtn').onclick = async () => {
+    if (!selectedCustomBin) return;
+    const bytes = new Uint8Array(await selectedCustomBin.arrayBuffer());
+    const address = parseFlashAddr($('customBinAddr') && $('customBinAddr').value);
+    await runWebSerialFlash([{ data: bytes, address }], `${selectedCustomBin.name} @ 0x${address.toString(16)}`);
+  };
+}
 
 /* ---------- ESP32 binary export ---------- */
 function triggerDownload(blob, filename) {

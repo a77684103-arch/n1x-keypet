@@ -434,6 +434,249 @@ function createJsFallbackPip() {
   ];
   const mazeSt = { x: 1.5, y: 1.5, wins: 0 };
   let gameRest = 0;
+
+  // --- Minesweeper (Сапёр) ---
+  const MINES_N = 7, MINES_CNT = 8;
+  let minesBest = 0;
+  try { minesBest = +(localStorage.getItem('keypet.minesBest') || 0) || 0; } catch {}
+  const minesSt = {
+    grid: Array.from({ length: MINES_N * MINES_N }, () => ({ mine: false, open: false, flag: false, adj: 0 })),
+    started: false, over: false, win: false, flagMode: false,
+    startSec: 0, elapsed: 0, pressedBtn: null,
+    longCell: -1, longAt: 0, longFired: false
+  };
+  function minesReset() {
+    for (let i = 0; i < minesSt.grid.length; i++) {
+      minesSt.grid[i] = { mine: false, open: false, flag: false, adj: 0 };
+    }
+    minesSt.started = false; minesSt.over = false; minesSt.win = false;
+    minesSt.flagMode = false; minesSt.startSec = 0; minesSt.elapsed = 0;
+    minesSt.pressedBtn = null; minesSt.longCell = -1; minesSt.longFired = false;
+  }
+  function minesPlace(safeIdx) {
+    const sr = Math.floor(safeIdx / MINES_N), sc = safeIdx % MINES_N;
+    const pool = [];
+    for (let i = 0; i < MINES_N * MINES_N; i++) {
+      const r = Math.floor(i / MINES_N), c = i % MINES_N;
+      if (Math.abs(r - sr) <= 1 && Math.abs(c - sc) <= 1) continue;
+      pool.push(i);
+    }
+    for (let k = 0; k < MINES_CNT && pool.length; k++) {
+      const pick = Math.floor(Math.random() * pool.length);
+      minesSt.grid[pool.splice(pick, 1)[0]].mine = true;
+    }
+    for (let r = 0; r < MINES_N; r++) for (let c = 0; c < MINES_N; c++) {
+      const idx = r * MINES_N + c;
+      if (minesSt.grid[idx].mine) continue;
+      let cnt = 0;
+      for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+        if (!dr && !dc) continue;
+        const nr = r + dr, nc = c + dc;
+        if (nr >= 0 && nr < MINES_N && nc >= 0 && nc < MINES_N && minesSt.grid[nr * MINES_N + nc].mine) cnt++;
+      }
+      minesSt.grid[idx].adj = cnt;
+    }
+    minesSt.started = true;
+    minesSt.startSec = tSec;
+  }
+  function minesFlood(idx) {
+    const q = [idx];
+    while (q.length) {
+      const cur = q.pop();
+      const cell = minesSt.grid[cur];
+      if (!cell || cell.open || cell.flag) continue;
+      cell.open = true;
+      if (cell.adj === 0 && !cell.mine) {
+        const r = Math.floor(cur / MINES_N), c = cur % MINES_N;
+        for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+          if (!dr && !dc) continue;
+          const nr = r + dr, nc = c + dc;
+          if (nr >= 0 && nr < MINES_N && nc >= 0 && nc < MINES_N) {
+            const ni = nr * MINES_N + nc;
+            if (!minesSt.grid[ni].open && !minesSt.grid[ni].flag) q.push(ni);
+          }
+        }
+      }
+    }
+  }
+  function minesCheckWin() {
+    let opened = 0;
+    for (const c of minesSt.grid) if (c.open && !c.mine) opened++;
+    if (opened === MINES_N * MINES_N - MINES_CNT) {
+      minesSt.over = true; minesSt.win = true;
+      minesSt.elapsed = Math.max(1, Math.round(tSec - minesSt.startSec));
+      for (const c of minesSt.grid) if (c.mine) c.flag = true;
+      if (!minesBest || minesSt.elapsed < minesBest) {
+        minesBest = minesSt.elapsed;
+        try { localStorage.setItem('keypet.minesBest', String(minesBest)); } catch {}
+      }
+      M._sim_say(1);
+    }
+  }
+  function minesToggleFlag(idx) {
+    if (minesSt.over || idx < 0 || idx >= minesSt.grid.length) return;
+    const cell = minesSt.grid[idx];
+    if (cell.open) return;
+    cell.flag = !cell.flag;
+    M._sim_say(0);
+  }
+  function minesTap(idx) {
+    if (minesSt.over || idx < 0 || idx >= minesSt.grid.length) return;
+    if (minesSt.flagMode) { minesToggleFlag(idx); return; }
+    const cell = minesSt.grid[idx];
+    if (cell.open || cell.flag) return;
+    if (!minesSt.started) minesPlace(idx);
+    if (cell.mine) {
+      cell.open = true;
+      for (const c of minesSt.grid) if (c.mine) c.open = true;
+      minesSt.over = true; minesSt.win = false;
+      minesSt.elapsed = Math.max(1, Math.round(tSec - minesSt.startSec));
+      M._sim_say(2);
+      return;
+    }
+    minesFlood(idx);
+    M._sim_say(0);
+    minesCheckWin();
+  }
+  function minesGetCell(x, y) {
+    const cellSz = 38, gap = 3, boardSz = MINES_N * cellSz + (MINES_N - 1) * gap;
+    const ox = Math.round((S - boardSz) / 2), oy = 104;
+    const c = Math.floor((x - ox) / (cellSz + gap));
+    const r = Math.floor((y - oy) / (cellSz + gap));
+    if (r < 0 || r >= MINES_N || c < 0 || c >= MINES_N) return -1;
+    const lx = x - (ox + c * (cellSz + gap));
+    const ly = y - (oy + r * (cellSz + gap));
+    if (lx < 0 || lx > cellSz || ly < 0 || ly > cellSz) return -1;
+    return r * MINES_N + c;
+  }
+  function minesGetBtns() {
+    return [
+      { id: 'flag', label: minesSt.flagMode ? 'Флаг: ВКЛ' : 'Флаг', x: S / 2 - 114, y: 398, w: 108, h: 34 },
+      { id: 'reset', label: 'Заново', x: S / 2 + 6, y: 398, w: 108, h: 34 }
+    ];
+  }
+  function minesHitBtn(x, y) {
+    for (const b of minesGetBtns()) {
+      if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) return b;
+    }
+    return null;
+  }
+
+  // --- Orbit Arkanoid (Круговой арканоид) ---
+  const ORBIT_R = 198, ORBIT_PAD_R = 186, ORBIT_PAD_SPAN = 0.62;
+  let orbitHi = 0;
+  try { orbitHi = +(localStorage.getItem('keypet.orbitHi') || 0) || 0; } catch {}
+  const orbitSt = {
+    padAng: Math.PI / 2,
+    bx: S / 2, by: S / 2 + 120, bvx: 0, bvy: 0, br: 8,
+    launched: false, over: false, score: 0, lives: 3, level: 1, combo: 0,
+    bricks: [], trail: [], parts: [], flashAt: -10
+  };
+  function orbitSpawnParts(x, y, col, count = 6) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 45 + Math.random() * 115;
+      if (orbitSt.parts.length > 48) orbitSt.parts.shift();
+      orbitSt.parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.45 + Math.random() * 0.2, age: 0, col, r: 2.2 + Math.random() * 2.5 });
+    }
+  }
+  function orbitResetLevel(lvl = 1) {
+    orbitSt.level = lvl;
+    orbitSt.bricks = [];
+    const ringCount = lvl >= 2 ? 3 : 2;
+    const baseRadii = ringCount === 3 ? [38, 66, 94] : [48, 82];
+    const segCounts = ringCount === 3 ? [6, 10, 14] : [8, 12];
+    const colors = ['#ff5a1f', '#ffd60a', '#34c759'];
+    for (let ri = 0; ri < ringCount; ri++) {
+      const rIn = baseRadii[ri] - 11, rOut = baseRadii[ri] + 10;
+      const n = segCounts[ri];
+      const gap = 0.08;
+      const span = (Math.PI * 2) / n;
+      for (let k = 0; k < n; k++) {
+        const a0 = k * span + gap / 2 + ri * 0.18;
+        const a1 = (k + 1) * span - gap / 2 + ri * 0.18;
+        const hp = (lvl >= 3 && ri === 0) ? 2 : 1;
+        orbitSt.bricks.push({ a0, a1, rIn, rOut, hp, maxHp: hp, col: colors[ri % colors.length], alive: true });
+      }
+    }
+    orbitSt.launched = false;
+    orbitSt.trail = [];
+    const pa = orbitSt.padAng;
+    orbitSt.bx = S / 2 + Math.cos(pa) * (ORBIT_PAD_R - 20);
+    orbitSt.by = S / 2 + Math.sin(pa) * (ORBIT_PAD_R - 20);
+    orbitSt.bvx = 0; orbitSt.bvy = 0;
+  }
+  function orbitReset() {
+    orbitSt.score = 0; orbitSt.lives = 3; orbitSt.over = false; orbitSt.combo = 0;
+    orbitSt.padAng = Math.PI / 2; orbitSt.parts = [];
+    orbitResetLevel(1);
+  }
+  function orbitLaunch() {
+    if (orbitSt.over) { orbitReset(); return; }
+    if (orbitSt.launched) return;
+    orbitSt.launched = true;
+    const pa = orbitSt.padAng;
+    const spd = Math.min(285, 200 + (orbitSt.level - 1) * 18);
+    const spread = (Math.random() - 0.5) * 0.42;
+    orbitSt.bvx = -Math.cos(pa + spread) * spd;
+    orbitSt.bvy = -Math.sin(pa + spread) * spd;
+    M._sim_say(0);
+  }
+
+  // --- Timer pulsing glow, Time-of-Day (no weather, no text phrases), Charging sparks & Board telemetry ---
+  let timerGlowVis = 0, timerGlowPhase = 0;
+  let lastTodPeriod = '', nightEcoAutoOn = false, yawnAnimUntil = 0;
+  const chargeSparks = [];
+  let simFps = 60, bootTimeMs = Date.now();
+  function getShiftedClockNowMs() {
+    const baseMs = currentSimNow != null ? currentSimNow * 1000 : Date.now();
+    let shift = 0;
+    try {
+      const cfg = typeof getClockCfg === 'function' ? getClockCfg() : null;
+      if (cfg && Number.isFinite(Number(cfg.timeShiftMs))) shift = Number(cfg.timeShiftMs);
+    } catch {}
+    return baseMs + shift;
+  }
+  function checkTimeOfDayEvents(baseMs) {
+    let clkNow, osNow;
+    try {
+      clkNow = typeof getClockCfg === 'function' ? getClockCfg() : null;
+      osNow = typeof getOsSettings === 'function' ? getOsSettings() : null;
+    } catch { return; }
+    if (!clkNow || !osNow) return;
+    const shifted = baseMs + (Number.isFinite(Number(clkNow.timeShiftMs)) ? Number(clkNow.timeShiftMs) : 0);
+    const pClk = getClockTimePartsSim(shifted, clkNow);
+    const hr = pClk.h24;
+    const period = (hr >= 23 || hr < 6) ? 'night' : (hr < 11) ? 'morning' : (hr < 18) ? 'day' : 'evening';
+    if (period === lastTodPeriod) return;
+    const prevPeriod = lastTodPeriod;
+    lastTodPeriod = period;
+    if (period === 'night') {
+      if (!st.asleep) {
+        yawnAnimUntil = tSec + 3.2;
+        setReact('sleepy', 3.2, '');
+        M._sim_say(8);
+      }
+      if (!osNow.eco) {
+        osNow.eco = true;
+        st.eco = true;
+        nightEcoAutoOn = true;
+      }
+    } else if (period === 'morning' && prevPeriod) {
+      if (st.asleep && !st.faceDown) wakePip('happy');
+      if (nightEcoAutoOn) {
+        osNow.eco = false;
+        st.eco = false;
+        nightEcoAutoOn = false;
+      }
+      setReact('happy', 2.8, '');
+      M._sim_say(1);
+    } else if (period === 'evening' && prevPeriod) {
+      if (st.auto && !st.asleep && !st.reaction) {
+        st.mood = 'calm';
+      }
+    }
+  }
   function dinoReset(startNow) {
     dino.y = 0; dino.vy = 0; dino.speed = 240; dino.dist = 0; dino.score = 0;
     dino.legT = 0; dino.legF = 0; dino.running = !!startNow; dino.dead = false; dino.duck = false;
@@ -927,6 +1170,8 @@ function createJsFallbackPip() {
     return null;
   }
   let menuScroll = 0, menuScrollTarget = 0, menuVel = 0;
+  let settingsMenuScroll = 0, settingsMenuScrollTarget = 0, settingsMenuVel = 0, settingsMenuIdx = 0;
+  let settingsMenuFocusVis = 0, settingsMenuPressedKey = null, settingsMenuPressedAt = 0;
   let menuFocusVis = 1, gamesFocusVis = 0, qrFocusVis = 0;
   const screenTrans = {
     active: false,
@@ -1392,13 +1637,22 @@ function createJsFallbackPip() {
     { id: 'noise', label: 'Шумомер', sub: 'Уровень вокруг', badge: '#ff5a1f', icon: 'noise' },
     { id: 'torch', label: 'Фонарик', sub: 'Яркий белый свет', badge: '#ff5a1f', icon: 'torch' },
     { id: 'qr', label: 'Quick QR', sub: 'Код и визитка', badge: '#ff5a1f', icon: 'qr' },
-    { id: 'games', label: 'Игры', sub: 'Динозаврик и ещё 8', badge: '#ff5a1f', icon: 'games' },
-    { id: 'settings', label: 'Настройки', sub: 'Экран, глаза, сон и др.', badge: '#ff5a1f', icon: 'settings' }
+    { id: 'games', label: 'Игры', sub: 'Динозаврик и ещё 10', badge: '#ff5a1f', icon: 'games' },
+    { id: 'settings', label: 'Настройки', sub: 'Экран, часы, о плате', badge: '#ff5a1f', icon: 'settings' }
+  ];
+  const SETTINGS_MENU_ITEMS = [
+    { id: 'settings_display', label: 'Экран', sub: 'Яркость, тема, цвет, сон', badge: '#ff5a1f', icon: 'display' },
+    { id: 'settings_clock', label: 'Часы', sub: 'Формат, дата, пояс, время', badge: '#38bdf8', icon: 'clock' },
+    { id: 'settings_board', label: 'О плате', sub: 'Батарея, память, темп.', badge: '#34c759', icon: 'board' },
+    { id: 'settings_eyes', label: 'Глаза и звук', sub: 'Форма, зрачки, свечение', badge: '#bf5af2', icon: 'pip' },
+    { id: 'settings_sensors', label: 'Датчики', sub: 'Тряска, заряд, приватность', badge: '#ffd60a', icon: 'sensors' }
   ];
   const GAME_ITEMS = [
     { id: 'dino', label: 'Динозаврик', sub: 'Бег и кактусы', badge: '#ff5a1f', icon: 'dino' },
     { id: 'flappy', label: 'Flappy Bird', sub: 'Птичка и трубы', badge: '#ff5a1f', icon: 'flappy' },
     { id: 'g2048', label: '2048', sub: 'Сложи плитку 2048', badge: '#ff5a1f', icon: 'g2048' },
+    { id: 'orbit', label: 'Orbit Арканоид', sub: 'Круговая ракетка', badge: '#ff5a1f', icon: 'orbit' },
+    { id: 'mines', label: 'Сапёр', sub: '7×7 · 8 мин', badge: '#ff5a1f', icon: 'mines' },
     { id: 'xo', label: 'Крестики-нолики', sub: 'Партия против n1x', badge: '#ff5a1f', icon: 'xo' },
     { id: 'ball', label: 'Шарик', sub: 'Наклон и баланс', badge: '#ff5a1f', icon: 'games' },
     { id: 'eight', label: 'Шар-восьмёрка', sub: 'Предсказание', badge: '#ff5a1f', icon: 'eight' },
@@ -1407,6 +1661,9 @@ function createJsFallbackPip() {
     { id: 'maze', label: 'Лабиринт', sub: 'Путь к выходу', badge: '#ff5a1f', icon: 'maze' }
   ];
   const GAME_IDS = new Set(GAME_ITEMS.map(x => x.id));
+  function isSettingsSubScreen(s) {
+    return s === 'settings_display' || s === 'settings_clock' || s === 'settings_board' || s === 'settings_eyes' || s === 'settings_sensors';
+  }
   function getQrBadgeColor() {
     return getEffectiveAcc();
   }
@@ -1431,16 +1688,17 @@ function createJsFallbackPip() {
       };
     });
   }
-  function isListScreen(s) { return s === 'menu' || s === 'games' || s === 'qr'; }
+  function isListScreen(s) { return s === 'menu' || s === 'games' || s === 'qr' || s === 'settings'; }
   function getScreenDepth(scr) {
     if (scr === 'pip') return 0;
     if (scr === 'menu') return 1;
-    if (GAME_IDS.has(scr) || scr === 'qr_view') return 3;
+    if (GAME_IDS.has(scr) || scr === 'qr_view' || isSettingsSubScreen(scr)) return 3;
     return 2;
   }
   function getBackScreen(scr) {
     if (scr === 'pip' || scr === 'g2048' || (scr === 'flappy' && flappy.state === 'playing')) return null;
-    if (scr === 'games' || scr === 'qr') return 'menu';
+    if (isSettingsSubScreen(scr)) return 'settings';
+    if (scr === 'games' || scr === 'qr' || scr === 'settings') return 'menu';
     if (GAME_IDS.has(scr)) return 'games';
     if (scr === 'qr_view') return 'qr';
     return scr === 'menu' ? 'pip' : 'menu';
@@ -1483,7 +1741,12 @@ function createJsFallbackPip() {
     }
     st.screen = nextScreen;
   }
-  function getMenuItems(listScr = st.screen) { return listScr === 'games' ? GAME_ITEMS : listScr === 'qr' ? getQrItems() : MENU_ITEMS; }
+  function getMenuItems(listScr = st.screen) {
+    if (listScr === 'games') return GAME_ITEMS;
+    if (listScr === 'qr') return getQrItems();
+    if (listScr === 'settings') return SETTINGS_MENU_ITEMS;
+    return MENU_ITEMS;
+  }
   function getListScrollBounds(listScr = st.screen) {
     const count = getMenuItems(listScr).length;
     const minS = -90;
@@ -1492,7 +1755,7 @@ function createJsFallbackPip() {
   }
   function getListLayout(listScr = st.screen) {
     const items = getMenuItems(listScr);
-    const sc = listScr === 'games' ? gamesScroll : listScr === 'qr' ? qrScroll : menuScroll;
+    const sc = listScr === 'games' ? gamesScroll : listScr === 'qr' ? qrScroll : listScr === 'settings' ? settingsMenuScroll : menuScroll;
     const rows = [];
     const baseW = 396, rowH = 84, step = 90, topPad = 101;
     for (let i = 0; i < items.length; i++) {
@@ -1688,6 +1951,50 @@ function createJsFallbackPip() {
         c.lineTo(Math.cos(a) * 9.5, Math.sin(a) * 9.5);
         c.stroke();
       }
+    } else if (icon === 'display') {
+      c.beginPath(); c.arc(0, 0, 4.6, 0, Math.PI * 2); c.fill();
+      c.lineWidth = 1.9;
+      for (let i = 0; i < 8; i++) {
+        const a = i * Math.PI / 4;
+        c.beginPath();
+        c.moveTo(Math.cos(a) * 7.2, Math.sin(a) * 7.2);
+        c.lineTo(Math.cos(a) * 9.8, Math.sin(a) * 9.8);
+        c.stroke();
+      }
+    } else if (icon === 'board') {
+      c.beginPath(); c.roundRect(-6.5, -6.5, 13, 13, 2.2); c.stroke();
+      c.fillRect(-3.2, -3.2, 6.4, 6.4);
+      c.lineWidth = 1.7;
+      for (const o of [-3.5, 0, 3.5]) {
+        c.beginPath();
+        c.moveTo(o, -9.5); c.lineTo(o, -6.5);
+        c.moveTo(o, 6.5); c.lineTo(o, 9.5);
+        c.moveTo(-9.5, o); c.lineTo(-6.5, o);
+        c.moveTo(6.5, o); c.lineTo(9.5, o);
+        c.stroke();
+      }
+    } else if (icon === 'sensors') {
+      c.lineWidth = 2.0;
+      c.beginPath(); c.arc(0, 1, 2.3, 0, Math.PI * 2); c.fill();
+      c.beginPath(); c.arc(0, 1, 5.8, -Math.PI * 0.78, -Math.PI * 0.22); c.stroke();
+      c.beginPath(); c.arc(0, 1, 9.2, -Math.PI * 0.80, -Math.PI * 0.20); c.stroke();
+    } else if (icon === 'mines') {
+      c.beginPath(); c.arc(0, 0.5, 5.6, 0, Math.PI * 2); c.fill();
+      c.lineWidth = 2.0;
+      for (let i = 0; i < 8; i++) {
+        const a = i * Math.PI / 4;
+        c.beginPath();
+        c.moveTo(Math.cos(a) * 5.2, 0.5 + Math.sin(a) * 5.2);
+        c.lineTo(Math.cos(a) * 8.6, 0.5 + Math.sin(a) * 8.6);
+        c.stroke();
+      }
+      c.fillStyle = badgeColor;
+      c.beginPath(); c.arc(-2, -1.5, 1.5, 0, Math.PI * 2); c.fill();
+    } else if (icon === 'orbit') {
+      c.lineWidth = 2.1;
+      c.beginPath(); c.arc(0, 0, 8.6, 0.18 * Math.PI, 0.82 * Math.PI); c.stroke();
+      c.beginPath(); c.arc(0, -1, 4.6, -Math.PI * 0.85, -Math.PI * 0.15); c.stroke();
+      c.beginPath(); c.arc(2.2, 2.2, 2.1, 0, Math.PI * 2); c.fill();
     }
     c.restore();
   }
@@ -1695,6 +2002,7 @@ function createJsFallbackPip() {
     if (!row || !row.item) return;
     if (fromScreen === 'games') gamesIdx = row.index;
     else if (fromScreen === 'qr') qrIdx = row.index;
+    else if (fromScreen === 'settings') settingsMenuIdx = row.index;
     else menuIdx = row.index;
     const item = row.item;
     if (fromScreen === 'qr') {
@@ -1710,11 +2018,19 @@ function createJsFallbackPip() {
     } else if (item.id === 'games') {
       gamesScroll = gamesScrollTarget = 0;
       gamesIdx = gamesFocusVis = GAME_ITEMS.length > 1 ? 1 : 0;
+    } else if (item.id === 'settings') {
+      settingsMenuScroll = settingsMenuScrollTarget = 0;
+      settingsMenuIdx = settingsMenuFocusVis = SETTINGS_MENU_ITEMS.length > 1 ? 1 : 0;
+    } else if (isSettingsSubScreen(item.id)) {
+      settingsScroll = settingsScrollTarget = 0;
+      settingsVel = 0;
     } else if (item.id === 'calc') {
       calcSt.pressed = null;
     } else if (item.id === 'dino') dinoReset(false);
     else if (item.id === 'flappy') flappyReset(false);
     else if (item.id === 'g2048') g2048Reset();
+    else if (item.id === 'mines') minesReset();
+    else if (item.id === 'orbit') orbitReset();
     else if (item.id === 'xo') xoReset();
     else if (item.id === 'ball') { ballSt.x = S / 2; ballSt.y = S / 2; ballSt.vx = 0; ballSt.vy = 0; ballSt.score = 0; ballNextTarget(); }
     else if (item.id === 'eight') { eightSt.text = ''; eightSt.anim = 0; eightSt.idle = true; }
@@ -1981,10 +2297,10 @@ function createJsFallbackPip() {
   }
   function renderPillListScreen(listScr, font) {
     const hoveredRow = (!screenTrans.active && !swipeBack.active && menuHover.active) ? hitListRow(menuHover.x, menuHover.y, listScr) : null;
-    const pressedKey = listScr === 'games' ? gamesPressedKey : listScr === 'qr' ? qrPressedKey : menuPressedKey;
-    const pressedAt = listScr === 'games' ? gamesPressedAt : listScr === 'qr' ? qrPressedAt : menuPressedAt;
-    const activeIdx = listScr === 'games' ? gamesIdx : listScr === 'qr' ? qrIdx : menuIdx;
-    const focusVis = listScr === 'games' ? gamesFocusVis : listScr === 'qr' ? qrFocusVis : menuFocusVis;
+    const pressedKey = listScr === 'games' ? gamesPressedKey : listScr === 'qr' ? qrPressedKey : listScr === 'settings' ? settingsMenuPressedKey : menuPressedKey;
+    const pressedAt = listScr === 'games' ? gamesPressedAt : listScr === 'qr' ? qrPressedAt : listScr === 'settings' ? settingsMenuPressedAt : menuPressedAt;
+    const activeIdx = listScr === 'games' ? gamesIdx : listScr === 'qr' ? qrIdx : listScr === 'settings' ? settingsMenuIdx : menuIdx;
+    const focusVis = listScr === 'games' ? gamesFocusVis : listScr === 'qr' ? qrFocusVis : listScr === 'settings' ? settingsMenuFocusVis : menuFocusVis;
     const enteringList = screenTrans.active && screenTrans.to === listScr && screenTrans.dir === 1;
     const enterBaseT = enteringList ? Math.max(0, Math.min(1, screenTrans.t)) : 1;
     const flashActive = pressedKey !== null && (tSec - pressedAt) < 0.22;
@@ -2111,51 +2427,118 @@ function createJsFallbackPip() {
   const PUPIL_STYLE_NAMES = { default: 'Обычные', slit: 'Кошачьи', star: 'Звёздочки', heart: 'Сердечки', spark: 'Искры' };
   const CLOCK_STYLE_NAMES = { digital: 'Цифровые', compact: 'Компакт', analog: 'Стрелки', minimal: 'Миним.' };
   const POWER_NAMES = { 15: '15 с', 30: '30 с', 60: '1 мин', 120: '2 мин', 300: '5 мин', 0: 'Никогда' };
-  function getOsSettingsMaxScroll() {
-    const count = 20;
-    return Math.max(0, 108 + count * 56 + 44 - S);
+  const TZ_PRESETS = ['auto', '-720', '-600', '-480', '-300', '0', '60', '120', '180', '240', '300', '360', '420', '480', '540', '600', '720'];
+  function formatTzLabelShort(tz) {
+    if (tz === undefined || tz === 'auto') return 'Авто';
+    const min = Number(tz);
+    if (!Number.isFinite(min)) return 'Авто';
+    if (min === 0) return 'UTC';
+    const h = Math.floor(Math.abs(min) / 60);
+    return `UTC${min > 0 ? '+' : '-'}${h}`;
   }
-  function getOsSettingsRows() {
+  function getBoardTelemetry() {
+    const bat = typeof getBatteryInfo === 'function' ? getBatteryInfo() : { level: 86, charging: false };
+    const pct = Math.max(0, Math.min(100, Math.round(bat.level ?? 86)));
+    const volts = (3.32 + (pct / 100) * 0.86 + (bat.charging ? 0.08 : 0)).toFixed(2);
+    const os = typeof getOsSettings === 'function' ? getOsSettings() : { eco: false, bright: 80 };
+    const ecoOn = !!os.eco;
+    const upSec = Math.max(0, Math.floor((Date.now() - bootTimeMs) / 1000));
+    const upStr = upSec >= 3600 ? `${Math.floor(upSec / 3600)}ч ${Math.floor((upSec % 3600) / 60)}м` : `${Math.floor(upSec / 60)}м ${String(upSec % 60).padStart(2, '0')}с`;
+    const cpuTemp = (33.5 + (bat.charging ? 4.2 : 0) + (ecoOn ? -2.8 : 1.1) + ((os.bright || 80) / 100) * 1.6 + Math.sin(tSec * 0.35) * 0.35).toFixed(1);
+    const heapMb = (performance && performance.memory && performance.memory.usedJSHeapSize)
+      ? `${(performance.memory.usedJSHeapSize / 1048576).toFixed(1)} MB` : null;
+    return {
+      pct, volts, charging: !!bat.charging,
+      sram: '312 / 512 KB', psram: '2.1 / 8 MB', flash: '3.4 / 16 MB', heapMb,
+      cpuTemp, freq: ecoOn ? '80 MHz' : '240 MHz',
+      fps: Math.max(1, Math.round(simFps || 60)), upStr, ecoOn
+    };
+  }
+  function getOsSettingsRawRows(subScr = st.screen) {
     const os = typeof getOsSettings === 'function' ? getOsSettings() : { theme: st.theme, uiColor: '#ff5a1f', eco: st.eco, bright: 80, power: 30, privacy: 1, feats: { 0: true, 2: true, 3: st.volume > 0, 4: true } };
     const curEye = typeof getEyeStyle === 'function' ? getEyeStyle() : { shape: 'monokuma', color: '#ffffff', pupilColor: '#050609', pupilStyle: 'default', autoPupil: false, emotionPupils: true, glow: true };
-    const curClk = typeof getClockCfg === 'function' ? getClockCfg() : { style: 'digital', h24: true };
+    const curClk = typeof getClockCfg === 'function' ? getClockCfg() : { tz: 'auto', style: 'digital', h24: true, showSec: false, showDate: true, timeShiftMs: 0 };
     const soundOn = st.volume > 0 && os.feats[3] !== false;
     const hexLow = String(curEye.color || '#ffffff').toLowerCase();
     const pHexLow = String(curEye.pupilColor || '#050609').toLowerCase();
     const uiHexLow = String(os.uiColor || (typeof getUiColor === 'function' ? getUiColor() : '#ff5a1f')).toLowerCase();
-    const rows = [
-      { id: 'theme', label: 'Тема', val: st.theme === 5 ? 'Монокума' : st.theme === 4 ? 'Nothing OS' : st.theme === 3 ? 'Диагностика' : 'Приборка', on: true },
-      { id: 'uiColor', label: 'Цвет интерфейса', val: UI_COLOR_NAMES[uiHexLow] || uiHexLow.toUpperCase(), on: true, swatch: uiHexLow },
-      { id: 'eyeShape', label: 'Глаза', val: EYE_SHAPE_NAMES[curEye.shape] || 'Обычные', on: curEye.shape !== 'default' },
-      { id: 'eyeColor', label: 'Цвет глаз', val: EYE_COLOR_NAMES[hexLow] || hexLow.toUpperCase(), on: true, swatch: curEye.color },
-      { id: 'pupilStyle', label: 'Стиль зрачков', val: PUPIL_STYLE_NAMES[curEye.pupilStyle] || 'Обычные', on: !!(curEye.pupilStyle && curEye.pupilStyle !== 'default') },
-      { id: 'emotionPupils', label: 'Зрачки от эмоции', val: curEye.emotionPupils !== false ? 'Вкл' : 'Выкл', on: curEye.emotionPupils !== false },
-      { id: 'autoPupil', label: 'Авто-зрачки', val: curEye.autoPupil ? 'Вкл' : 'Выкл', on: !!curEye.autoPupil },
-      { id: 'pupilColor', label: 'Цвет зрачков', val: PUPIL_COLOR_NAMES[pHexLow] || pHexLow.toUpperCase(), on: true, swatch: curEye.pupilColor || '#050609' },
-      { id: 'eyeGlow', label: 'Неон. свечение', val: curEye.glow !== false ? 'Вкл' : 'Выкл', on: curEye.glow !== false },
-      { id: 'autoMood', label: 'Авто-эмоции', val: st.auto ? 'Вкл' : 'Выкл', on: !!st.auto },
-      { id: 'sound', label: 'Звук', val: soundOn ? 'Вкл' : 'Выкл', on: soundOn },
-      { id: 'bright', label: 'Яркость', val: `${Math.round(os.bright || 80)}%`, on: true },
-      { id: 'power', label: 'Авто-сон', val: POWER_NAMES[os.power] || `${os.power} с`, on: os.power !== 0 },
-      { id: 'eco', label: 'Эко-режим', val: os.eco ? 'Вкл' : 'Выкл', on: !!os.eco },
-      { id: 'facedown', label: 'Сон вниз экраном', val: os.feats[2] !== false ? 'Вкл' : 'Выкл', on: os.feats[2] !== false },
-      { id: 'shake', label: 'Реакция на тряску', val: os.feats[0] !== false ? 'Вкл' : 'Выкл', on: os.feats[0] !== false },
-      { id: 'chargeEat', label: 'Зарядка = еда', val: os.feats[4] !== false ? 'Вкл' : 'Выкл', on: os.feats[4] !== false },
-      { id: 'privacy', label: 'Уведомления', val: os.privacy === 0 ? 'Открыто' : os.privacy === 2 ? 'Выкл' : 'Скрыто', on: os.privacy !== 2 },
-      { id: 'clockStyle', label: 'Циферблат', val: CLOCK_STYLE_NAMES[curClk.style] || 'Цифровые', on: true },
-      { id: 'clock24h', label: 'Формат часов', val: curClk.h24 !== false ? '24 часа' : '12 часов', on: true }
-    ];
+    if (subScr === 'settings_display') {
+      return [
+        { id: 'bright', label: 'Яркость', val: `${Math.round(os.bright || 80)}%`, on: true, bar: Math.max(0.1, Math.min(1, (os.bright || 80) / 100)) },
+        { id: 'theme', label: 'Тема', val: st.theme === 5 ? 'Монокума' : st.theme === 4 ? 'Nothing OS' : st.theme === 3 ? 'Диагностика' : 'Приборка', on: true },
+        { id: 'uiColor', label: 'Цвет UI', val: UI_COLOR_NAMES[uiHexLow] || uiHexLow.toUpperCase(), on: true, swatch: uiHexLow },
+        { id: 'power', label: 'Авто-сон', val: POWER_NAMES[os.power] || `${os.power} с`, on: os.power !== 0 },
+        { id: 'eco', label: 'Эко-режим', val: os.eco ? 'Вкл' : 'Выкл', on: !!os.eco }
+      ];
+    }
+    if (subScr === 'settings_clock') {
+      const shMs = Number.isFinite(Number(curClk.timeShiftMs)) ? Number(curClk.timeShiftMs) : 0;
+      const dObj = new Date(getShiftedClockNowMs());
+      const tzMin = (curClk.tz !== undefined && curClk.tz !== 'auto' && Number.isFinite(Number(curClk.tz))) ? Number(curClk.tz) : null;
+      const dDisp = tzMin !== null ? new Date(dObj.getTime() + tzMin * 60000) : dObj;
+      const dd = tzMin !== null ? dDisp.getUTCDate() : dDisp.getDate();
+      const mm = (tzMin !== null ? dDisp.getUTCMonth() : dDisp.getMonth()) + 1;
+      const yyyy = tzMin !== null ? dDisp.getUTCFullYear() : dDisp.getFullYear();
+      const hh = tzMin !== null ? dDisp.getUTCHours() : dDisp.getHours();
+      const mi = tzMin !== null ? dDisp.getUTCMinutes() : dDisp.getMinutes();
+      const ss = tzMin !== null ? dDisp.getUTCSeconds() : dDisp.getSeconds();
+      return [
+        { id: 'clock24h', label: 'Формат', val: curClk.h24 !== false ? '24 часа' : '12 часов', on: true },
+        { id: 'clockTz', label: 'Часовой пояс', val: formatTzLabelShort(curClk.tz), on: true },
+        { id: 'clkHour', label: 'Час', val: `${String(hh).padStart(2, '0')} ч (+1)`, on: shMs !== 0 },
+        { id: 'clkMin', label: 'Минута', val: `${String(mi).padStart(2, '0')} м (+1)`, on: shMs !== 0 },
+        { id: 'clkSec', label: 'Секунда', val: `${String(ss).padStart(2, '0')} с (+5)`, on: shMs !== 0 },
+        { id: 'clkDay', label: 'День', val: `${String(dd).padStart(2, '0')} (+1)`, on: shMs !== 0 },
+        { id: 'clkMonth', label: 'Месяц', val: `${String(mm).padStart(2, '0')} (+1)`, on: shMs !== 0 },
+        { id: 'clkYear', label: 'Год', val: `${yyyy} (+1)`, on: shMs !== 0 },
+        { id: 'clkSyncNow', label: 'Синхр. времени', val: shMs === 0 ? 'Авто ✓' : 'Сбросить', on: shMs === 0 },
+        { id: 'clockShowDate', label: 'Показ даты', val: curClk.showDate !== false ? 'Вкл' : 'Выкл', on: curClk.showDate !== false },
+        { id: 'clockShowSec', label: 'Секунды', val: curClk.showSec ? 'Вкл' : 'Выкл', on: !!curClk.showSec },
+        { id: 'clockStyle', label: 'Циферблат', val: CLOCK_STYLE_NAMES[curClk.style] || 'Цифровые', on: true }
+      ];
+    }
+    if (subScr === 'settings_eyes') {
+      return [
+        { id: 'eyeShape', label: 'Форма глаз', val: EYE_SHAPE_NAMES[curEye.shape] || 'Обычные', on: curEye.shape !== 'default' },
+        { id: 'eyeColor', label: 'Цвет глаз', val: EYE_COLOR_NAMES[hexLow] || hexLow.toUpperCase(), on: true, swatch: curEye.color },
+        { id: 'pupilStyle', label: 'Стиль зрачков', val: PUPIL_STYLE_NAMES[curEye.pupilStyle] || 'Обычные', on: !!(curEye.pupilStyle && curEye.pupilStyle !== 'default') },
+        { id: 'emotionPupils', label: 'От эмоций', val: curEye.emotionPupils !== false ? 'Вкл' : 'Выкл', on: curEye.emotionPupils !== false },
+        { id: 'autoPupil', label: 'Авто-зрачки', val: curEye.autoPupil ? 'Вкл' : 'Выкл', on: !!curEye.autoPupil },
+        { id: 'pupilColor', label: 'Цвет зрачков', val: PUPIL_COLOR_NAMES[pHexLow] || pHexLow.toUpperCase(), on: true, swatch: curEye.pupilColor || '#050609' },
+        { id: 'eyeGlow', label: 'Свечение', val: curEye.glow !== false ? 'Вкл' : 'Выкл', on: curEye.glow !== false },
+        { id: 'autoMood', label: 'Авто-эмоции', val: st.auto ? 'Вкл' : 'Выкл', on: !!st.auto },
+        { id: 'sound', label: 'Звук', val: soundOn ? 'Вкл' : 'Выкл', on: soundOn }
+      ];
+    }
+    if (subScr === 'settings_sensors') {
+      return [
+        { id: 'facedown', label: 'Сон вниз экраном', val: os.feats[2] !== false ? 'Вкл' : 'Выкл', on: os.feats[2] !== false },
+        { id: 'shake', label: 'Реакция на тряску', val: os.feats[0] !== false ? 'Вкл' : 'Выкл', on: os.feats[0] !== false },
+        { id: 'chargeEat', label: 'Зарядка = еда', val: os.feats[4] !== false ? 'Вкл' : 'Выкл', on: os.feats[4] !== false },
+        { id: 'privacy', label: 'Уведомления', val: os.privacy === 0 ? 'Открыто' : os.privacy === 2 ? 'Выкл' : 'Скрыто', on: os.privacy !== 2 }
+      ];
+    }
+    return [];
+  }
+  function getOsSettingsMaxScroll(subScr = st.screen) {
+    if (subScr === 'settings_board') return Math.max(0, 108 + 4 * 96 + 40 - S);
+    const count = getOsSettingsRawRows(subScr).length;
+    return Math.max(0, 106 + count * 56 + 44 - S);
+  }
+  function getOsSettingsRows(subScr = st.screen) {
+    const rows = getOsSettingsRawRows(subScr);
     return rows.map((item, i) => {
-      const y = 108 + i * 56 - settingsScroll;
-      const cy = y + 23;
+      const y = 106 + i * 56 - settingsScroll;
+      const cy = y + 24;
       const dist = Math.abs(cy - S / 2) / (S / 2);
-      const scale = Math.max(0.80, 1 - 0.18 * Math.pow(Math.min(1.1, dist), 1.5));
+      const scale = Math.max(0.78, 1 - 0.18 * Math.pow(Math.min(1.1, dist), 1.5));
       const alpha = Math.max(0, Math.min(1, 1 - Math.pow(Math.max(0, (dist - 0.56) / 0.44), 1.5)));
-      return { ...item, x: 48, y, w: S - 96, h: 46, cy, scale, alpha };
+      return { ...item, x: 48, y, w: S - 96, h: 48, cy, scale, alpha };
     });
   }
-  function hitOsSettingRow(x, y) {
-    for (const r of getOsSettingsRows()) {
+  function hitOsSettingRow(x, y, subScr = st.screen) {
+    if (subScr === 'settings_board') return null;
+    for (const r of getOsSettingsRows(subScr)) {
       if (r.alpha < 0.08 || r.y + r.h < 90 || r.y > S - 24) continue;
       const hw = (r.w * r.scale) / 2;
       const hh = (r.h * r.scale) / 2;
@@ -2532,30 +2915,41 @@ function createJsFallbackPip() {
       }
     }
   }
-  function drawChargeBezelOverlay(showPill = true, showRing = true) {
+  function drawChargeBezelOverlay(showPill = true, showRing = true, continuous = false) {
     const batInfo = typeof getBatteryInfo === 'function' ? getBatteryInfo() : { level: 86, charging: true };
     const pct = Math.max(0, Math.min(100, Math.round(batInfo.level || 86)));
     const rem = Math.max(0, chargeOverlayUntil - tSec);
-    const fade = rem < 0.5 ? rem / 0.5 : 1;
-    const pulse = 0.72 + 0.28 * Math.sin(tSec * 7.5);
+    const fade = continuous ? 1 : (rem < 0.5 ? rem / 0.5 : 1);
+    const pulse = 0.72 + 0.28 * Math.sin(tSec * 6.0);
     const cx0 = S / 2, cy0 = S / 2;
-    const bezAcc = getEffectiveAcc();
+    const bezAcc = continuous ? '#34c759' : getEffectiveAcc();
     ctx.save();
     ctx.globalAlpha = fade;
     if (showRing) {
-      ctx.strokeStyle = accRgba(bezAcc, 0.20);
-      ctx.lineWidth = 7;
+      ctx.strokeStyle = continuous ? 'rgba(52, 199, 89, 0.22)' : accRgba(bezAcc, 0.20);
+      ctx.lineWidth = continuous ? 6 : 7;
       ctx.beginPath();
       ctx.arc(cx0, cy0, 222, 0, Math.PI * 2);
       ctx.stroke();
 
       const sweep = Math.max(0.08, pct / 100) * Math.PI * 2;
-      ctx.strokeStyle = accRgba(bezAcc, (0.92 * pulse).toFixed(3));
-      ctx.lineWidth = 7;
+      ctx.strokeStyle = continuous ? `rgba(52, 199, 89, ${(0.88 * pulse).toFixed(3)})` : accRgba(bezAcc, (0.92 * pulse).toFixed(3));
+      ctx.lineWidth = continuous ? 6 : 7;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.arc(cx0, cy0, 222, -Math.PI / 2, -Math.PI / 2 + sweep);
       ctx.stroke();
+
+      if (continuous) {
+        const sparkAng = -Math.PI / 2 + ((tSec * 1.45) % 1) * sweep;
+        const sx = cx0 + Math.cos(sparkAng) * 222, sy = cy0 + Math.sin(sparkAng) * 222;
+        const sg = ctx.createRadialGradient(sx, sy, 0, sx, sy, 12);
+        sg.addColorStop(0, '#ffffff');
+        sg.addColorStop(0.4, 'rgba(134, 239, 172, 0.95)');
+        sg.addColorStop(1, 'rgba(52, 199, 89, 0)');
+        ctx.fillStyle = sg;
+        ctx.beginPath(); ctx.arc(sx, sy, 12, 0, Math.PI * 2); ctx.fill();
+      }
     }
 
     if (showPill) {
@@ -2609,7 +3003,8 @@ function createJsFallbackPip() {
           if (wakeAodAlpha > 0.01 && typeof drawNothingPipCrispAodText === 'function') {
             drawNothingPipCrispAodText(wakeAodAlpha);
           }
-          if (chargeOverlayUntil > tSec) drawChargeBezelOverlay(true, false);
+          if (chargeOverlayUntil > tSec) drawChargeBezelOverlay(true, false, false);
+          else if (st.charging) drawChargeBezelOverlay(false, true, true);
           if (notifyBannerUntil > tSec && notifyBannerText) {
             ctx.save();
             ctx.fillStyle = 'rgba(16, 16, 20, 0.95)';
@@ -2623,6 +3018,16 @@ function createJsFallbackPip() {
             ctx.fillText(notifyBannerText, S / 2, 65, S - 180);
             ctx.restore();
           }
+        }
+      }
+      if (scr !== 'torch' && scr !== 'qr_view') {
+        const osB = typeof getOsSettings === 'function' ? getOsSettings() : { bright: 80 };
+        const bv = Math.max(10, Math.min(100, Number(osB.bright) || 80));
+        if (bv < 100) {
+          destCtx.save();
+          destCtx.fillStyle = `rgba(0,0,0,${((1 - bv / 100) * 0.72).toFixed(3)})`;
+          destCtx.fillRect(0, 0, S, S);
+          destCtx.restore();
         }
       }
     } finally {
@@ -2737,7 +3142,7 @@ function createJsFallbackPip() {
   }
   function drawNothingPipCrispAodText(alphaScale = 1) {
     const clockCfg = typeof getClockCfg === 'function' ? getClockCfg() : { tz: 'auto', h24: true };
-    const pAod = getClockTimePartsSim((currentSimNow != null ? currentSimNow : Date.now() / 1000) * 1000, clockCfg);
+    const pAod = getClockTimePartsSim(getShiftedClockNowMs(), clockCfg);
     const timeLabel = pAod.ampm ? `${pAod.hh}:${pAod.mm} ${pAod.ampm}` : `${pAod.hh}:${pAod.mm}`;
     const tapPulse = wakeTapFlashUntil > tSec ? 0.16 : 0;
     const isFullSleep = !!(st.aod || st.asleep) && sleepAnim >= 0.50;
@@ -2798,7 +3203,7 @@ function createJsFallbackPip() {
     if (st.screen === 'clock') {
       const clockCfg = typeof getClockCfg === 'function' ? getClockCfg() : { tz: 'auto', style: 'digital', color: '#ffffff', h24: true, showSec: false, showDate: true, showBat: true, showSteps: true };
       const batInfo = typeof getBatteryInfo === 'function' ? getBatteryInfo() : { level: 86, charging: false };
-      const baseMs = currentSimNow != null ? currentSimNow * 1000 : Date.now();
+      const baseMs = getShiftedClockNowMs();
       const p = getClockTimePartsSim(baseMs, clockCfg);
       const col = clockCfg.color || '#ffffff';
       const style = clockCfg.style || 'digital';
@@ -2918,44 +3323,69 @@ function createJsFallbackPip() {
       }
       ctx.restore();
       if (chargeOverlayUntil > tSec) drawChargeBezelOverlay(false);
-      const brightValC = Math.max(10, Math.min(100, osCfg.bright || 80));
-      if (brightValC < 100) {
-        ctx.fillStyle = `rgba(0,0,0,${(1 - brightValC / 100) * 0.72})`;
-        ctx.fillRect(0, 0, S, S);
-      }
       return;
     }
     if (st.screen === 'care') {
       const urgents = getCareStatus();
-      const statusText = careFlashUntil > tSec ? careFlashText : (urgents.length ? urgents[0].hint : 'Настроение: всё хорошо');
+      const statusText = careFlashUntil > tSec ? careFlashText : (urgents.length ? urgents[0].hint : 'Всё отлично');
+      // Capsule header pill
+      ctx.save();
+      ctx.fillStyle = '#06070a';
+      ctx.strokeStyle = accRgba(acc, 0.35);
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.roundRect(S / 2 - 86, 48, 172, 30, 15); ctx.fill(); ctx.stroke();
       ctx.fillStyle = acc;
-      ctx.font = `700 17px ${font}`;
+      ctx.font = `700 13.5px ${font}`;
       ctx.textAlign = 'center';
-      ctx.fillText('ЗАБОТА О n1x', S / 2, 74);
+      ctx.textBaseline = 'middle';
+      ctx.fillText('ЗАБОТА О n1x', S / 2, 63.5);
+      ctx.restore();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'alphabetic';
       ctx.fillStyle = careFlashUntil > tSec ? acc : (urgents.length ? '#ff453a' : '#8e8e93');
-      ctx.font = `500 13.5px ${font}`;
-      ctx.fillText(statusText, S / 2, 98);
+      ctx.font = `500 13px ${font}`;
+      ctx.fillText(statusText, S / 2, 98, 280);
       const bars = [
-        ['Еда', st.food, 0.25],
-        ['Энергия', st.energy, 0.10],
-        ['Бодрость', st.vigor, 0.15],
-        ['Веселье', st.fun, 0.20],
-        ['Внимание', st.love, 0.15]
+        ['Еда', 'Е', '#ff5a1f', st.food, 0.25],
+        ['Энергия', 'Э', '#34c759', st.energy, 0.10],
+        ['Бодрость', 'Б', '#38bdf8', st.vigor, 0.15],
+        ['Веселье', 'В', '#ffd60a', st.fun, 0.20],
+        ['Внимание', 'Л', '#ff5f87', st.love, 0.15]
       ];
-      bars.forEach(([lbl, val, lowAt], i) => {
-        const y = 124 + i * 42;
+      bars.forEach(([lbl, init, col, val, lowAt], i) => {
+        const rx = 56, ry = 109 + i * 48, rw = S - 112, rh = 42;
         const isLow = val < lowAt;
+        const fillCol = isLow ? '#ff453a' : col;
+        ctx.save();
+        ctx.fillStyle = '#06070a';
+        ctx.strokeStyle = isLow ? 'rgba(255,69,58,0.55)' : accRgba(acc, 0.26);
+        ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.roundRect(rx, ry, rw, rh, 21); ctx.fill(); ctx.stroke();
+        // Progress tint clipped inside pill
+        ctx.save();
+        ctx.beginPath(); ctx.roundRect(rx + 1, ry + 1, rw - 2, rh - 2, 20); ctx.clip();
+        ctx.fillStyle = isLow ? 'rgba(255,69,58,0.16)' : accRgba(fillCol, 0.14);
+        ctx.fillRect(rx, ry, Math.max(0, rw * Math.max(0, Math.min(1, val))), rh);
+        ctx.restore();
+        // Circular colored initial medallion
+        const mCx = rx + 21, mCy = ry + rh / 2;
+        ctx.fillStyle = fillCol;
+        ctx.beginPath(); ctx.arc(mCx, mCy, 14, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = accContrastInk(fillCol);
+        ctx.font = `700 13px ${font}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(init, mCx, mCy + 0.5);
+        // Label & percent
         ctx.textAlign = 'left';
-        ctx.fillStyle = '#efede8';
-        ctx.font = `600 14px ${font}`;
-        ctx.fillText(lbl, 86, y);
+        ctx.fillStyle = '#f2f2f5';
+        ctx.font = `600 14.5px ${font}`;
+        ctx.fillText(lbl, mCx + 24, mCy + 0.5);
         ctx.textAlign = 'right';
-        ctx.fillStyle = isLow ? '#ff453a' : acc;
-        ctx.fillText(Math.round(val * 100) + '%', S - 86, y);
-        ctx.fillStyle = '#141418';
-        ctx.beginPath(); ctx.roundRect(86, y + 7, S - 172, 9, 4.5); ctx.fill();
-        ctx.fillStyle = isLow ? '#ff453a' : acc;
-        ctx.beginPath(); ctx.roundRect(86, y + 7, Math.max(8, (S - 172) * val), 9, 4.5); ctx.fill();
+        ctx.fillStyle = isLow ? '#ff6961' : '#efede8';
+        ctx.font = `700 14px ${font}`;
+        ctx.fillText(Math.round(val * 100) + '%', rx + rw - 16, mCy + 0.5);
+        ctx.restore();
       });
       const hoveredBtn = menuHover.active ? hitCareBtn(menuHover.x, menuHover.y) : null;
       for (const b of getCareButtons()) {
@@ -3065,11 +3495,21 @@ function createJsFallbackPip() {
     }
     if (st.screen !== 'pip') {
       const meta = MENU_ITEMS.find(x => x.id === st.screen) || GAME_ITEMS.find(x => x.id === st.screen);
-      if (st.screen !== 'dino' && st.screen !== 'flappy' && st.screen !== 'g2048' && st.screen !== 'calc' && st.screen !== 'qr_view' && st.screen !== 'ball' && st.screen !== 'eight' && st.screen !== 'xo' && st.screen !== 'coin' && st.screen !== 'dice' && st.screen !== 'timer' && st.screen !== 'settings') {
-        ctx.textAlign = 'center';
+      if (st.screen !== 'dino' && st.screen !== 'flappy' && st.screen !== 'g2048' && st.screen !== 'calc' && st.screen !== 'qr_view' && st.screen !== 'ball' && st.screen !== 'eight' && st.screen !== 'xo' && st.screen !== 'coin' && st.screen !== 'dice' && st.screen !== 'timer' && st.screen !== 'settings' && !isSettingsSubScreen(st.screen) && st.screen !== 'mines' && st.screen !== 'orbit') {
+        const hdrTxt = (meta ? meta.label : st.screen).toUpperCase();
+        ctx.save();
+        ctx.font = `700 13px ${font}`;
+        const hw = Math.max(120, Math.min(240, ctx.measureText(hdrTxt).width + 38));
+        ctx.fillStyle = '#06070a';
+        ctx.strokeStyle = accRgba(acc, 0.36);
+        ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.roundRect(S / 2 - hw / 2, 82, hw, 28, 14); ctx.fill(); ctx.stroke();
         ctx.fillStyle = acc;
-        ctx.font = `600 15px ${font}`;
-        ctx.fillText(meta ? meta.label.toUpperCase() : st.screen.toUpperCase(), S / 2, 118);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(hdrTxt, S / 2, 96.5, hw - 18);
+        ctx.restore();
+        ctx.textBaseline = 'alphabetic';
       }
       if (st.screen === 'stopwatch') {
         const el = swElapsed();
@@ -3156,6 +3596,23 @@ function createJsFallbackPip() {
           ctx.lineWidth = 7;
           ctx.beginPath(); ctx.arc(cx, cy, 212, 0, Math.PI * 2); ctx.stroke();
         } else if (frac > 0.002) {
+          if (timerGlowVis > 0.01) {
+            const gPulse = 0.55 + 0.45 * Math.sin(timerGlowPhase);
+            ctx.save();
+            ctx.globalAlpha = timerGlowVis * (0.28 + 0.24 * gPulse);
+            ctx.strokeStyle = acc;
+            ctx.lineWidth = 16 + 7 * gPulse;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.arc(cx, cy, 212, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2);
+            ctx.stroke();
+            ctx.globalAlpha = timerGlowVis * (0.45 + 0.25 * gPulse);
+            ctx.lineWidth = 9 + 2 * gPulse;
+            ctx.beginPath();
+            ctx.arc(cx, cy, 212, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
           ctx.strokeStyle = acc;
           ctx.lineWidth = 6;
           ctx.lineCap = 'round';
@@ -3164,10 +3621,19 @@ function createJsFallbackPip() {
           ctx.stroke();
         }
 
+        ctx.save();
+        ctx.fillStyle = '#06070a';
+        ctx.strokeStyle = timerDone ? 'rgba(255,69,58,0.65)' : accRgba(acc, 0.36);
+        ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.roundRect(cx - 60, 66, 120, 28, 14); ctx.fill(); ctx.stroke();
         ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
         ctx.fillStyle = timerDone ? '#ff453a' : acc;
-        ctx.font = `700 15px ${font}`;
-        ctx.fillText('ТАЙМЕР', cx, 84);
+        ctx.font = `700 13px ${font}`;
+        ctx.fillText('ТАЙМЕР', cx, 80.5);
+        ctx.restore();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'alphabetic';
 
         if (timerDone) {
           ctx.fillStyle = '#ff6961';
@@ -4079,71 +4545,299 @@ function createJsFallbackPip() {
         ctx.beginPath(); ctx.arc(ox + mazeSt.x * cell, oy + mazeSt.y * cell, 7, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#8e8e93'; ctx.font = `500 13.5px ${font}`;
         ctx.fillText(`Побед: ${mazeSt.wins} (наклоняй n1x)`, S / 2, 376);
-      } else if (st.screen === 'settings') {
-        const hoveredS = menuHover.active ? hitOsSettingRow(menuHover.x, menuHover.y) : null;
+      } else if (st.screen === 'mines') {
+        const cellSz = 38, gap = 3, boardSz = MINES_N * cellSz + (MINES_N - 1) * gap;
+        const ox = Math.round((S - boardSz) / 2), oy = 104;
+        const flagsLeft = MINES_CNT - minesSt.grid.filter(c => c.flag).length;
+        const liveSec = minesSt.over ? minesSt.elapsed : (minesSt.started ? Math.floor(tSec - minesSt.startSec) : 0);
+        // Header capsule
+        ctx.save();
+        ctx.fillStyle = '#06070a';
+        ctx.strokeStyle = accRgba(acc, 0.36);
+        ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.roundRect(S / 2 - 118, 52, 236, 30, 15); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = acc;
+        ctx.font = `700 13px ${font}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`САПЁР  ·  ⚑${flagsLeft}  ·  ${liveSec}с${minesBest ? '  ★' + minesBest + 'с' : ''}`, S / 2, 67.5, 222);
+        ctx.restore();
+        const NUM_COL = ['', '#38bdf8', '#34c759', '#ff453a', '#bf5af2', '#ff9f0a', '#64d2ff', '#f2f2f5', '#8e8e93'];
+        for (let r = 0; r < MINES_N; r++) for (let c = 0; c < MINES_N; c++) {
+          const cell = minesSt.grid[r * MINES_N + c];
+          const x = ox + c * (cellSz + gap), y = oy + r * (cellSz + gap);
+          ctx.beginPath(); ctx.roundRect(x, y, cellSz, cellSz, 8);
+          if (cell.open) {
+            ctx.fillStyle = cell.mine ? '#3b1010' : '#121319';
+            ctx.strokeStyle = cell.mine ? '#ff453a' : 'rgba(255,255,255,0.08)';
+            ctx.lineWidth = 1;
+            ctx.fill(); ctx.stroke();
+            if (cell.mine) {
+              ctx.fillStyle = '#ff453a';
+              ctx.beginPath(); ctx.arc(x + cellSz / 2, y + cellSz / 2, 8.5, 0, Math.PI * 2); ctx.fill();
+              ctx.fillStyle = '#ffffff';
+              ctx.beginPath(); ctx.arc(x + cellSz / 2 - 2.5, y + cellSz / 2 - 2.5, 2.2, 0, Math.PI * 2); ctx.fill();
+            } else if (cell.adj > 0) {
+              ctx.fillStyle = NUM_COL[cell.adj] || '#f2f2f5';
+              ctx.font = `700 18px ${font}`;
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(String(cell.adj), x + cellSz / 2, y + cellSz / 2 + 1);
+            }
+          } else {
+            ctx.fillStyle = cell.flag ? '#1b1a14' : '#090b10';
+            ctx.strokeStyle = cell.flag ? '#ffd60a' : accRgba(acc, 0.30);
+            ctx.lineWidth = 1.2;
+            ctx.fill(); ctx.stroke();
+            if (cell.flag) {
+              ctx.fillStyle = '#ffd60a';
+              ctx.font = `700 16px ${font}`;
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText('⚑', x + cellSz / 2, y + cellSz / 2 + 1);
+            }
+          }
+        }
+        if (minesSt.over) {
+          ctx.save();
+          ctx.fillStyle = 'rgba(0,0,0,0.78)';
+          ctx.strokeStyle = minesSt.win ? '#34c759' : '#ff453a';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath(); ctx.roundRect(S / 2 - 96, 224, 192, 42, 21); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = minesSt.win ? '#34c759' : '#ff6961';
+          ctx.font = `700 16px ${font}`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(minesSt.win ? `Победа! ${minesSt.elapsed} с` : 'Бум! Попробуй ещё', S / 2, 245.5);
+          ctx.restore();
+        }
+        for (const b of minesGetBtns()) {
+          const active = b.id === 'flag' && minesSt.flagMode;
+          ctx.fillStyle = active ? acc : '#06070a';
+          ctx.strokeStyle = active ? acc : accRgba(acc, 0.38);
+          ctx.lineWidth = 1.3;
+          ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 17); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = active ? accInk : '#f2f2f5';
+          ctx.font = `600 13px ${font}`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(b.label, b.x + b.w / 2, b.y + b.h / 2 + 0.5);
+        }
+        ctx.textBaseline = 'alphabetic';
+      } else if (st.screen === 'orbit') {
+        const cxO = S / 2, cyO = S / 2;
+        ctx.save();
+        ctx.beginPath(); ctx.arc(cxO, cyO, S / 2, 0, Math.PI * 2); ctx.clip();
+        ctx.fillStyle = '#040508';
+        ctx.fillRect(0, 0, S, S);
+        // Subtle arena rings
+        ctx.strokeStyle = accRgba(acc, 0.14);
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(cxO, cyO, ORBIT_R, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(cxO, cyO, ORBIT_PAD_R, 0, Math.PI * 2); ctx.stroke();
+        // Bricks
+        for (const br of orbitSt.bricks) {
+          if (!br.alive) continue;
+          ctx.beginPath();
+          ctx.arc(cxO, cyO, br.rOut, br.a0, br.a1, false);
+          ctx.arc(cxO, cyO, br.rIn, br.a1, br.a0, true);
+          ctx.closePath();
+          ctx.fillStyle = br.hp >= 2 ? '#ffffff' : br.col;
+          ctx.globalAlpha = br.hp >= 2 ? 0.96 : 0.88;
+          ctx.fill();
+          ctx.strokeStyle = '#000000';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+        // Center HUD
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = 'rgba(242,242,245,0.88)';
+        ctx.font = `700 18px ${font}`;
+        ctx.fillText(String(orbitSt.score), cxO, cyO - 4);
+        ctx.fillStyle = '#8e8e93';
+        ctx.font = `600 10.5px ${font}`;
+        ctx.fillText(`УР.${orbitSt.level}  ${'●'.repeat(Math.max(0, orbitSt.lives))}`, cxO, cyO + 13);
+        // Trail
+        for (let i = 0; i < orbitSt.trail.length; i++) {
+          const tp = orbitSt.trail[i];
+          const f = (i + 1) / orbitSt.trail.length;
+          ctx.fillStyle = accRgba(acc, (0.35 * f).toFixed(3));
+          ctx.beginPath(); ctx.arc(tp.x, tp.y, orbitSt.br * (0.45 + 0.45 * f), 0, Math.PI * 2); ctx.fill();
+        }
+        // Particles
+        for (const pt of orbitSt.parts) {
+          const u = Math.max(0, Math.min(1, 1 - pt.age / pt.life));
+          ctx.save();
+          ctx.globalAlpha = u;
+          ctx.fillStyle = pt.col;
+          ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r * u, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+        // Arc paddle
+        ctx.strokeStyle = (tSec - orbitSt.flashAt < 0.14) ? '#ffffff' : acc;
+        ctx.lineWidth = 12;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(cxO, cyO, ORBIT_PAD_R, orbitSt.padAng - ORBIT_PAD_SPAN / 2, orbitSt.padAng + ORBIT_PAD_SPAN / 2);
+        ctx.stroke();
+        // Ball
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(orbitSt.bx, orbitSt.by, orbitSt.br, 0, Math.PI * 2); ctx.fill();
+        // Top pill score/record
+        ctx.fillStyle = 'rgba(6,7,10,0.88)';
+        ctx.strokeStyle = accRgba(acc, 0.34);
+        ctx.lineWidth = 1.1;
+        ctx.beginPath(); ctx.roundRect(cxO - 68, 22, 136, 24, 12); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#efede8';
+        ctx.font = `600 11.5px ${font}`;
+        ctx.fillText(`ORBIT  ·  ★${orbitHi}`, cxO, 34.5);
+        if (orbitSt.over) {
+          ctx.fillStyle = 'rgba(0,0,0,0.82)';
+          ctx.strokeStyle = acc;
+          ctx.lineWidth = 1.8;
+          ctx.beginPath(); ctx.roundRect(cxO - 104, cyO - 28, 208, 56, 24); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#f2f2f5';
+          ctx.font = `700 16px ${font}`;
+          ctx.fillText(`Счёт: ${orbitSt.score}`, cxO, cyO - 8);
+          ctx.fillStyle = acc;
+          ctx.font = `600 12.5px ${font}`;
+          ctx.fillText('Тап или Space — заново', cxO, cyO + 14);
+        } else if (!orbitSt.launched) {
+          ctx.fillStyle = 'rgba(242,242,245,0.78)';
+          ctx.font = `600 12px ${font}`;
+          ctx.fillText('Тап / Space — запуск', cxO, cyO + 132);
+        }
+        ctx.restore();
+        ctx.textBaseline = 'alphabetic';
+      } else if (isSettingsSubScreen(st.screen)) {
+        const subTitles = {
+          settings_display: 'ЭКРАН',
+          settings_clock: 'ЧАСЫ',
+          settings_board: 'О ПЛАТЕ',
+          settings_eyes: 'ГЛАЗА И ЗВУК',
+          settings_sensors: 'ДАТЧИКИ'
+        };
         const isNothingS = st.theme === 4;
         ctx.save();
         ctx.beginPath(); ctx.arc(S / 2, S / 2, S / 2, 0, Math.PI * 2); ctx.clip();
-        for (const r of getOsSettingsRows()) {
-          if (r.y + r.h < 70 || r.y > S || r.alpha <= 0.02) continue;
-          const isH = hoveredS && hoveredS.id === r.id;
-          const isP = settingsPressedId === r.id;
-          const sc = r.scale * (isP ? 0.97 : 1);
-          ctx.save();
-          ctx.globalAlpha = r.alpha;
-          ctx.translate(S / 2, r.cy);
-          ctx.scale(sc, sc);
-          ctx.translate(-S / 2, -r.cy);
-          ctx.fillStyle = isNothingS
-            ? (isP ? mixHexColor(acc, [0, 0, 0], 0.90) : isH ? mixHexColor(acc, [0, 0, 0], 0.94) : '#050506')
-            : (isP ? mixHexColor(acc, [0, 0, 0], 0.88) : isH ? mixHexColor(acc, [0, 0, 0], 0.93) : '#000000');
-          ctx.strokeStyle = isH ? acc : accRgba(acc, 0.28);
-          ctx.lineWidth = 1.2;
-          if (isNothingS) ctx.setLineDash([2, 4]);
-          ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 22); ctx.fill(); ctx.stroke();
-          if (isNothingS) ctx.setLineDash([]);
-          ctx.textAlign = 'left';
-          ctx.textBaseline = 'middle';
-          ctx.fillStyle = '#efede8';
-          ctx.font = `600 14.5px ${font}`;
-          ctx.fillText(r.label, r.x + 16, r.y + r.h / 2 + 1, 184);
-          ctx.textAlign = 'right';
-          ctx.fillStyle = r.on ? acc : '#71717a';
-          ctx.font = `600 13.5px ${font}`;
-          const valX = r.swatch ? r.x + r.w - 34 : r.x + r.w - 16;
-          ctx.fillText(r.val, valX, r.y + r.h / 2 + 1, 130);
-          if (r.swatch) {
-            ctx.fillStyle = r.swatch;
-            ctx.strokeStyle = 'rgba(255,255,255,0.45)';
-            ctx.lineWidth = 1.2;
-            ctx.beginPath(); ctx.arc(r.x + r.w - 20, r.y + r.h / 2, 6.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        if (st.screen === 'settings_board') {
+          const tel = getBoardTelemetry();
+          const cards = [
+            { title: 'БАТАРЕЯ', col: '#34c759', big: `${tel.pct}%`, sub: `${tel.volts} V · ${tel.charging ? 'Зарядка ⚡' : 'От АКБ'}`, bar: tel.pct / 100 },
+            { title: 'ПАМЯТЬ', col: '#38bdf8', big: `SRAM ${tel.sram}`, sub: `PSRAM ${tel.psram}${tel.heapMb ? ' · Heap ' + tel.heapMb : ''}`, bar: 0.61 },
+            { title: 'ФЛЕШ И ЧИП', col: '#bf5af2', big: `Flash ${tel.flash}`, sub: `ESP32-S3 · ${tel.freq}${tel.ecoOn ? ' (Эко)' : ''}`, bar: 0.21 },
+            { title: 'ТЕМПЕРАТУРА И FPS', col: '#ffd60a', big: `${tel.cpuTemp} °C`, sub: `${tel.fps} FPS · Аптайм ${tel.upStr}`, bar: Math.max(0.1, Math.min(1, (parseFloat(tel.cpuTemp) - 20) / 50)) }
+          ];
+          cards.forEach((cd, i) => {
+            const cy = 108 + i * 96 + 40 - settingsScroll;
+            const y = cy - 40;
+            if (y + 80 < 72 || y > S) return;
+            const dist = Math.abs(cy - S / 2) / (S / 2);
+            const sc = Math.max(0.84, 1 - 0.14 * Math.pow(Math.min(1.1, dist), 1.4));
+            const al = Math.max(0, Math.min(1, 1 - Math.pow(Math.max(0, (dist - 0.58) / 0.42), 1.5)));
+            ctx.save();
+            ctx.globalAlpha = al;
+            ctx.translate(S / 2, cy); ctx.scale(sc, sc); ctx.translate(-S / 2, -cy);
+            ctx.fillStyle = '#06070a';
+            ctx.strokeStyle = accRgba(cd.col, 0.48);
+            ctx.lineWidth = 1.4;
+            ctx.beginPath(); ctx.roundRect(52, y, S - 104, 80, 24); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = cd.col;
+            ctx.beginPath(); ctx.arc(76, y + 24, 5, 0, Math.PI * 2); ctx.fill();
+            ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+            ctx.font = `700 11.5px ${font}`;
+            ctx.fillText(cd.title, 88, y + 24);
+            ctx.fillStyle = '#f2f2f5';
+            ctx.font = `700 19px ${font}`;
+            ctx.fillText(cd.big, 70, y + 48, S - 144);
+            ctx.fillStyle = '#8e8e93';
+            ctx.font = `500 11.5px ${font}`;
+            ctx.fillText(cd.sub, 70, y + 66, S - 144);
+            ctx.fillStyle = 'rgba(255,255,255,0.08)';
+            ctx.beginPath(); ctx.roundRect(S - 134, y + 20, 62, 7, 3.5); ctx.fill();
+            ctx.fillStyle = cd.col;
+            ctx.beginPath(); ctx.roundRect(S - 134, y + 20, Math.max(6, 62 * cd.bar), 7, 3.5); ctx.fill();
+            ctx.restore();
+          });
+        } else {
+          const hoveredS = menuHover.active ? hitOsSettingRow(menuHover.x, menuHover.y, st.screen) : null;
+          for (const r of getOsSettingsRows(st.screen)) {
+            if (r.y + r.h < 70 || r.y > S || r.alpha <= 0.02) continue;
+            const isH = hoveredS && hoveredS.id === r.id;
+            const isP = settingsPressedId === r.id;
+            const sc = r.scale * (isP ? 0.97 : 1);
+            ctx.save();
+            ctx.globalAlpha = r.alpha;
+            ctx.translate(S / 2, r.cy);
+            ctx.scale(sc, sc);
+            ctx.translate(-S / 2, -r.cy);
+            ctx.fillStyle = isP ? mixHexColor(acc, [0, 0, 0], 0.86) : isH ? mixHexColor(acc, [0, 0, 0], 0.92) : '#06070a';
+            ctx.strokeStyle = isH ? acc : accRgba(acc, 0.30);
+            ctx.lineWidth = isH ? 1.6 : 1.2;
+            if (isNothingS) ctx.setLineDash([2, 4]);
+            ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 24); ctx.fill(); ctx.stroke();
+            if (isNothingS) ctx.setLineDash([]);
+            if (typeof r.bar === 'number') {
+              ctx.save();
+              ctx.beginPath(); ctx.roundRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2, 23); ctx.clip();
+              ctx.fillStyle = accRgba(acc, 0.14);
+              ctx.fillRect(r.x, r.y, Math.max(0, r.w * r.bar), r.h);
+              ctx.restore();
+            }
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#f2f2f5';
+            ctx.font = `600 14.5px ${font}`;
+            ctx.fillText(r.label, r.x + 18, r.y + r.h / 2 + 0.5, 184);
+            ctx.textAlign = 'right';
+            ctx.fillStyle = r.on ? acc : '#71717a';
+            ctx.font = `600 13.5px ${font}`;
+            const valX = r.swatch ? r.x + r.w - 36 : r.x + r.w - 18;
+            ctx.fillText(r.val, valX, r.y + r.h / 2 + 0.5, 134);
+            if (r.swatch) {
+              ctx.fillStyle = r.swatch;
+              ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+              ctx.lineWidth = 1.2;
+              ctx.beginPath(); ctx.arc(r.x + r.w - 21, r.y + r.h / 2, 6.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            }
+            ctx.restore();
           }
-          ctx.restore();
         }
-        const sTopMask = ctx.createLinearGradient(0, 56, 0, 108);
+        const sTopMask = ctx.createLinearGradient(0, 48, 0, 102);
         sTopMask.addColorStop(0, '#000000');
-        sTopMask.addColorStop(0.55, 'rgba(0,0,0,0.92)');
+        sTopMask.addColorStop(0.62, 'rgba(0,0,0,0.92)');
         sTopMask.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = sTopMask;
-        ctx.fillRect(0, 0, S, 108);
+        ctx.fillRect(0, 0, S, 102);
 
-        const sBotMask = ctx.createLinearGradient(0, S - 48, 0, S);
+        const sBotMask = ctx.createLinearGradient(0, S - 46, 0, S);
         sBotMask.addColorStop(0, 'rgba(0,0,0,0)');
         sBotMask.addColorStop(1, 'rgba(0,0,0,0.96)');
         ctx.fillStyle = sBotMask;
-        ctx.fillRect(0, S - 48, S, 48);
+        ctx.fillRect(0, S - 46, S, 46);
 
+        // Capsule header pill
+        const hdr = subTitles[st.screen] || 'НАСТРОЙКИ';
+        ctx.fillStyle = '#06070a';
+        ctx.strokeStyle = accRgba(acc, 0.38);
+        ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.roundRect(S / 2 - 78, 52, 156, 28, 14); ctx.fill(); ctx.stroke();
         ctx.textAlign = 'center';
-        ctx.textBaseline = 'alphabetic';
+        ctx.textBaseline = 'middle';
         ctx.fillStyle = acc;
-        ctx.font = `700 15px ${font}`;
-        ctx.fillText('НАСТРОЙКИ', S / 2, 74);
+        ctx.font = `700 13px ${font}`;
+        ctx.fillText(hdr, S / 2, 66.5);
+        ctx.textBaseline = 'alphabetic';
 
-        const maxSS = getOsSettingsMaxScroll();
+        const maxSS = getOsSettingsMaxScroll(st.screen);
         if (maxSS > 0) {
           const fracS = Math.max(0, Math.min(1, settingsScroll / maxSS));
           const span = 0.56;
-          const thumb = 0.16;
+          const thumb = 0.18;
           const aStart = -span / 2 + fracS * (span - thumb);
           ctx.strokeStyle = 'rgba(255,255,255,0.12)';
           ctx.lineWidth = 3;
@@ -4206,11 +4900,6 @@ function createJsFallbackPip() {
       if (chargeOverlayUntil > tSec && st.screen !== 'torch' && st.screen !== 'qr_view') {
         drawChargeBezelOverlay(false);
       }
-      const brightVal = Math.max(10, Math.min(100, osCfg.bright || 80));
-      if (brightVal < 100 && st.screen !== 'torch' && st.screen !== 'qr_view') {
-        ctx.fillStyle = `rgba(0,0,0,${(1 - brightVal / 100) * 0.72})`;
-        ctx.fillRect(0, 0, S, S);
-      }
       return;
     }
     // Pip face screen (big expressive eyes adapted to every style)
@@ -4226,7 +4915,7 @@ function createJsFallbackPip() {
     const smooth01 = t => { const u = Math.max(0, Math.min(1, t)); return u * u * (3 - 2 * u); };
     const drawAodTextAndZzz = (clockAlpha, extraAlpha, yShift = 0) => {
       const clockCfg = typeof getClockCfg === 'function' ? getClockCfg() : { tz: 'auto', h24: true };
-      const pAod = getClockTimePartsSim((currentSimNow != null ? currentSimNow : Date.now() / 1000) * 1000, clockCfg);
+      const pAod = getClockTimePartsSim(getShiftedClockNowMs(), clockCfg);
       const timeLabel = pAod.ampm ? `${pAod.hh}:${pAod.mm} ${pAod.ampm}` : `${pAod.hh}:${pAod.mm}`;
       const dateStr = pAod.dateStr;
       const tapPulse = wakeTapFlashUntil > tSec ? 0.16 : 0;
@@ -5985,7 +6674,47 @@ function createJsFallbackPip() {
         ctx.restore();
       }
     }
-    if (chargeOverlayUntil > tSec) drawChargeBezelOverlay(!dotMatrixPass, true);
+    if (st.charging && !isSleepState && !dotMatrixPass) {
+      const auraP = 0.75 + 0.25 * Math.sin(tSec * 3.8);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const ag = ctx.createRadialGradient(S / 2, S / 2, 20, S / 2, S / 2, 224);
+      ag.addColorStop(0, `rgba(52, 199, 89, ${(0.12 * auraP).toFixed(3)})`);
+      ag.addColorStop(0.6, `rgba(34, 197, 94, ${(0.07 * auraP).toFixed(3)})`);
+      ag.addColorStop(1, 'rgba(52, 199, 89, 0)');
+      ctx.fillStyle = ag;
+      ctx.beginPath(); ctx.arc(S / 2, S / 2, 224, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      for (const sp of chargeSparks) {
+        const u = Math.max(0, Math.min(1, sp.age / Math.max(0.05, sp.life)));
+        const a = Math.sin(u * Math.PI) * 0.92;
+        if (a <= 0.01) continue;
+        ctx.save();
+        ctx.globalAlpha = a;
+        ctx.fillStyle = sp.white ? '#ecfdf5' : '#4ade80';
+        ctx.beginPath(); ctx.arc(sp.x, sp.y, sp.r * (1 - u * 0.4), 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+    }
+    if (tSec < yawnAnimUntil && !isSleepState && !dotMatrixPass) {
+      const yRem = yawnAnimUntil - tSec;
+      const yFade = Math.min(1, yRem / 0.6) * Math.min(1, (3.2 - yRem) / 0.4);
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (let zi = 0; zi < 3; zi++) {
+        const prog = ((tSec * 0.65 + zi * 0.33) % 1);
+        const zx = 316 + zi * 18 + Math.sin(prog * Math.PI * 2) * 5;
+        const zy = 148 - prog * 56;
+        ctx.globalAlpha = Math.max(0, yFade * Math.sin(prog * Math.PI) * 0.85);
+        ctx.fillStyle = '#c7d2fe';
+        ctx.font = `700 ${15 + zi * 5}px ${font}`;
+        ctx.fillText(zi === 0 ? 'z' : 'Z', zx, zy);
+      }
+      ctx.restore();
+    }
+    if (chargeOverlayUntil > tSec) drawChargeBezelOverlay(!dotMatrixPass, true, false);
+    else if (st.charging && !isSleepState) drawChargeBezelOverlay(false, true, true);
     if (!dotMatrixPass) {
       if (wakeAodAlpha > 0.01 && !isSleepState) {
         drawAodTextAndZzz(wakeAodAlpha * 0.65, wakeAodAlpha * 0.4, 0);
@@ -6003,11 +6732,6 @@ function createJsFallbackPip() {
         ctx.fillText(notifyBannerText, S / 2, 65, S - 180);
         ctx.restore();
       }
-    }
-    const brightFace = Math.max(10, Math.min(100, osCfg.bright || 80));
-    if (brightFace < 100 && !isSleepState) {
-      ctx.fillStyle = `rgba(0,0,0,${(1 - brightFace / 100) * 0.72})`;
-      ctx.fillRect(0, 0, S, S);
     }
   }
   const M = {
@@ -6090,6 +6814,7 @@ function createJsFallbackPip() {
         checkSleepWake(st.vigor, false);
       }
       refreshCareMood(false);
+      checkTimeOfDayEvents(now * 1000);
     },
     _sim_display_on: () => (displayOn && !idleBlanked) ? 1 : 0,
     _sim_fb: () => 0,
@@ -6120,15 +6845,21 @@ function createJsFallbackPip() {
           const [minS, maxS] = getListScrollBounds('menu');
           menuScrollTarget = Math.max(minS, Math.min(maxS, menuScrollTarget));
         } else if (isListScreen(st.screen)) {
-          const idx = st.screen === 'games' ? gamesIdx : st.screen === 'qr' ? qrIdx : menuIdx;
+          const idx = st.screen === 'games' ? gamesIdx : st.screen === 'qr' ? qrIdx : st.screen === 'settings' ? settingsMenuIdx : menuIdx;
           const item = items[idx % items.length];
           openMenuAction({ kind: 'item', index: idx % items.length, item }, st.screen);
         } else if (st.screen === 'dino') {
           dinoJump();
         } else if (st.screen === 'flappy') {
           flappyFlap();
+        } else if (st.screen === 'orbit') {
+          orbitLaunch();
+        } else if (st.screen === 'mines') {
+          minesReset();
         } else if (st.screen === 'badge') {
           badgeLook = (badgeLook + 1) % 3;
+        } else if (isSettingsSubScreen(st.screen)) {
+          navigateScreen('settings', { dir: -1 });
         } else if (GAME_IDS.has(st.screen)) {
           navigateScreen('games', { dir: -1 });
         } else if (st.screen === 'qr_view') {
@@ -6138,14 +6869,17 @@ function createJsFallbackPip() {
         }
       } else {
         if (isListScreen(st.screen)) {
-          const curIdx = st.screen === 'games' ? gamesIdx : st.screen === 'qr' ? qrIdx : menuIdx;
+          const curIdx = st.screen === 'games' ? gamesIdx : st.screen === 'qr' ? qrIdx : st.screen === 'settings' ? settingsMenuIdx : menuIdx;
           const nextIdx = (curIdx + 1) % items.length;
           const cardCy = 101 + nextIdx * 90 + 42;
           const [minS, maxS] = getListScrollBounds(st.screen);
           const nextTarget = Math.max(minS, Math.min(maxS, cardCy - S / 2));
           if (st.screen === 'games') { gamesIdx = nextIdx; gamesScrollTarget = nextTarget; }
           else if (st.screen === 'qr') { qrIdx = nextIdx; qrScrollTarget = nextTarget; }
+          else if (st.screen === 'settings') { settingsMenuIdx = nextIdx; settingsMenuScrollTarget = nextTarget; }
           else { menuIdx = nextIdx; menuScrollTarget = nextTarget; }
+        } else if (isSettingsSubScreen(st.screen)) {
+          navigateScreen('settings', { dir: -1 });
         } else if (GAME_IDS.has(st.screen)) {
           navigateScreen('games', { dir: -1 });
         } else if (st.screen === 'qr_view') {
@@ -6164,9 +6898,13 @@ function createJsFallbackPip() {
       }
     },
     _sim_wheel: deltaY => {
-      if (st.screen === 'settings') {
+      if (isSettingsSubScreen(st.screen)) {
         settingsVel = 0;
-        settingsScrollTarget = Math.max(0, Math.min(getOsSettingsMaxScroll(), settingsScrollTarget + deltaY * 0.55));
+        settingsScrollTarget = Math.max(0, Math.min(getOsSettingsMaxScroll(st.screen), settingsScrollTarget + deltaY * 0.55));
+        return true;
+      }
+      if (st.screen === 'orbit') {
+        orbitSt.padAng += deltaY * 0.0028;
         return true;
       }
       if (!isListScreen(st.screen)) return false;
@@ -6179,12 +6917,22 @@ function createJsFallbackPip() {
         qrVel = 0;
         qrScrollTarget = Math.max(minS, Math.min(maxS, qrScrollTarget + deltaY * 0.55));
         qrIdx = getCenteredListIdx('qr', qrScrollTarget);
+      } else if (st.screen === 'settings') {
+        settingsMenuVel = 0;
+        settingsMenuScrollTarget = Math.max(minS, Math.min(maxS, settingsMenuScrollTarget + deltaY * 0.55));
+        settingsMenuIdx = getCenteredListIdx('settings', settingsMenuScrollTarget);
       } else {
         menuVel = 0;
         menuScrollTarget = Math.max(minS, Math.min(maxS, menuScrollTarget + deltaY * 0.55));
         menuIdx = getCenteredListIdx('menu', menuScrollTarget);
       }
       return true;
+    },
+    _sim_right_tap: (x, y) => {
+      if (st.screen === 'mines') {
+        const idx = minesGetCell(x, y);
+        if (idx >= 0) minesToggleFlag(idx);
+      }
     },
     _sim_touch: (x, y, down) => {
       lastActivityAt = tSec;
@@ -6209,6 +6957,7 @@ function createJsFallbackPip() {
           if (r) {
             if (st.screen === 'games') { gamesPressedKey = r.item.id; gamesPressedAt = tSec; }
             else if (st.screen === 'qr') { qrPressedKey = 'qr_' + r.index; qrPressedAt = tSec; }
+            else if (st.screen === 'settings') { settingsMenuPressedKey = r.item.id; settingsMenuPressedAt = tSec; }
             else { menuPressedKey = r.item.id; menuPressedAt = tSec; }
           }
         } else if (st.screen === 'stopwatch') {
@@ -6227,11 +6976,20 @@ function createJsFallbackPip() {
         } else if (st.screen === 'g2048') {
           const b = hitG2048Btn(x, y);
           g2048.pressedBtn = b ? b.id : null;
+        } else if (st.screen === 'mines') {
+          const mb = minesHitBtn(x, y);
+          minesSt.pressedBtn = mb ? mb.id : null;
+          minesSt.longCell = mb ? -1 : minesGetCell(x, y);
+          minesSt.longAt = tSec;
+          minesSt.longFired = false;
+        } else if (st.screen === 'orbit') {
+          const dxO = x - S / 2, dyO = y - S / 2;
+          if (Math.hypot(dxO, dyO) > 36) orbitSt.padAng = Math.atan2(dyO, dxO);
         } else if (st.screen === 'care') {
           const b = hitCareBtn(x, y);
           carePressedBtn = b ? b.id : null;
-        } else if (st.screen === 'settings') {
-          const r = hitOsSettingRow(x, y);
+        } else if (isSettingsSubScreen(st.screen)) {
+          const r = hitOsSettingRow(x, y, st.screen);
           settingsPressedId = r ? r.id : null;
         }
       } else if (down && touchDown) {
@@ -6260,6 +7018,7 @@ function createJsFallbackPip() {
           if (swipeBack.gestureLock === 'none' && distTotal > 8) {
             if (st.screen === 'games') gamesPressedKey = null;
             else if (st.screen === 'qr') qrPressedKey = null;
+            else if (st.screen === 'settings') settingsMenuPressedKey = null;
             else menuPressedKey = null;
             if (backDest && dxTotal > 7 && dxTotal > Math.abs(dyTotal) * 1.15) {
               swipeBack.gestureLock = 'swipe_back';
@@ -6283,7 +7042,7 @@ function createJsFallbackPip() {
           } else if (menuDragMoved) {
             const stepY = y - touchLast[1];
             const [minS, maxS] = getListScrollBounds(st.screen);
-            const curTgt = st.screen === 'games' ? gamesScrollTarget : st.screen === 'qr' ? qrScrollTarget : menuScrollTarget;
+            const curTgt = st.screen === 'games' ? gamesScrollTarget : st.screen === 'qr' ? qrScrollTarget : st.screen === 'settings' ? settingsMenuScrollTarget : menuScrollTarget;
             let next = curTgt - stepY;
             if (next < minS) next = minS + (next - minS) * 0.35;
             if (next > maxS) next = maxS + (next - maxS) * 0.35;
@@ -6294,6 +7053,9 @@ function createJsFallbackPip() {
             } else if (st.screen === 'qr') {
               qrScroll = qrScrollTarget = next;
               qrVel = 0.6 * qrVel + 0.4 * (-stepY / dtDrag);
+            } else if (st.screen === 'settings') {
+              settingsMenuScroll = settingsMenuScrollTarget = next;
+              settingsMenuVel = 0.6 * settingsMenuVel + 0.4 * (-stepY / dtDrag);
             } else {
               menuScroll = menuScrollTarget = next;
               menuVel = 0.6 * menuVel + 0.4 * (-stepY / dtDrag);
@@ -6301,7 +7063,10 @@ function createJsFallbackPip() {
             menuLastDragY = y;
             menuLastDragAt = tSec;
           }
-        } else if (st.screen === 'settings') {
+        } else if (st.screen === 'orbit') {
+          const dxO = x - S / 2, dyO = y - S / 2;
+          if (Math.hypot(dxO, dyO) > 28) orbitSt.padAng = Math.atan2(dyO, dxO);
+        } else if (isSettingsSubScreen(st.screen)) {
           if (swipeBack.gestureLock === 'none' && distTotal > 8) {
             settingsPressedId = null;
             if (backDest && dxTotal > 7 && dxTotal > Math.abs(dyTotal) * 1.15) {
@@ -6325,7 +7090,7 @@ function createJsFallbackPip() {
             swipeBack.p = Math.max(0, Math.min(0.98, (dxTotal - 8) / (S * 0.62)));
           } else if (settingsDragMoved) {
             const stepY = y - touchLast[1];
-            const maxSS = getOsSettingsMaxScroll();
+            const maxSS = getOsSettingsMaxScroll(st.screen);
             let next = settingsScrollTarget - stepY;
             if (next < 0) next = next * 0.35;
             if (next > maxSS) next = maxSS + (next - maxSS) * 0.35;
@@ -6435,12 +7200,13 @@ function createJsFallbackPip() {
           }
         } else if (isListScreen(st.screen)) {
           if (dx > 75 && Math.abs(dy) < dx * 0.85) {
-            navigateScreen((st.screen === 'games' || st.screen === 'qr') ? 'menu' : 'pip', { dir: -1 });
+            navigateScreen((st.screen === 'games' || st.screen === 'qr' || st.screen === 'settings') ? 'menu' : 'pip', { dir: -1 });
           } else if (!menuDragMoved && Math.hypot(dx, dy) < 10) {
             const r = hitListRow(touchLast[0], touchLast[1], st.screen);
             if (r) {
               if (st.screen === 'games') { gamesPressedKey = r.item.id; gamesPressedAt = tSec; }
               else if (st.screen === 'qr') { qrPressedKey = 'qr_' + r.index; qrPressedAt = tSec; }
+              else if (st.screen === 'settings') { settingsMenuPressedKey = r.item.id; settingsMenuPressedAt = tSec; }
               else { menuPressedKey = r.item.id; menuPressedAt = tSec; }
               openMenuAction(r, st.screen);
             }
@@ -6452,18 +7218,29 @@ function createJsFallbackPip() {
             } else if (st.screen === 'qr') {
               qrScrollTarget = Math.max(minS, Math.min(maxS, qrScroll + qrVel * 0.22));
               qrIdx = getCenteredListIdx('qr', qrScrollTarget);
+            } else if (st.screen === 'settings') {
+              settingsMenuScrollTarget = Math.max(minS, Math.min(maxS, settingsMenuScroll + settingsMenuVel * 0.22));
+              settingsMenuIdx = getCenteredListIdx('settings', settingsMenuScrollTarget);
             } else {
               menuScrollTarget = Math.max(minS, Math.min(maxS, menuScroll + menuVel * 0.22));
               menuIdx = getCenteredListIdx('menu', menuScrollTarget);
             }
           }
-        } else if (st.screen === 'settings') {
+        } else if (isSettingsSubScreen(st.screen)) {
           if (dx > 75 && Math.abs(dy) < dx * 0.85) {
-            navigateScreen('menu', { dir: -1 });
+            navigateScreen('settings', { dir: -1 });
           } else if (!settingsDragMoved && Math.hypot(dx, dy) < 10) {
-            const r = hitOsSettingRow(touchLast[0], touchLast[1]);
+            const r = hitOsSettingRow(touchLast[0], touchLast[1], st.screen);
             if (r && typeof syncOsSettingFromUi === 'function') {
               const os = getOsSettings();
+              const applyClockShiftDelta = deltaMs => {
+                const nextShift = (Number.isFinite(Number(clockCfg.timeShiftMs)) ? Number(clockCfg.timeShiftMs) : 0) + deltaMs;
+                applyClockCfgLocal({ timeShiftMs: nextShift });
+                store.set('keypet.clockShiftMs', String(nextShift));
+                lastTodPeriod = '';
+                checkTimeOfDayEvents(currentSimNow != null ? currentSimNow * 1000 : Date.now());
+                notifyParentSync({ clockCfg });
+              };
               if (r.id === 'theme') {
                 const nextT = st.theme === 1 ? 3 : st.theme === 3 ? 4 : st.theme === 4 ? 5 : 1;
                 st.theme = nextT;
@@ -6519,7 +7296,7 @@ function createJsFallbackPip() {
                 st.volume = nextOn ? 0.8 : 0;
                 syncOsSettingFromUi({ feats: { ...os.feats, 3: nextOn } });
               } else if (r.id === 'bright') {
-                const steps = [20, 40, 60, 80, 100];
+                const steps = [10, 20, 40, 60, 80, 100];
                 const curIdx = steps.findIndex(v => v >= (os.bright || 80));
                 const nextB = steps[(curIdx + 1) % steps.length];
                 syncOsSettingFromUi({ bright: nextB });
@@ -6529,6 +7306,7 @@ function createJsFallbackPip() {
                 const nextP = steps[(curIdx + 1) % steps.length];
                 syncOsSettingFromUi({ power: nextP });
               } else if (r.id === 'eco') {
+                nightEcoAutoOn = false;
                 st.eco = !os.eco;
                 syncOsSettingFromUi({ eco: !os.eco });
               } else if (r.id === 'facedown') {
@@ -6551,10 +7329,46 @@ function createJsFallbackPip() {
                 applyClockCfgLocal({ h24: next24 });
                 store.set('keypet.clock24h', next24 ? '1' : '0');
                 notifyParentSync({ clockCfg });
+              } else if (r.id === 'clockTz') {
+                const curIdx = TZ_PRESETS.indexOf(String(clockCfg.tz || 'auto'));
+                const nextTz = TZ_PRESETS[(curIdx + 1) % TZ_PRESETS.length];
+                applyClockCfgLocal({ tz: nextTz });
+                store.set('keypet.clockTz', nextTz);
+                lastTodPeriod = '';
+                checkTimeOfDayEvents(currentSimNow != null ? currentSimNow * 1000 : Date.now());
+                notifyParentSync({ clockCfg });
+              } else if (r.id === 'clockShowDate') {
+                const nextD = !(clockCfg.showDate !== false);
+                applyClockCfgLocal({ showDate: nextD });
+                store.set('keypet.clockShowDate', nextD ? '1' : '0');
+                notifyParentSync({ clockCfg });
+              } else if (r.id === 'clockShowSec') {
+                const nextS = !clockCfg.showSec;
+                applyClockCfgLocal({ showSec: nextS });
+                store.set('keypet.clockShowSec', nextS ? '1' : '0');
+                notifyParentSync({ clockCfg });
+              } else if (r.id === 'clkHour') {
+                applyClockShiftDelta(3600 * 1000);
+              } else if (r.id === 'clkMin') {
+                applyClockShiftDelta(60 * 1000);
+              } else if (r.id === 'clkSec') {
+                applyClockShiftDelta(5 * 1000);
+              } else if (r.id === 'clkDay') {
+                applyClockShiftDelta(86400 * 1000);
+              } else if (r.id === 'clkMonth') {
+                applyClockShiftDelta(30 * 86400 * 1000);
+              } else if (r.id === 'clkYear') {
+                applyClockShiftDelta(365 * 86400 * 1000);
+              } else if (r.id === 'clkSyncNow') {
+                applyClockCfgLocal({ timeShiftMs: 0 });
+                store.set('keypet.clockShiftMs', '0');
+                lastTodPeriod = '';
+                checkTimeOfDayEvents(currentSimNow != null ? currentSimNow * 1000 : Date.now());
+                notifyParentSync({ clockCfg });
               }
             }
           } else {
-            settingsScrollTarget = Math.max(0, Math.min(getOsSettingsMaxScroll(), settingsScroll + settingsVel * 0.22));
+            settingsScrollTarget = Math.max(0, Math.min(getOsSettingsMaxScroll(st.screen), settingsScroll + settingsVel * 0.22));
           }
         } else if (st.screen === 'g2048') {
           if (Math.hypot(dx, dy) >= 22) {
@@ -6647,6 +7461,18 @@ function createJsFallbackPip() {
               if (b && b.id === 'feed') feedPip();
             } else if (st.screen === 'dino') {
               dinoJump();
+            } else if (st.screen === 'mines') {
+              const mb = minesHitBtn(touchLast[0], touchLast[1]);
+              if (mb) {
+                if (mb.id === 'flag') { minesSt.flagMode = !minesSt.flagMode; M._sim_say(0); }
+                else if (mb.id === 'reset') { minesReset(); M._sim_say(0); }
+              } else if (!minesSt.longFired) {
+                const ci = minesGetCell(touchLast[0], touchLast[1]);
+                if (ci >= 0) minesTap(ci);
+              }
+              minesSt.longCell = -1; minesSt.longFired = false;
+            } else if (st.screen === 'orbit') {
+              orbitLaunch();
             } else if (st.screen === 'xo') {
               const px = touchLast[0], py = touchLast[1];
               const hitChip = getXoModeChips().find(ch => px >= ch.x && px <= ch.x + ch.w && py >= ch.y && py <= ch.y + ch.h);
@@ -6772,7 +7598,15 @@ function createJsFallbackPip() {
     _sim_key: code => {
       if (st.screen === 'dino' && (code === 32 || code === 38 || code === 87 || code === 119 || code === 1094 || code === 1062)) dinoJump();
       else if (st.screen === 'flappy' && (code === 32 || code === 38 || code === 87 || code === 119 || code === 1094 || code === 1062)) flappyFlap();
-      else if (st.screen === 'g2048') {
+      else if (st.screen === 'orbit') {
+        if (code === 37 || code === 65 || code === 97 || code === 1092 || code === 1060) orbitSt.padAng -= 0.22;
+        else if (code === 39 || code === 68 || code === 100 || code === 1074 || code === 1042) orbitSt.padAng += 0.22;
+        else if (code === 32 || code === 13) orbitLaunch();
+        else if (code === 82 || code === 114 || code === 1082 || code === 1050) orbitReset();
+      } else if (st.screen === 'mines') {
+        if (code === 82 || code === 114 || code === 1082 || code === 1050) minesReset();
+        else if (code === 70 || code === 102 || code === 1072 || code === 1040) minesSt.flagMode = !minesSt.flagMode;
+      } else if (st.screen === 'g2048') {
         if (code === 37 || code === 65 || code === 97 || code === 1092 || code === 1060) g2048Move('left');
         else if (code === 38 || code === 87 || code === 119 || code === 1094 || code === 1062) g2048Move('up');
         else if (code === 39 || code === 68 || code === 100 || code === 1074 || code === 1042) g2048Move('right');
@@ -6935,6 +7769,7 @@ function createJsFallbackPip() {
     _sim_frame: ms => {
       const dt = Math.min(0.05, ms / 1000);
       tSec += dt;
+      if (ms > 0) simFps += ((1000 / ms) - simFps) * 0.08;
       idleBlanked = false;
       displayOn = true;
       if (hapticLeft > 0) hapticLeft = Math.max(0, hapticLeft - dt);
@@ -6943,6 +7778,44 @@ function createJsFallbackPip() {
         if (reactLeft <= 0) st.reaction = '';
       }
       if (reactText && tSec >= reactTextUntil) reactText = '';
+
+      // Timer pulsing glow ring state
+      const wantTimerGlow = (timerRunning && !timerDone) ? 1 : 0;
+      timerGlowVis += (wantTimerGlow - timerGlowVis) * (1 - Math.exp(-dt * 8));
+      if (timerGlowVis > 0.01) timerGlowPhase += dt * 4.4;
+
+      // Continuous charging sparks
+      if (st.charging && !st.asleep) {
+        if (chargeSparks.length < 18 && Math.random() < dt * 11) {
+          const ang = Math.random() * Math.PI * 2;
+          const rad = 110 + Math.random() * 98;
+          chargeSparks.push({
+            x: S / 2 + Math.cos(ang) * rad,
+            y: S / 2 + Math.sin(ang) * rad + 26,
+            vy: -(24 + Math.random() * 38),
+            vx: (Math.random() - 0.5) * 18,
+            age: 0,
+            life: 1.0 + Math.random() * 0.9,
+            r: 1.8 + Math.random() * 2.6,
+            white: Math.random() < 0.35
+          });
+        }
+        for (let i = chargeSparks.length - 1; i >= 0; i--) {
+          const sp = chargeSparks[i];
+          sp.age += dt;
+          sp.x += sp.vx * dt;
+          sp.y += sp.vy * dt;
+          if (sp.age >= sp.life) chargeSparks.splice(i, 1);
+        }
+      } else if (chargeSparks.length) {
+        chargeSparks.length = 0;
+      }
+
+      // Minesweeper long-press flagging
+      if (st.screen === 'mines' && touchDown && minesSt.longCell >= 0 && !minesSt.longFired && (tSec - minesSt.longAt) >= 0.45) {
+        minesSt.longFired = true;
+        minesToggleFlag(minesSt.longCell);
+      }
 
       if (timerRunning && swNow() >= timerEndAt) {
         timerRunning = false;
@@ -6961,6 +7834,11 @@ function createJsFallbackPip() {
         }
       } else if (timerDone && tSec >= timerStopAlarmAt) {
         timerDone = false;
+      }
+
+      // Periodic time-of-day check (no weather, no text phrases)
+      if (Math.floor(tSec * 2) !== Math.floor((tSec - dt) * 2)) {
+        checkTimeOfDayEvents(currentSimNow != null ? currentSimNow * 1000 : Date.now());
       }
 
       if (st.charging) {
@@ -7106,6 +7984,107 @@ function createJsFallbackPip() {
             const ln = xoWinLine(xoSt.b, 2);
             if (ln) { xoSt.won = 2; xoSt.line = ln; xoSt.wins[0][1]++; M._sim_say(2); }
             else { xoSt.turn = 0; M._sim_say(0); }
+          }
+        } else if (st.screen === 'orbit') {
+          const effAcc = getEffectiveAcc();
+          if (Math.abs(st.tilt[0]) > 0.08) orbitSt.padAng += st.tilt[0] * 2.5 * dt;
+          for (let i = orbitSt.parts.length - 1; i >= 0; i--) {
+            const pt = orbitSt.parts[i];
+            pt.age += dt;
+            pt.x += pt.vx * dt; pt.y += pt.vy * dt;
+            pt.vx *= Math.exp(-dt * 3.2); pt.vy *= Math.exp(-dt * 3.2);
+            if (pt.age >= pt.life) orbitSt.parts.splice(i, 1);
+          }
+          if (!orbitSt.launched) {
+            if (!orbitSt.over) {
+              orbitSt.bx = S / 2 + Math.cos(orbitSt.padAng) * (ORBIT_PAD_R - 20);
+              orbitSt.by = S / 2 + Math.sin(orbitSt.padAng) * (ORBIT_PAD_R - 20);
+            }
+          } else {
+            orbitSt.bx += orbitSt.bvx * dt;
+            orbitSt.by += orbitSt.bvy * dt;
+            orbitSt.trail.push({ x: orbitSt.bx, y: orbitSt.by });
+            if (orbitSt.trail.length > 9) orbitSt.trail.shift();
+            const dx = orbitSt.bx - S / 2, dy = orbitSt.by - S / 2;
+            const d = Math.hypot(dx, dy);
+            const ang = Math.atan2(dy, dx);
+            const normDiff = (a, b) => {
+              let diff = a - b;
+              while (diff > Math.PI) diff -= Math.PI * 2;
+              while (diff < -Math.PI) diff += Math.PI * 2;
+              return diff;
+            };
+            // Paddle collision
+            const pDiff = normDiff(ang, orbitSt.padAng);
+            const outward = (orbitSt.bvx * dx + orbitSt.bvy * dy) > 0;
+            if (outward && d + orbitSt.br >= ORBIT_PAD_R - 6 && d - orbitSt.br <= ORBIT_PAD_R + 10 && Math.abs(pDiff) <= ORBIT_PAD_SPAN / 2 + 0.08) {
+              const nx = -dx / (d || 1), ny = -dy / (d || 1);
+              const spd = Math.min(320, Math.hypot(orbitSt.bvx, orbitSt.bvy) * 1.015);
+              const spin = Math.max(-0.58, Math.min(0.58, (pDiff / (ORBIT_PAD_SPAN / 2)) * 0.52));
+              const refl = Math.atan2(ny, nx) + spin;
+              orbitSt.bvx = Math.cos(refl) * spd;
+              orbitSt.bvy = Math.sin(refl) * spd;
+              orbitSt.bx = S / 2 + (dx / (d || 1)) * (ORBIT_PAD_R - 7 - orbitSt.br);
+              orbitSt.by = S / 2 + (dy / (d || 1)) * (ORBIT_PAD_R - 7 - orbitSt.br);
+              orbitSt.combo = 0;
+              orbitSt.flashAt = tSec;
+              orbitSpawnParts(orbitSt.bx, orbitSt.by, effAcc, 4);
+              M._sim_say(0);
+            } else if (d > ORBIT_R + 28) {
+              // Missed ball
+              orbitSt.lives -= 1;
+              orbitSt.combo = 0;
+              orbitSt.trail = [];
+              if (orbitSt.lives <= 0) {
+                orbitSt.over = true;
+                orbitSt.launched = false;
+                M._sim_say(2);
+              } else {
+                orbitSt.launched = false;
+                orbitSt.bx = S / 2 + Math.cos(orbitSt.padAng) * (ORBIT_PAD_R - 20);
+                orbitSt.by = S / 2 + Math.sin(orbitSt.padAng) * (ORBIT_PAD_R - 20);
+                M._sim_say(4);
+              }
+            } else {
+              // Brick collision
+              let hitAny = false;
+              for (const br of orbitSt.bricks) {
+                if (!br.alive) continue;
+                const midA = (br.a0 + br.a1) / 2, halfA = (br.a1 - br.a0) / 2;
+                if (d + orbitSt.br >= br.rIn && d - orbitSt.br <= br.rOut && Math.abs(normDiff(ang, midA)) <= halfA + 0.05) {
+                  br.hp -= 1;
+                  hitAny = true;
+                  const nx = dx / (d || 1), ny = dy / (d || 1);
+                  const dot = orbitSt.bvx * nx + orbitSt.bvy * ny;
+                  orbitSt.bvx -= 2 * dot * nx;
+                  orbitSt.bvy -= 2 * dot * ny;
+                  if (br.hp <= 0) {
+                    br.alive = false;
+                    orbitSt.combo += 1;
+                    orbitSt.score += 10 * Math.min(5, orbitSt.combo);
+                    if (orbitSt.score > orbitHi) {
+                      orbitHi = orbitSt.score;
+                      try { localStorage.setItem('keypet.orbitHi', String(orbitHi)); } catch {}
+                    }
+                    orbitSpawnParts(orbitSt.bx, orbitSt.by, br.col, 8);
+                    M._sim_say(1);
+                  } else {
+                    orbitSpawnParts(orbitSt.bx, orbitSt.by, '#ffffff', 5);
+                    M._sim_say(0);
+                  }
+                  break;
+                }
+              }
+              if (hitAny && orbitSt.bricks.every(b => !b.alive)) {
+                orbitSt.score += 50;
+                if (orbitSt.score > orbitHi) {
+                  orbitHi = orbitSt.score;
+                  try { localStorage.setItem('keypet.orbitHi', String(orbitHi)); } catch {}
+                }
+                orbitResetLevel(orbitSt.level + 1);
+                M._sim_say(1);
+              }
+            }
           }
         } else if (st.screen === 'ball') {
           ballSt.vx += st.tilt[0] * 480 * dt; ballSt.vy += st.tilt[1] * 480 * dt;
@@ -7376,7 +8355,7 @@ function createJsFallbackPip() {
         : activeMoodNow === 'dreamy' || activeMoodNow === 'shy' ? 0.08
         : 0;
       const ecoNow = typeof getOsSettings === 'function' ? !!getOsSettings().eco : !!st.eco;
-      const targetHeadRoll = (st.asleep || ecoNow) ? 0 : (moodRoll + idleRollTarget + facePose[0] * -0.08);
+      const targetHeadRoll = st.asleep ? 0 : (moodRoll + idleRollTarget + facePose[0] * -0.08);
       [headRoll, headRollVel] = smoothDamp(headRoll, headRollVel, targetHeadRoll, 0.38, dt);
       const isSleepingFrame = !!(st.aod || st.asleep || activeMoodNow === 'asleep');
       if (isSleepingFrame) {
@@ -7720,12 +8699,14 @@ function createJsFallbackPip() {
         menuScroll += (menuScrollTarget - menuScroll) * scrollLerp;
         gamesScroll += (gamesScrollTarget - gamesScroll) * scrollLerp;
         qrScroll += (qrScrollTarget - qrScroll) * scrollLerp;
+        settingsMenuScroll += (settingsMenuScrollTarget - settingsMenuScroll) * scrollLerp;
         settingsScroll += (settingsScrollTarget - settingsScroll) * scrollLerp;
       }
       const focusLerp = 1 - Math.exp(-dt * 18);
       menuFocusVis += (menuIdx - menuFocusVis) * focusLerp;
       gamesFocusVis += (gamesIdx - gamesFocusVis) * focusLerp;
       qrFocusVis += (qrIdx - qrFocusVis) * focusLerp;
+      settingsMenuFocusVis += (settingsMenuIdx - settingsMenuFocusVis) * focusLerp;
 
       if (screenTrans.active) {
         screenTrans.t += dt / Math.max(0.08, screenTrans.dur);
@@ -8067,6 +9048,14 @@ canvas.addEventListener('pointermove', e => {
 canvas.addEventListener('pointerleave', () => {
   if (M._sim_hover) M._sim_hover(-1, -1, false);
 });
+canvas.addEventListener('contextmenu', e => {
+  const h = hit(e);
+  if (h && h.object === screen && M._sim_right_tap) {
+    e.preventDefault();
+    const sp = screenPoint(h);
+    M._sim_right_tap(sp[0], sp[1]);
+  }
+});
 const release = () => {
   if (touch) M._sim_touch(touch[0], touch[1], 0);
   if (held) releaseButton(held);
@@ -8311,7 +9300,8 @@ function readClockCfgFromStorage() {
     showSec: store.get('keypet.clockShowSec') === '1',
     showDate: store.get('keypet.clockShowDate') !== '0',
     showBat: store.get('keypet.clockShowBat') !== '0',
-    showSteps: store.get('keypet.clockShowSteps') !== '0'
+    showSteps: store.get('keypet.clockShowSteps') !== '0',
+    timeShiftMs: Number.isFinite(Number(store.get('keypet.clockShiftMs'))) ? Number(store.get('keypet.clockShiftMs')) : 0
   };
 }
 let clockCfg = readClockCfgFromStorage();
@@ -8326,7 +9316,8 @@ function applyClockCfgLocal(next) {
     showSec: next.showSec !== undefined ? !!next.showSec : clockCfg.showSec,
     showDate: next.showDate !== undefined ? !!next.showDate : clockCfg.showDate,
     showBat: next.showBat !== undefined ? !!next.showBat : clockCfg.showBat,
-    showSteps: next.showSteps !== undefined ? !!next.showSteps : clockCfg.showSteps
+    showSteps: next.showSteps !== undefined ? !!next.showSteps : clockCfg.showSteps,
+    timeShiftMs: next.timeShiftMs !== undefined && Number.isFinite(Number(next.timeShiftMs)) ? Number(next.timeShiftMs) : (clockCfg.timeShiftMs || 0)
   };
 }
 
@@ -8627,7 +9618,7 @@ addEventListener('storage', e => {
   if (e.key === 'keypet.badgeFirst' || e.key === 'keypet.badgeLast' || e.key === 'keypet.badgeOrg') {
     badgeData = readBadgeFromStorage();
   }
-  if (['keypet.clockTz', 'keypet.clockStyle', 'keypet.clockColor', 'keypet.clock24h', 'keypet.clockShowSec', 'keypet.clockShowDate', 'keypet.clockShowBat', 'keypet.clockShowSteps'].includes(e.key)) {
+  if (['keypet.clockTz', 'keypet.clockStyle', 'keypet.clockColor', 'keypet.clock24h', 'keypet.clockShowSec', 'keypet.clockShowDate', 'keypet.clockShowBat', 'keypet.clockShowSteps', 'keypet.clockShiftMs'].includes(e.key)) {
     clockCfg = readClockCfgFromStorage();
   }
   if (['keypet.theme', 'keypet.uiColor', 'keypet.power', 'keypet.bright', 'keypet.eco', 'keypet.privacy', 'keypet.qrLinks', 'keypet.feats'].includes(e.key)) {
@@ -8674,6 +9665,7 @@ addEventListener('message', e => {
     store.set('keypet.clockShowDate', clockCfg.showDate ? '1' : '0');
     store.set('keypet.clockShowBat', clockCfg.showBat ? '1' : '0');
     store.set('keypet.clockShowSteps', clockCfg.showSteps ? '1' : '0');
+    if (clockCfg.timeShiftMs !== undefined) store.set('keypet.clockShiftMs', String(clockCfg.timeShiftMs || 0));
   }
   if (e.data && e.data.type === 'pip-battery' && typeof e.data.level === 'number') {
     batteryData = {
@@ -8736,9 +9728,9 @@ setInterval(() => { /* what the keychain asked the host computer to do */
   if (htext !== hostLast) hostLog.textContent = hostLast = htext;
 }, 200);
 
-const SCREENS = { pair: 'сопряжение', call: 'звонок', banner: 'уведомление', settings: 'настройки', pip: 'n1x', menu: 'меню', stopwatch: 'секундомер', calc: 'калькулятор', badge: 'бейдж', clock: 'часы', care: 'n1x: забота', qr: 'Quick QR', qr_view: 'Quick QR · Код', timer: 'таймер',
+const SCREENS = { pair: 'сопряжение', call: 'звонок', banner: 'уведомление', settings: 'настройки', settings_display: 'экран', settings_clock: 'часы · настройки', settings_board: 'о плате', settings_eyes: 'глаза и звук', settings_sensors: 'датчики', pip: 'n1x', menu: 'меню', stopwatch: 'секундомер', calc: 'калькулятор', badge: 'бейдж', clock: 'часы', care: 'n1x: забота', qr: 'Quick QR', qr_view: 'Quick QR · Код', timer: 'таймер',
   torch: 'фонарик', ball: 'шарик', notify: 'уведомления', camera: 'камера', remote: 'пульт', maze: 'лабиринт',
-  games: 'игры', dino: 'Динозаврик', flappy: 'Flappy Bird', g2048: '2048', xo: 'крестики-нолики', eight: 'шар-восьмёрка', coin: 'монетка', dice: 'кубик', noise: 'шумомер' };
+  games: 'игры', dino: 'Динозаврик', flappy: 'Flappy Bird', g2048: '2048', orbit: 'Orbit Арканоид', mines: 'Сапёр', xo: 'крестики-нолики', eight: 'шар-восьмёрка', coin: 'монетка', dice: 'кубик', noise: 'шумомер' };
 const NEEDS = [['food', 'Еда'], ['energy', 'Энергия'], ['vigor', 'Бодрость'], ['fun', 'Веселье'], ['love', 'Внимание'], ['walk', 'Прогулки'], ['dayMood', 'Настроение дня']];
 const needsEl = document.getElementById('needs');
 needsEl.innerHTML = NEEDS.map(([k, t]) => `<div class="need"><span>${t}</span><div class="bar" id="bar-${k}"><i></i></div><span class="val" id="val-${k}"></span></div>`).join('');
