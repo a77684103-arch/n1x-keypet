@@ -36,6 +36,18 @@ a{color:var(--acc)}
 .eyes.springing i{transition:none;animation:none}
 body:not(.linked) .eyes:not(.surprised):not(.springing) i{height:8px;opacity:.55;transform:translateY(10px);animation:none}
 .eyes.surprised i{opacity:1;height:46px;border-radius:16px}
+.toycode-overlay{display:none;position:absolute;inset:0;z-index:3;background:#fff;align-items:center;justify-content:center;overflow:hidden}
+.toycode-overlay canvas{width:100%;height:100%;display:block}
+.screen.has-toycode{background:#fff}
+.screen.has-toycode .eyes,.screen.has-toycode .eye-fx{opacity:0;pointer-events:none}
+.screen.has-toycode .toycode-overlay{display:flex}
+.toycode-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px}
+.toycode-card{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 8px;border-radius:14px;background:#0d0d0f;border:1px solid var(--line);color:var(--text);font:600 12.5px/1.2 var(--sans);text-align:center;min-height:112px;cursor:pointer;transition:border-color .15s,background-color .15s,box-shadow .15s}
+.toycode-card:hover{border-color:var(--dim);background:#151519}
+.toycode-card.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc),0 8px 20px -12px color-mix(in srgb,var(--acc) 70%,transparent);background:#141418}
+.toycode-card canvas,.toycode-card .tc-none{width:58px;height:58px;border-radius:50%;background:#fff;border:2px solid #26262c;flex:none;display:block}
+.toycode-card.on canvas,.toycode-card.on .tc-none{border-color:var(--acc)}
+.toycode-card .tc-none{background:#18181b;display:grid;place-items:center;font-size:20px;color:var(--dim)}
 @keyframes blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.08)}}
 .status{display:flex;gap:8px;align-items:center;font-weight:600}
 .dot{width:10px;height:10px;border-radius:50%;background:var(--bad);flex:none}
@@ -150,7 +162,7 @@ details p{margin:8px 0 0}
     <div class="brand"><h1>n1x</h1><span>панель брелока</span></div>
 
     <div class="device">
-      <div class="screen" id="pipScreen" title="Нажми для эмоции удивления" aria-hidden="true"><canvas class="eye-fx" id="eyeFxCanvas"></canvas><div class="eyes" id="pipEyes"><i></i><i></i></div></div>
+      <div class="screen" id="pipScreen" title="Нажми для эмоции удивления" aria-hidden="true"><canvas class="eye-fx" id="eyeFxCanvas"></canvas><div class="eyes" id="pipEyes"><i></i><i></i></div><div class="toycode-overlay" aria-hidden="true"><canvas id="pipToycodeCanvas" width="360" height="360"></canvas></div></div>
       <div class="status"><span class="dot"></span><span id="state">Не подключён</span></div>
       <dl class="facts">
         <dt>Настроение</dt><dd id="mood">—</dd>
@@ -466,6 +478,12 @@ details p{margin:8px 0 0}
               <canvas id="eyePreview" width="150" height="150" style="width:100%;height:100%;display:block;border-radius:50%"></canvas>
             </div>
           </div>
+        </div>
+
+        <div class="card wide">
+          <h3>Тойкоды</h3>
+          <p class="muted">Отдельная коллекция готовых лиц для n1x. Выбранный тойкод заменяет глазки в бодрствовании (во сне n1x закрывает глаза как обычно) и сразу синхронизируется с часами и 3D-симулятором.</p>
+          <div id="panelToycodeGrid" class="toycode-grid"></div>
         </div>
 
         <div class="card wide">
@@ -918,7 +936,8 @@ function buildSettingsBackup() {
         lookIntervalSec: curLookIntervalSec,
         lookRandom: !!curLookRandom,
         headTurnIntervalSec: curHeadTurnIntervalSec,
-        headTurnRandom: !!curHeadTurnRandom
+        headTurnRandom: !!curHeadTurnRandom,
+        toycode: curToycode
       },
       clock: {
         tz: curClockCfg.tz,
@@ -1134,6 +1153,20 @@ function renderEyePreviewFrame() {
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
   const W = canvas.width, H = canvas.height;
+  if (typeof curToycode !== 'undefined' && curToycode !== 'none' && typeof drawToycodeVectorFace === 'function') {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, W, H);
+    ctx.save();
+    ctx.translate(W / 2, H / 2);
+    const sc = W / 345;
+    ctx.scale(sc, sc);
+    drawToycodeVectorFace(ctx, curToycode, {
+      mood: typeof curToycodeMood !== 'undefined' ? curToycodeMood : 'neutral',
+      tSec: performance.now() / 1000
+    });
+    ctx.restore();
+    return;
+  }
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, W, H);
 
@@ -1425,6 +1458,2691 @@ function applyEyeStyle(shape, color, pupilCol = curPupilColor, broadcast = true,
   if (broadcast) postToSim({ type: 'pip-eyes', shape, color, pupilColor: curPupilColor, pupilStyle: curPupilStyle, autoPupilStyle: curAutoPupilStyle, emotionPupils: curEmotionPupils, glow: curEyeGlow });
 }
 
+const TOYCODES = [
+  ['none', 'Выкл'],
+  ['snow_queen', 'Снежная королева'],
+  ['playful_vampire', 'Игривый вампир'],
+  ['lime_bite', 'Лайм'],
+  ['plum_glam', 'Сливовый глам'],
+  ['sapphire_gaze', 'Сапфир'],
+  ['super_happy', 'Супер счастливый'],
+  ['green_vamp', 'Изумрудный вампир'],
+  ['green_smirk', 'Серьёзный изумруд'],
+  ['yum_smile', 'Нямка'],
+  ['ruby_smirk', 'Рубиновая ухмылка']
+];
+const TOYCODE_MAP = Object.fromEntries(TOYCODES.map(([id, label]) => [id, { id, label }]));
+const VALID_TOYCODES = new Set(TOYCODES.map(([id]) => id));
+const normalizeToycode = s => VALID_TOYCODES.has(s) ? s : 'none';
+let curToycode = normalizeToycode(localStorage.getItem('keypet.toycode') || 'none');
+let curToycodeMood = 'neutral';
+let toycodePreviewRafId = 0;
+const TOYCODE_MOOD_IDS = new Set([
+  'neutral','happy','joyful','sad','angry','furious','sleepy','asleep','surprised','curious',
+  'skeptical','suspicious','thinking','love','shy','dizzy','dismayed','afraid','shocked',
+  'bored','playful','content','determined','modest','laughing','crying','sick','exhausted',
+  'proud','focused','grumpy','silly','nervous','annoyed','disappointed','dreamy','guilty',
+  'calm','cheerful','glitch','pleading','charging','shake_happy','pet','yum','play','poke',
+  'ouch','yes','no','puzzled','cheeky'
+]);
+const TOYCODE_RU_MOOD_MAP = [
+  ['нейтраль','neutral'],['весёл','happy'],['весел','happy'],['радост','joyful'],['груст','sad'],
+  ['ярост','furious'],['злой','angry'],['злит','angry'],['сонн','sleepy'],['спит','asleep'],['сон','asleep'],
+  ['удивл','surprised'],['любопыт','curious'],['скепт','skeptical'],['подозр','suspicious'],
+  ['дума','thinking'],['влюбл','love'],['смущ','shy'],['головокруж','dizzy'],['растерян','dismayed'],
+  ['испуг','afraid'],['в шоке','shocked'],['шок','shocked'],['скуча','bored'],['игрив','playful'],
+  ['довольн','content'],['решит','determined'],['скромн','modest'],['смеёт','laughing'],['смеет','laughing'],
+  ['плач','crying'],['заболел','sick'],['без сил','exhausted'],['горд','proud'],['сосредот','focused'],
+  ['ворчл','grumpy'],['дурашл','silly'],['нервн','nervous'],['раздраж','annoyed'],['разочаров','disappointed'],
+  ['мечта','dreamy'],['виноват','guilty'],['спокойн','calm'],['бодр','cheerful'],['глитч','glitch'],
+  ['ошибк','glitch'],['ласк','pleading'],['зарядк','charging'],['тряск','shake_happy'],['гладят','pet'],
+  ['ням','yum'],['играем','play'],['тык','poke'],['ай!','ouch'],['соглас','yes'],['отказ','no'],
+  ['озадач','puzzled'],['шалит','cheeky']
+];
+function resolveToycodeMoodId(raw) {
+  const s = String(raw || '').trim().toLowerCase();
+  if (!s) return 'neutral';
+  if (TOYCODE_MOOD_IDS.has(s)) return s;
+  for (const [sub, id] of TOYCODE_RU_MOOD_MAP) {
+    if (s.includes(sub)) return id;
+  }
+  return 'neutral';
+}
+
+function drawToycodeSnowflake(c, x, y, r, col) {
+  c.save();
+  c.translate(x, y);
+  c.strokeStyle = col;
+  c.fillStyle = col;
+  c.lineCap = 'round';
+  c.lineWidth = r * 0.28;
+  for (let i = 0; i < 6; i++) {
+    c.save();
+    c.rotate((i * Math.PI) / 3);
+    c.beginPath();
+    c.moveTo(0, 0);
+    c.lineTo(0, -r);
+    c.stroke();
+    c.beginPath();
+    c.moveTo(0, -r * 0.56);
+    c.lineTo(-r * 0.34, -r * 0.80);
+    c.moveTo(0, -r * 0.56);
+    c.lineTo(r * 0.34, -r * 0.80);
+    c.stroke();
+    c.restore();
+  }
+  c.beginPath();
+  c.arc(0, 0, r * 0.26, 0, Math.PI * 2);
+  c.fill();
+  c.restore();
+}
+
+function drawToycodeClassicOvalEye(c, ex, ey, rx, ry, irisColor, gx, gy, hlSide, blink, pScale = 1, opts = {}) {
+  c.save();
+  c.beginPath();
+  c.ellipse(ex, ey, rx, ry, 0, 0, Math.PI * 2);
+  c.fillStyle = '#070709';
+  c.fill();
+  c.save();
+  c.clip();
+  const ps = Math.max(0.58, Math.min(1.38, pScale || 1));
+  if (irisColor) {
+    // Classic Roblox lower-U colored iris with crisp upper black pupil cut
+    const igx = gx * 3.8;
+    const igy = gy * 3.2;
+    c.beginPath();
+    c.ellipse(ex + igx, ey + ry * 0.44 + igy, rx * 0.88, ry * 0.64, 0, 0, Math.PI * 2);
+    c.fillStyle = irisColor;
+    c.fill();
+    c.beginPath();
+    c.ellipse(ex + igx * 1.15, ey - ry * 0.14 + igy * 1.1, rx * 0.68 * Math.min(1.18, 0.52 + ps * 0.48), ry * 0.56 * Math.min(1.18, 0.52 + ps * 0.48), 0, 0, Math.PI * 2);
+    c.fillStyle = '#070709';
+    c.fill();
+  }
+  const hlx = ex + hlSide * rx * 0.36 + gx * 2.8;
+  const hly = ey - ry * 0.36 + gy * 2.6;
+  const hlScale = opts.smallHl ? 0.82 : 1;
+  c.fillStyle = '#ffffff';
+  c.beginPath();
+  c.ellipse(hlx, hly, rx * 0.25 * hlScale, ry * 0.20 * hlScale, hlSide * -0.18, 0, Math.PI * 2);
+  c.fill();
+  if (blink > 0.03) {
+    const b = Math.min(1, blink);
+    c.fillStyle = '#ffffff';
+    c.fillRect(ex - rx - 4, ey - ry - 4, rx * 2 + 8, (ry * 2 + 8) * b);
+  }
+  c.restore();
+  c.strokeStyle = '#070709';
+  c.lineWidth = opts.ringW || 2.8;
+  c.beginPath();
+  c.ellipse(ex, ey, rx, ry, 0, 0, Math.PI * 2);
+  c.stroke();
+  if (blink > 0.55) {
+    const b = (blink - 0.55) / 0.45;
+    c.strokeStyle = '#070709';
+    c.lineWidth = 4.6;
+    c.lineCap = 'round';
+    c.beginPath();
+    c.moveTo(ex - rx - 2, ey + 2);
+    c.quadraticCurveTo(ex, ey + 10 * b + 3, ex + rx + 2, ey + 2);
+    c.stroke();
+  }
+  c.restore();
+}
+
+function getToycodeEyeBase(mood, isRight) {
+  const p = {
+    kind: 'normal', lidTop: 0, lidBottom: 0, lidTilt: 0,
+    sx: 1, sy: 1, pupilScale: 1, gazeX: 0, gazeY: 0, closedEyes: false,
+    heartEye: false
+  };
+  const m = mood || 'neutral';
+  if (m === 'neutral') return p;
+  if (m === 'cheerful') { p.sx = 1.05; p.sy = 1.06; return p; }
+  if (m === 'happy' || m === 'laughing' || m === 'yes') { p.kind = 'arcs_up'; return p; }
+  if (m === 'charging') { p.kind = 'charging_bolts'; return p; }
+  if (m === 'shake_happy') { p.kind = 'arcs_up'; p.closedEyes = true; return p; }
+  if (m === 'pet') { p.kind = 'arcs_up'; p.closedEyes = true; return p; }
+  if (m === 'joyful' || m === 'yum' || m === 'play') {
+    p.kind = 'd_shape'; p.gazeY = 0.22; p.sy = 0.96; p.pupilScale = 1.12;
+    return p;
+  }
+  if (m === 'sad') {
+    p.lidTop = 0.22; p.lidTilt = isRight ? 0.30 : -0.30;
+    p.gazeY = 0.24; p.gazeX = isRight ? -0.14 : 0.14;
+    return p;
+  }
+  if (m === 'angry' || m === 'furious') {
+    p.lidTop = m === 'furious' ? 0.34 : 0.26;
+    p.lidTilt = isRight ? -0.34 : 0.34;
+    p.pupilScale = m === 'furious' ? 0.72 : 0.84; p.sy = 0.95;
+    return p;
+  }
+  if (m === 'sleepy') {
+    p.lidTop = 0.42; p.lidBottom = 0.12; p.gazeY = 0.15;
+    p.sx = 0.98; p.sy = 0.90;
+    return p;
+  }
+  if (m === 'asleep') { p.kind = 'arcs_down'; return p; }
+  if (m === 'calm') { p.kind = 'arcs_down'; p.sy = 0.84; return p; }
+  if (m === 'surprised') { p.sx = 1.08; p.sy = 1.12; p.pupilScale = 0.82; return p; }
+  if (m === 'focused') {
+    p.lidTop = 0.20; p.lidBottom = 0.10;
+    p.lidTilt = isRight ? -0.10 : 0.10;
+    p.sx = 1.03; p.sy = 0.94; p.pupilScale = 0.92;
+    return p;
+  }
+  if (m === 'curious') {
+    p.sx = isRight ? 1.09 : 0.96;
+    p.sy = isRight ? 1.10 : 0.96;
+    p.lidTop = isRight ? 0 : 0.08;
+    p.pupilScale = 1.14;
+    return p;
+  }
+  if (m === 'skeptical') {
+    p.lidTop = 0.38;
+    p.lidTilt = isRight ? 0.10 : -0.16;
+    p.sy = 0.94;
+    return p;
+  }
+  if (m === 'suspicious') {
+    p.lidTop = 0.36;
+    p.sx = 1.03; p.sy = 0.88; p.pupilScale = 0.84;
+    return p;
+  }
+  if (m === 'thinking' || m === 'puzzled') {
+    if (isRight) { p.lidTop = 0.38; }
+    else { p.sx = 1.06; p.sy = 1.06; }
+    p.gazeY = -0.18;
+    return p;
+  }
+  if (m === 'love') {
+    p.kind = 'hearts';
+    p.sx = 1.04; p.sy = 1.04; p.pupilScale = 1.16;
+    p.heartEye = true;
+    return p;
+  }
+  if (m === 'shy') {
+    p.lidTop = 0.12; p.lidTilt = isRight ? 0.18 : -0.18;
+    p.sx = 0.95; p.sy = 0.97; p.pupilScale = 1.12;
+    p.gazeX = 0.20; p.gazeY = 0.22;
+    return p;
+  }
+  if (m === 'cheeky') {
+    if (isRight) p.kind = 'wince';
+    else { p.sx = 1.04; p.sy = 1.04; }
+    return p;
+  }
+  if (m === 'poke' || m === 'ouch' || m === 'no') { p.kind = 'wince'; return p; }
+  if (m === 'dizzy' || m === 'sick') { p.kind = 'spiral'; return p; }
+  if (m === 'dismayed') {
+    p.lidTop = isRight ? 0.30 : 0.12;
+    p.lidTilt = isRight ? -0.20 : 0.16;
+    return p;
+  }
+  if (m === 'afraid') {
+    p.sx = 1.04; p.sy = 1.10;
+    p.lidTop = 0.12; p.lidTilt = isRight ? 0.20 : -0.20; p.pupilScale = 0.72;
+    return p;
+  }
+  if (m === 'shocked') {
+    p.sx = 1.12; p.sy = 1.14; p.pupilScale = 0.66;
+    return p;
+  }
+  if (m === 'bored') { p.lidTop = 0.42; p.sx = 1.01; p.sy = 0.94; return p; }
+  if (m === 'playful') {
+    if (!isRight) { p.kind = 'd_shape'; }
+    else { p.sx = 1.06; p.sy = 1.03; }
+    return p;
+  }
+  if (m === 'content') { p.lidTop = 0.32; p.lidBottom = 0.18; p.sy = 0.90; p.pupilScale = 1.06; return p; }
+  if (m === 'determined') {
+    p.lidTop = 0.26; p.lidTilt = isRight ? -0.28 : 0.28;
+    p.sx = 1.02; p.sy = 0.97; p.pupilScale = 0.86;
+    return p;
+  }
+  if (m === 'modest') {
+    p.lidTop = 0.20; p.lidTilt = isRight ? 0.20 : -0.20;
+    return p;
+  }
+  if (m === 'crying') {
+    p.lidTop = 0.24; p.lidTilt = isRight ? 0.30 : -0.30;
+    return p;
+  }
+  if (m === 'exhausted') { p.kind = 'droop_line'; return p; }
+  if (m === 'proud') { p.kind = 'd_shape'; p.sy = 1.03; return p; }
+  if (m === 'grumpy') { p.lidTop = 0.32; p.lidTilt = isRight ? -0.26 : 0.26; p.pupilScale = 0.86; return p; }
+  if (m === 'silly') {
+    p.sx = isRight ? 1.10 : 0.90;
+    p.sy = isRight ? 1.14 : 0.90;
+    p.lidTop = isRight ? 0 : 0.14;
+    p.lidTilt = isRight ? 0.16 : -0.20;
+    p.pupilScale = isRight ? 1.16 : 0.78;
+    return p;
+  }
+  if (m === 'nervous') {
+    p.sx = 0.96; p.sy = 1.04;
+    p.lidTop = 0.12; p.lidTilt = isRight ? 0.16 : -0.16;
+    return p;
+  }
+  if (m === 'annoyed') { p.lidTop = 0.36; p.lidTilt = isRight ? -0.14 : 0.14; p.sy = 0.92; return p; }
+  if (m === 'disappointed') { p.lidTop = 0.34; p.lidTilt = isRight ? 0.24 : -0.24; p.gazeY = 0.32; return p; }
+  if (m === 'dreamy') { p.kind = 'd_shape'; p.gazeY = -0.30; p.sy = 1.02; p.pupilScale = 1.14; return p; }
+  if (m === 'guilty') {
+    p.lidTop = 0.18; p.lidTilt = isRight ? 0.22 : -0.22;
+    p.gazeX = isRight ? -0.32 : 0.32; p.gazeY = 0.30;
+    return p;
+  }
+  if (m === 'pleading') {
+    p.sx = 1.05; p.sy = 1.10;
+    p.lidTop = 0.14; p.lidTilt = isRight ? 0.28 : -0.28;
+    p.pupilScale = 1.28;
+    return p;
+  }
+  if (m === 'glitch') { p.kind = 'glitch_x'; return p; }
+  return p;
+}
+
+function getToycodeEmotion(mood, tSec = 0) {
+  const m = mood || 'neutral';
+  const left = getToycodeEyeBase(m, false);
+  const right = getToycodeEyeBase(m, true);
+  let browLift = 0, browTilt = 0, blush = 0, bags = false, extra = 'none';
+  let shakeX = 0, shakeY = 0, mouthDy = 0, mouthSx = 1, mouthSy = 1, mouthRot = 0;
+  let forceOpen = false;
+  if (m === 'cheerful') { browLift = -5; }
+  else if (m === 'happy' || m === 'laughing' || m === 'yes') {
+    browLift = -8;
+    mouthDy = -3 + Math.sin(tSec * (m === 'laughing' ? 14 : 6)) * (m === 'laughing' ? 3.5 : 1.5);
+  } else if (m === 'shake_happy' || m === 'pet') {
+    browLift = -7;
+    blush = m === 'pet' ? 0.52 : 0.32;
+    if (m === 'pet') extra = 'pet_hearts';
+    mouthDy = Math.sin(tSec * 9) * 2.2;
+  } else if (m === 'joyful' || m === 'yum' || m === 'play') {
+    browLift = -6;
+    if (m === 'yum') blush = 0.42;
+    mouthDy = Math.sin(tSec * 6) * 1.5;
+  } else if (m === 'charging') {
+    extra = 'charging_sparks';
+    browLift = -4;
+    shakeX = Math.sin(tSec * 42) * 1.0;
+  } else if (m === 'sad') {
+    browLift = 5; browTilt = -0.24; forceOpen = true;
+  } else if (m === 'disappointed') {
+    browLift = 6; browTilt = -0.20; forceOpen = true;
+  } else if (m === 'guilty') {
+    browLift = 4; browTilt = -0.18; forceOpen = true;
+  } else if (m === 'crying') {
+    browLift = 6; browTilt = -0.28; extra = 'cryStream';
+    shakeY = Math.sin(tSec * 20) * 1.2; forceOpen = true;
+  } else if (m === 'angry' || m === 'furious') {
+    const f = m === 'furious';
+    browLift = f ? 10 : 7; browTilt = f ? 0.30 : 0.24;
+    extra = 'steam';
+    shakeX = Math.sin(tSec * (f ? 50 : 32)) * (f ? 2.6 : 1.2);
+    shakeY = Math.cos(tSec * (f ? 42 : 26)) * (f ? 1.5 : 0.6);
+    forceOpen = true;
+  } else if (m === 'determined') {
+    browLift = 7; browTilt = 0.22; forceOpen = true;
+  } else if (m === 'grumpy') {
+    browLift = 7; browTilt = 0.20; forceOpen = true;
+  } else if (m === 'annoyed') {
+    browLift = 5; browTilt = 0.14; forceOpen = true;
+  } else if (m === 'sleepy') {
+    browLift = 4; bags = true; forceOpen = true;
+  } else if (m === 'asleep') {
+    browLift = 5; extra = 'zzz';
+  } else if (m === 'calm') {
+    browLift = 2;
+  } else if (m === 'surprised') {
+    browLift = -12; forceOpen = true;
+  } else if (m === 'shocked') {
+    browLift = -15; extra = 'bang';
+    shakeX = Math.sin(tSec * 44) * 2.0;
+    shakeY = Math.cos(tSec * 36) * 1.2;
+    forceOpen = true;
+  } else if (m === 'afraid') {
+    browLift = -9; browTilt = -0.20;
+    shakeX = Math.sin(tSec * 38) * 1.5;
+    forceOpen = true;
+  } else if (m === 'focused') {
+    browLift = 4; browTilt = 0.10; forceOpen = true;
+  } else if (m === 'curious') {
+    browLift = -7; browTilt = -0.10; forceOpen = true;
+  } else if (m === 'skeptical' || m === 'suspicious') {
+    browLift = 4; browTilt = 0.12; forceOpen = true;
+  } else if (m === 'thinking' || m === 'puzzled') {
+    browLift = -4; extra = 'question'; forceOpen = true;
+  } else if (m === 'love') {
+    browLift = -5; blush = 0.58; extra = 'love_hearts';
+    mouthDy = Math.sin(tSec * 5) * 1.2;
+    forceOpen = true;
+  } else if (m === 'shy' || m === 'modest') {
+    browLift = -2; browTilt = -0.14; blush = m === 'shy' ? 0.56 : 0.38;
+    forceOpen = true;
+  } else if (m === 'cheeky' || m === 'playful') {
+    browLift = -5; mouthRot = 0.04;
+  } else if (m === 'poke' || m === 'ouch' || m === 'no') {
+    browLift = 4; browTilt = 0.16;
+    shakeX = Math.sin(tSec * 44) * 1.6;
+  } else if (m === 'dizzy' || m === 'sick') {
+    browLift = 3; browTilt = -0.12;
+    if (m === 'sick') extra = 'sick_tint';
+    shakeX = Math.sin(tSec * 10) * 1.4;
+  } else if (m === 'dismayed') {
+    browLift = 4; browTilt = -0.14; extra = 'sweat'; forceOpen = true;
+  } else if (m === 'nervous') {
+    browLift = -3; browTilt = -0.16; extra = 'sweat';
+    shakeX = Math.sin(tSec * 28) * 1.0; forceOpen = true;
+  } else if (m === 'bored') {
+    browLift = 5; forceOpen = true;
+  } else if (m === 'content') {
+    browLift = -2; blush = 0.32;
+  } else if (m === 'exhausted') {
+    browLift = 8; bags = true; extra = 'sweat';
+  } else if (m === 'proud') {
+    browLift = -6; mouthRot = 0.03;
+  } else if (m === 'silly') {
+    browLift = -5; mouthRot = 0.06; forceOpen = true;
+  } else if (m === 'dreamy') {
+    browLift = -5; blush = 0.34; extra = 'sparkles';
+  } else if (m === 'pleading') {
+    browLift = -3; browTilt = -0.24; blush = 0.42; extra = 'pleading_heart'; forceOpen = true;
+  } else if (m === 'glitch') {
+    extra = 'glitch_sparks';
+    shakeX = (Math.sin(tSec * 73) > 0.35 ? 3 : -2) * (Math.cos(tSec * 29) > 0.2 ? 1 : 0);
+    shakeY = Math.cos(tSec * 61) > 0.5 ? 1.8 : -1.2;
+  }
+  return {
+    mood: m, left, right, browLift, browTilt, blush, bags, extra,
+    shakeX, shakeY, mouthDy, mouthSx, mouthSy, mouthRot, forceOpen
+  };
+}
+
+function drawToycodeHeart(c, x, y, r, color) {
+  c.save();
+  c.translate(x, y);
+  c.fillStyle = color;
+  c.beginPath();
+  c.moveTo(0, r * 0.85);
+  c.bezierCurveTo(-r * 1.15, r * 0.1, -r * 1.05, -r * 0.85, 0, -r * 0.25);
+  c.bezierCurveTo(r * 1.05, -r * 0.85, r * 1.15, r * 0.1, 0, r * 0.85);
+  c.closePath();
+  c.fill();
+  c.restore();
+}
+
+function drawToycodeSpecialEye(c, ex, ey, side, rx, ry, prof, inkCol, accentCol, tSec, blink) {
+  const k = prof.kind;
+  const sScale = Math.max(0.76, 1 - (blink || 0) * 0.16);
+  c.save();
+  c.translate(ex, ey);
+  c.scale(prof.sx || 1, (prof.sy || 1) * (k === 'arcs_up' || k === 'arcs_down' || k === 'wince' ? sScale : 1));
+  c.lineCap = 'round';
+  c.lineJoin = 'round';
+
+  if (k === 'arcs_up') {
+    c.strokeStyle = inkCol;
+    c.lineWidth = Math.max(7, rx * 0.32);
+    c.beginPath();
+    c.moveTo(-rx * 0.96, ry * 0.22);
+    c.quadraticCurveTo(0, -ry * 0.84, rx * 0.96, ry * 0.22);
+    c.stroke();
+  } else if (k === 'arcs_down') {
+    c.strokeStyle = inkCol;
+    c.lineWidth = Math.max(6.5, rx * 0.28);
+    c.beginPath();
+    c.moveTo(-rx * 0.94, -ry * 0.06);
+    c.quadraticCurveTo(0, ry * 0.62, rx * 0.94, -ry * 0.06);
+    c.stroke();
+  } else if (k === 'wince') {
+    c.strokeStyle = inkCol;
+    c.lineWidth = Math.max(6.8, rx * 0.29);
+    const dir = side;
+    c.beginPath();
+    c.moveTo(dir * rx * 0.88, -ry * 0.44);
+    c.quadraticCurveTo(-dir * rx * 0.1, -ry * 0.12, -dir * rx * 0.62, 0);
+    c.quadraticCurveTo(-dir * rx * 0.1, ry * 0.12, dir * rx * 0.88, ry * 0.44);
+    c.stroke();
+  } else if (k === 'd_shape') {
+    c.fillStyle = inkCol;
+    c.beginPath();
+    c.moveTo(-rx * 0.92, ry * 0.24);
+    c.quadraticCurveTo(0, -ry * 1.04, rx * 0.92, ry * 0.24);
+    c.quadraticCurveTo(0, ry * 0.02, -rx * 0.92, ry * 0.24);
+    c.closePath();
+    c.fill();
+    c.fillStyle = accentCol || '#ffffff';
+    c.beginPath();
+    c.ellipse(-rx * 0.26, -ry * 0.24, rx * 0.16, ry * 0.12, -0.28, 0, Math.PI * 2);
+    c.fill();
+  } else if (k === 'spiral') {
+    c.strokeStyle = inkCol;
+    c.lineWidth = Math.max(4.0, rx * 0.17);
+    const spin = tSec * 5.0 * (side < 0 ? 1 : -1);
+    c.beginPath();
+    const maxR = Math.min(rx * 0.98, ry * 0.80);
+    for (let i = 0; i <= 44; i++) {
+      const f = i / 44;
+      const a = f * Math.PI * 5.2 + spin;
+      const r = f * maxR;
+      const px = Math.cos(a) * r;
+      const py = Math.sin(a) * r;
+      if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+    }
+    c.stroke();
+  } else if (k === 'hearts') {
+    const pulse = 1 + Math.sin(tSec * 7.2) * 0.08;
+    const hr = Math.min(rx * 1.08, ry * 0.88) * pulse;
+    drawToycodeHeart(c, 0, 2, hr, '#ff2d6f');
+    c.fillStyle = 'rgba(255,255,255,0.78)';
+    c.beginPath();
+    c.ellipse(-hr * 0.34, -hr * 0.28, hr * 0.16, hr * 0.11, -0.45, 0, Math.PI * 2);
+    c.fill();
+  } else if (k === 'charging_bolts') {
+    const pulse = 1 + Math.sin(tSec * 14) * 0.07;
+    c.scale(pulse, pulse);
+    c.fillStyle = '#a3e635';
+    c.strokeStyle = inkCol;
+    c.lineWidth = 2.8;
+    c.beginPath();
+    c.moveTo(rx * 0.18, -ry * 0.82);
+    c.lineTo(-rx * 0.54, ry * 0.06);
+    c.lineTo(-rx * 0.04, ry * 0.06);
+    c.lineTo(-rx * 0.20, ry * 0.84);
+    c.lineTo(rx * 0.56, -ry * 0.10);
+    c.lineTo(rx * 0.06, -ry * 0.10);
+    c.closePath();
+    c.fill();
+    c.stroke();
+  } else if (k === 'droop_line') {
+    c.strokeStyle = inkCol;
+    c.lineWidth = Math.max(6.2, rx * 0.25);
+    c.beginPath();
+    c.moveTo(-rx * 0.90, side * -4);
+    c.quadraticCurveTo(0, 8, rx * 0.90, side * 4);
+    c.stroke();
+  } else if (k === 'glitch_x') {
+    const rr = Math.min(rx * 0.86, ry * 0.68);
+    const jx = Math.sin(tSec * 68 + side * 2) * 2.5;
+    c.lineWidth = Math.max(6, rx * 0.25);
+    for (const [ox, col] of [[-3.5 + jx, 'rgba(0,210,255,0.68)'], [3.5 - jx, 'rgba(255,40,95,0.68)'], [0, inkCol]]) {
+      c.strokeStyle = col;
+      c.beginPath();
+      c.moveTo(-rr + ox, -rr); c.lineTo(rr + ox, rr);
+      c.moveTo(rr + ox, -rr); c.lineTo(-rr + ox, rr);
+      c.stroke();
+    }
+  }
+  c.restore();
+}
+
+function getToycodeLidGeom(ex, ey, rx, ry, side, prof) {
+  const lt = prof.lidTop || 0;
+  const lb = prof.lidBottom || 0;
+  const tilt = prof.lidTilt || 0;
+  const hasTop = lt > 0.01 || Math.abs(tilt) > 0.01;
+  const hasBot = lb > 0.01;
+  const yBase = ey - ry + lt * (ry * 1.94);
+  const slope = tilt * ry * 0.72 * side;
+  const yTopL = yBase + (side > 0 ? -slope : slope);
+  const yTopR = yBase + (side > 0 ? slope : -slope);
+  const yMid = (yTopL + yTopR) * 0.5;
+  const curveDrop = -ry * 0.14;
+  const yBot = ey + ry - lb * (ry * 1.92);
+  const ang = Math.atan2(yTopR - yTopL, rx * 2.2);
+  return { lt, lb, tilt, hasTop, hasBot, yBase, slope, yTopL, yTopR, yMid, curveDrop, yBot, ang };
+}
+
+function clipToycodeLidAperture(c, ex, ey, rx, ry, side, prof) {
+  const g = getToycodeLidGeom(ex, ey, rx, ry, side, prof);
+  if (!g.hasTop && !g.hasBot) return g;
+  const padX = rx + 60;
+  const padY = ry + 60;
+  const topL = g.hasTop ? g.yTopL : ey - padY;
+  const topR = g.hasTop ? g.yTopR : ey - padY;
+  const topMid = g.hasTop ? (g.yMid + g.curveDrop) : ey - padY;
+  const botY = g.hasBot ? g.yBot : ey + padY;
+  c.beginPath();
+  c.moveTo(ex - padX, topL);
+  c.quadraticCurveTo(ex, topMid, ex + padX, topR);
+  c.lineTo(ex + padX, botY);
+  c.lineTo(ex - padX, botY);
+  c.closePath();
+  c.clip();
+  return g;
+}
+
+function drawToycodeWithLidAndFx(c, ex, ey, side, rx, ry, prof, inkCol, accentCol, tSec, blink, drawOpenFn, clipEyeShapeFn, drawLidMakeupFn) {
+  if (prof.kind !== 'normal') {
+    drawToycodeSpecialEye(c, ex, ey, side, rx, ry, prof, inkCol, accentCol, tSec, blink);
+    return;
+  }
+  const g = getToycodeLidGeom(ex, ey, rx, ry, side, prof);
+  const hasLid = g.hasTop || g.hasBot;
+  c.save();
+  c.translate(ex, ey);
+  c.scale(prof.sx || 1, prof.sy || 1);
+  c.translate(-ex, -ey);
+  if (hasLid) {
+    c.save();
+    clipToycodeLidAperture(c, ex, ey, rx, ry, side, prof);
+    drawOpenFn(true, g);
+    c.restore();
+    if (typeof drawLidMakeupFn === 'function') {
+      drawLidMakeupFn(g);
+    } else if (g.lt > 0.08 || Math.abs(g.tilt) > 0.12) {
+      c.save();
+      if (typeof clipEyeShapeFn === 'function') {
+        clipEyeShapeFn();
+        c.clip();
+      }
+      c.strokeStyle = inkCol;
+      c.lineWidth = 4.2;
+      c.lineCap = 'round';
+      c.beginPath();
+      c.moveTo(ex - rx * 1.12, g.yTopL);
+      c.quadraticCurveTo(ex, g.yMid + g.curveDrop, ex + rx * 1.12, g.yTopR);
+      c.stroke();
+      c.restore();
+    }
+  } else {
+    drawOpenFn(false, g);
+  }
+  c.restore();
+}
+
+function getToycodePalette(id) {
+  if (id === 'snow_queen') return { main: '#00b4ff', ink: '#070709', soft: '#5cd0ff', qCol: '#009ce6', isLip: true };
+  if (id === 'playful_vampire') return { main: '#070709', ink: '#070709', tongue: '#f562a8', qCol: '#475569', isLip: false };
+  if (id === 'lime_bite') return { main: '#538e13', ink: '#0d2608', soft: '#b6df24', qCol: '#4d7c0f', isLip: true };
+  if (id === 'plum_glam') return { main: '#4e1522', ink: '#22060c', soft: '#7a2538', qCol: '#7f1d32', isLip: true };
+  if (id === 'sapphire_gaze') return { main: '#f9295d', ink: '#18181b', soft: '#ff638a', qCol: '#2563eb', isLip: true };
+  if (id === 'super_happy') return { main: '#070709', ink: '#070709', tongue: '#f96c88', qCol: '#ec4899', isLip: false };
+  if (id === 'green_vamp') return { main: '#f9295d', ink: '#18181b', soft: '#ff638a', qCol: '#15803d', isLip: true };
+  if (id === 'yum_smile') return { main: '#070709', ink: '#070709', tongue: '#ff3c9c', qCol: '#ec4899', isLip: false };
+  if (id === 'ruby_smirk') return { main: '#c9002e', ink: '#1a0a08', soft: '#ff5c80', qCol: '#be123c', isLip: true };
+  return { main: '#070709', ink: '#070709', soft: '#1aa20b', qCol: '#16a34a', isLip: false };
+}
+
+function isToycodeSignatureMouthMood(id, mood) {
+  if (mood === 'neutral') return true;
+  if (id === 'lime_bite') {
+    return ['cheerful', 'happy', 'laughing', 'yes', 'shake_happy', 'pet', 'joyful', 'yum', 'play', 'proud', 'playful', 'cheeky', 'love', 'content', 'dreamy'].includes(mood);
+  }
+  if (id === 'green_smirk') {
+    return ['cheerful', 'proud', 'playful', 'cheeky', 'content', 'focused', 'skeptical', 'suspicious', 'calm'].includes(mood);
+  }
+  if (id === 'ruby_smirk') {
+    return ['cheerful', 'happy', 'laughing', 'yes', 'shake_happy', 'pet', 'joyful', 'yum', 'play', 'proud', 'playful', 'cheeky', 'love', 'content', 'dreamy', 'silly', 'focused', 'skeptical', 'suspicious'].includes(mood);
+  }
+  if (id === 'plum_glam' || id === 'sapphire_gaze' || id === 'green_vamp') {
+    return ['cheerful', 'happy', 'laughing', 'yes', 'shake_happy', 'pet', 'joyful', 'yum', 'play', 'proud', 'playful', 'cheeky', 'love', 'content', 'dreamy', 'silly'].includes(mood);
+  }
+  return ['cheerful', 'happy', 'laughing', 'yes', 'shake_happy', 'pet', 'joyful', 'yum', 'play', 'proud', 'playful', 'cheeky', 'love', 'content', 'dreamy', 'silly'].includes(mood);
+}
+
+function drawToycodeEmotionMouth(c, id, emo, tSec) {
+  const m = emo.mood;
+  const pal = getToycodePalette(id);
+  const mc = pal.main;
+  const cy = id === 'sapphire_gaze' || id === 'green_vamp' ? 76 : (id === 'plum_glam' ? 80 : 74);
+  c.save();
+  c.translate(0, cy + emo.mouthDy * 0.5);
+  c.rotate(emo.mouthRot * 0.5);
+  c.lineCap = 'round';
+  c.lineJoin = 'round';
+
+  const drawPoutShape = (w, h, openRx, openRy, frown) => {
+    // Sculpted minimal tinted lip silhouette for lipstick ToyCodes
+    const d = frown ? -1 : 1;
+    c.fillStyle = mc;
+    c.beginPath();
+    c.moveTo(-w, d * -h * 0.14);
+    c.bezierCurveTo(-w * 0.62, d * -h * 0.92, -w * 0.28, d * -h * 1.15, 0, d * -h * 0.66);
+    c.bezierCurveTo(w * 0.28, d * -h * 1.15, w * 0.62, d * -h * 0.92, w, d * -h * 0.14);
+    c.bezierCurveTo(w * 0.66, d * h * 0.85, w * 0.34, d * h * 1.05, 0, d * h * 1.05);
+    c.bezierCurveTo(-w * 0.34, d * h * 1.05, -w * 0.66, d * h * 0.85, -w, d * -h * 0.14);
+    c.closePath();
+    c.fill();
+    if (openRx > 0 && openRy > 0) {
+      c.fillStyle = '#180d12';
+      c.beginPath();
+      c.ellipse(0, d * h * 0.08, openRx, openRy, 0, 0, Math.PI * 2);
+      c.fill();
+    } else {
+      c.strokeStyle = 'rgba(15, 6, 10, 0.55)';
+      c.lineWidth = 2.6;
+      c.beginPath();
+      c.moveTo(-w * 0.72, d * -h * 0.06);
+      c.quadraticCurveTo(0, d * h * 0.14, w * 0.72, d * -h * 0.06);
+      c.stroke();
+    }
+  };
+
+  if (m === 'sad' || m === 'disappointed') {
+    if (pal.isLip) {
+      drawPoutShape(44, 18, 0, 0, true);
+    } else {
+      c.strokeStyle = mc;
+      c.lineWidth = 8.5;
+      c.beginPath();
+      c.moveTo(-40, 14);
+      c.quadraticCurveTo(0, -14, 40, 14);
+      c.stroke();
+    }
+  } else if (m === 'crying') {
+    const wob = Math.sin(tSec * 22) * 2.2;
+    if (pal.isLip) {
+      c.fillStyle = mc;
+      c.beginPath();
+      c.ellipse(0, 8 + wob, 30, 22, 0, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = '#180d12';
+      c.beginPath();
+      c.ellipse(0, 10 + wob, 18, 12, 0, 0, Math.PI * 2);
+      c.fill();
+    } else {
+      c.strokeStyle = mc;
+      c.lineWidth = 8;
+      c.beginPath();
+      c.moveTo(-42, 18);
+      c.bezierCurveTo(-18, -14 + wob, 18, -14 - wob, 42, 18);
+      c.stroke();
+    }
+  } else if (m === 'guilty') {
+    c.strokeStyle = mc;
+    c.lineWidth = pal.isLip ? 7 : 7.5;
+    c.beginPath();
+    c.moveTo(-28, 6);
+    c.quadraticCurveTo(-10, -4, 4, 5);
+    c.quadraticCurveTo(16, 12, 28, 2);
+    c.stroke();
+  } else if (m === 'angry' || m === 'grumpy') {
+    if (pal.isLip) {
+      c.fillStyle = mc;
+      c.beginPath();
+      c.moveTo(-48, 12);
+      c.quadraticCurveTo(0, -18, 48, 12);
+      c.quadraticCurveTo(0, -2, -48, 12);
+      c.closePath();
+      c.fill();
+      c.strokeStyle = mc;
+      c.lineWidth = 6.5;
+      c.beginPath();
+      c.moveTo(-44, 12);
+      c.quadraticCurveTo(0, -12, 44, 12);
+      c.stroke();
+    } else {
+      c.strokeStyle = mc;
+      c.lineWidth = 8.5;
+      c.beginPath();
+      c.moveTo(-44, 14);
+      c.quadraticCurveTo(0, -14, 44, 14);
+      c.stroke();
+    }
+  } else if (m === 'furious') {
+    // Clenched grimace with crisp teeth
+    const w = 54, h = 22;
+    c.fillStyle = '#ffffff';
+    c.strokeStyle = mc;
+    c.lineWidth = pal.isLip ? 8 : 7;
+    c.beginPath();
+    c.roundRect(-w, -h * 0.65, w * 2, h * 1.4, 14);
+    c.fill();
+    c.stroke();
+    c.strokeStyle = '#18181b';
+    c.lineWidth = 2.4;
+    c.beginPath();
+    c.moveTo(-w + 8, 2); c.lineTo(w - 8, 2);
+    c.moveTo(-22, -h * 0.48); c.lineTo(-22, h * 0.56);
+    c.moveTo(0, -h * 0.52); c.lineTo(0, h * 0.58);
+    c.moveTo(22, -h * 0.48); c.lineTo(22, h * 0.56);
+    c.stroke();
+  } else if (m === 'determined' || m === 'focused') {
+    c.strokeStyle = mc;
+    c.lineWidth = pal.isLip ? 8 : 8.5;
+    c.beginPath();
+    c.moveTo(-36, 4);
+    c.quadraticCurveTo(4, -3, 38, 0);
+    c.stroke();
+  } else if (m === 'annoyed') {
+    c.strokeStyle = mc;
+    c.lineWidth = pal.isLip ? 7.5 : 8;
+    c.beginPath();
+    c.moveTo(-38, 4);
+    c.lineTo(38, 10);
+    c.stroke();
+  } else if (m === 'surprised' || m === 'shocked') {
+    const big = m === 'shocked';
+    const rx = big ? 28 : 20;
+    const ry = big ? 34 : 24;
+    if (pal.isLip) {
+      c.fillStyle = mc;
+      c.beginPath();
+      c.ellipse(0, 6, rx + 9, ry + 8, 0, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = '#180d12';
+      c.beginPath();
+      c.ellipse(0, 6, rx - 1, ry - 1, 0, 0, Math.PI * 2);
+      c.fill();
+      if (big) {
+        c.fillStyle = 'rgba(255,255,255,0.28)';
+        c.beginPath();
+        c.ellipse(-rx * 0.35, -ry * 0.42, 4, 8, -0.3, 0, Math.PI * 2);
+        c.fill();
+      }
+    } else {
+      c.fillStyle = mc;
+      c.beginPath();
+      c.ellipse(0, 6, rx, ry, 0, 0, Math.PI * 2);
+      c.fill();
+    }
+  } else if (m === 'afraid') {
+    const wob = Math.sin(tSec * 30) * 1.4;
+    if (pal.isLip) {
+      drawPoutShape(34, 20, 14, 10, true);
+    } else {
+      c.fillStyle = mc;
+      c.beginPath();
+      c.ellipse(0, 8 + wob, 22, 16, 0, 0, Math.PI * 2);
+      c.fill();
+    }
+  } else if (m === 'thinking' || m === 'puzzled') {
+    c.strokeStyle = mc;
+    c.lineWidth = pal.isLip ? 7.5 : 8;
+    c.beginPath();
+    c.moveTo(-26, 6);
+    c.quadraticCurveTo(2, 0, 26, -6);
+    c.stroke();
+    if (pal.isLip) {
+      c.fillStyle = pal.soft || mc;
+      c.globalAlpha = 0.25;
+      c.beginPath();
+      c.ellipse(2, 0, 30, 8, -0.18, 0, Math.PI * 2);
+      c.fill();
+    }
+  } else if (m === 'skeptical' || m === 'suspicious') {
+    c.strokeStyle = mc;
+    c.lineWidth = pal.isLip ? 7.5 : 8;
+    c.beginPath();
+    c.moveTo(-36, 10);
+    c.quadraticCurveTo(0, -1, 36, -6);
+    c.stroke();
+  } else if (m === 'curious') {
+    if (pal.isLip) {
+      drawPoutShape(28, 16, 8, 7, false);
+    } else {
+      c.fillStyle = mc;
+      c.beginPath();
+      c.ellipse(0, 4, 12, 13, 0, 0, Math.PI * 2);
+      c.fill();
+    }
+  } else if (m === 'shy' || m === 'modest' || m === 'pleading') {
+    if (pal.isLip) {
+      c.strokeStyle = mc;
+      c.lineWidth = 7.2;
+      c.beginPath();
+      c.moveTo(-26, 2);
+      c.quadraticCurveTo(-13, 12, 0, 1);
+      c.quadraticCurveTo(13, 12, 26, 2);
+      c.stroke();
+    } else {
+      c.strokeStyle = mc;
+      c.lineWidth = 7.5;
+      c.beginPath();
+      c.moveTo(-26, 2);
+      c.quadraticCurveTo(-13, 13, 0, 1);
+      c.quadraticCurveTo(13, 13, 26, 2);
+      c.stroke();
+    }
+  } else if (m === 'nervous' || m === 'dismayed' || m === 'poke' || m === 'ouch' || m === 'no' || m === 'dizzy' || m === 'sick') {
+    const ph = m === 'dizzy' || m === 'sick' ? tSec * 7 : 0;
+    c.strokeStyle = mc;
+    c.lineWidth = pal.isLip ? 7.2 : 7.8;
+    c.beginPath();
+    c.moveTo(-36, 4 + Math.sin(ph) * 2.5);
+    c.bezierCurveTo(-16, -8 - Math.sin(ph) * 3, -6, 14 + Math.cos(ph) * 3, 12, 0);
+    c.quadraticCurveTo(26, -8, 36, 6 + Math.cos(ph) * 2.5);
+    c.stroke();
+  } else if (m === 'bored' || m === 'exhausted') {
+    if (m === 'exhausted') {
+      c.fillStyle = mc;
+      c.beginPath();
+      c.ellipse(0, 8, 18, 11, 0, 0, Math.PI * 2);
+      c.fill();
+    } else {
+      c.strokeStyle = mc;
+      c.lineWidth = pal.isLip ? 7.5 : 8;
+      c.beginPath();
+      c.moveTo(-34, 6);
+      c.lineTo(34, 6);
+      c.stroke();
+    }
+  } else if (m === 'sleepy' || m === 'asleep' || m === 'calm') {
+    if (m === 'asleep') {
+      const br = 1 + Math.sin(tSec * 2.2) * 0.14;
+      c.fillStyle = mc;
+      c.beginPath();
+      c.ellipse(0, 6, 11 * br, 8 * br, 0, 0, Math.PI * 2);
+      c.fill();
+    } else {
+      c.strokeStyle = mc;
+      c.lineWidth = pal.isLip ? 7.0 : 7.2;
+      c.beginPath();
+      c.moveTo(-24, 2);
+      c.quadraticCurveTo(0, 12, 24, 2);
+      c.stroke();
+    }
+  } else if (m === 'glitch') {
+    const jx = Math.sin(tSec * 61) * 4;
+    for (const [ox, col] of [[-4 + jx, 'rgba(0,210,255,0.72)'], [4 - jx, 'rgba(255,40,95,0.72)'], [0, mc]]) {
+      c.strokeStyle = col;
+      c.lineWidth = 7.5;
+      c.beginPath();
+      c.moveTo(-38 + ox, 4);
+      c.lineTo(38 + ox, 4);
+      c.stroke();
+    }
+  } else if (m === 'charging') {
+    c.strokeStyle = mc;
+    c.lineWidth = 8;
+    c.beginPath();
+    c.moveTo(-34, 0);
+    c.quadraticCurveTo(0, 22, 34, 0);
+    c.stroke();
+  } else {
+    c.strokeStyle = mc;
+    c.lineWidth = 7.5;
+    c.beginPath();
+    c.moveTo(-32, 2);
+    c.quadraticCurveTo(0, 16, 32, 2);
+    c.stroke();
+  }
+  c.restore();
+}
+
+function drawToycodeVectorZ(c, x, y, s, color) {
+  c.save();
+  c.translate(x, y);
+  c.strokeStyle = color;
+  c.lineWidth = Math.max(2.6, s * 0.24);
+  c.lineCap = 'round';
+  c.lineJoin = 'round';
+  c.beginPath();
+  c.moveTo(-s * 0.45, -s * 0.5);
+  c.lineTo(s * 0.45, -s * 0.5);
+  c.lineTo(-s * 0.45, s * 0.5);
+  c.lineTo(s * 0.45, s * 0.5);
+  c.stroke();
+  c.restore();
+}
+
+function drawToycodeEmotionFx(c, emo, tSec, id) {
+  const ex = emo.extra;
+  const pal = getToycodePalette(id);
+  if (emo.blush > 0.01 && id !== 'super_happy') {
+    c.save();
+    for (const side of [-1, 1]) {
+      const bx = side * 90;
+      const by = 18;
+      const g = c.createRadialGradient(bx, by, 4, bx, by, 32);
+      g.addColorStop(0, `rgba(255, 108, 146, ${(emo.blush * 0.58).toFixed(3)})`);
+      g.addColorStop(1, 'rgba(255, 108, 146, 0)');
+      c.fillStyle = g;
+      c.beginPath();
+      c.ellipse(bx, by, 32, 16, 0, 0, Math.PI * 2);
+      c.fill();
+    }
+    c.restore();
+  }
+  if (emo.bags) {
+    c.save();
+    c.strokeStyle = 'rgba(100, 116, 139, 0.34)';
+    c.lineWidth = 3.0;
+    c.lineCap = 'round';
+    for (const side of [-1, 1]) {
+      c.beginPath();
+      c.arc(side * 52, -16, 20, Math.PI * 0.2, Math.PI * 0.8);
+      c.stroke();
+    }
+    c.restore();
+  }
+  if (!ex || ex === 'none') return;
+
+  c.save();
+  if (ex === 'cryStream') {
+    for (const side of [-1, 1]) {
+      const tx = side * 48;
+      const flow = (tSec * 2.4) % 1;
+      const sg = c.createLinearGradient(tx, -22, tx, 112);
+      sg.addColorStop(0, 'rgba(56, 189, 248, 0.78)');
+      sg.addColorStop(0.75, 'rgba(14, 165, 233, 0.62)');
+      sg.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      c.fillStyle = sg;
+      c.beginPath();
+      c.roundRect(tx - 9, -22, 18, 122, 9);
+      c.fill();
+      for (let i = 0; i < 3; i++) {
+        const p = (flow + i * 0.33) % 1;
+        const dy = -10 + p * 118;
+        const dr = 4.5 + Math.sin(p * Math.PI) * 3.0;
+        c.fillStyle = `rgba(186, 230, 253, ${(Math.sin(p * Math.PI) * 0.9).toFixed(2)})`;
+        c.beginPath(); c.arc(tx + Math.sin(p * 8 + side) * 2.2, dy, dr, 0, Math.PI * 2); c.fill();
+      }
+    }
+  } else if (ex === 'steam') {
+    const f = emo.mood === 'furious';
+    c.save();
+    c.translate(116, -112);
+    const pulse = 1 + Math.sin(tSec * (f ? 15 : 8)) * 0.12;
+    c.scale(pulse, pulse);
+    c.strokeStyle = '#ff3b30';
+    c.lineWidth = 5.2;
+    c.lineCap = 'round';
+    for (let i = 0; i < 4; i++) {
+      c.save();
+      c.rotate(i * Math.PI / 2 + Math.PI / 4);
+      c.beginPath();
+      c.moveTo(5.5, -14);
+      c.quadraticCurveTo(7.5, -5.5, 14.5, -5.5);
+      c.stroke();
+      c.restore();
+    }
+    c.restore();
+    const puffs = f ? 3 : 2;
+    const speed = f ? 1.1 : 0.72;
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < puffs; i++) {
+        const p = (tSec * speed + i / puffs + (side > 0 ? 0.25 : 0)) % 1;
+        const px = side * (114 + p * 26);
+        const py = -84 - p * 44;
+        const pr = 6 + p * 9.5;
+        c.fillStyle = `rgba(255, ${f ? 128 : 162}, ${f ? 122 : 150}, ${(Math.sin(p * Math.PI) * 0.62).toFixed(2)})`;
+        c.beginPath(); c.arc(px, py, pr, 0, Math.PI * 2); c.fill();
+      }
+    }
+  } else if (ex === 'sweat' || ex === 'sick_tint') {
+    const bob = Math.sin(tSec * 4.8) * 4;
+    const sx = 122, sy = -96 + bob;
+    c.fillStyle = ex === 'sick_tint' ? '#84cc16' : '#38bdf8';
+    c.beginPath();
+    c.moveTo(sx, sy - 16);
+    c.bezierCurveTo(sx + 11, sy, sx + 10, sy + 13, sx, sy + 15);
+    c.bezierCurveTo(sx - 10, sy + 13, sx - 11, sy, sx, sy - 16);
+    c.closePath();
+    c.fill();
+    c.fillStyle = 'rgba(255,255,255,0.85)';
+    c.beginPath(); c.ellipse(sx - 3, sy + 2.5, 2.2, 4.5, -0.25, 0, Math.PI * 2); c.fill();
+  } else if (ex === 'pet_hearts' || ex === 'love_hearts') {
+    for (let i = 0; i < 4; i++) {
+      const p = (tSec * 0.58 + i * 0.25) % 1;
+      const side = i % 2 === 0 ? -1 : 1;
+      const hx = side * (100 + Math.sin(p * 5 + i) * 12);
+      const hy = -48 - p * 86;
+      const hr = (7.5 + (i % 2) * 3) * (0.7 + Math.sin(p * Math.PI) * 0.42);
+      c.save();
+      c.globalAlpha = Math.sin(p * Math.PI) * 0.90;
+      drawToycodeHeart(c, hx, hy, hr, '#ff2d6f');
+      c.restore();
+    }
+  } else if (ex === 'pleading_heart') {
+    const pulse = 1 + Math.sin(tSec * 6.5) * 0.12;
+    drawToycodeHeart(c, 0, -108, 11 * pulse, '#ff2d6f');
+  } else if (ex === 'sparkles') {
+    const pts = [[-116, -92, 0], [116, -86, 1.3], [0, -148, 2.4]];
+    for (const [sx, sy, ph] of pts) {
+      const sc = 0.55 + 0.5 * Math.abs(Math.sin(tSec * 3.6 + ph));
+      c.save();
+      c.translate(sx, sy);
+      c.scale(sc, sc);
+      c.fillStyle = '#f59e0b';
+      c.beginPath();
+      c.moveTo(0, -13); c.lineTo(3.0, -3.0); c.lineTo(13, 0);
+      c.lineTo(3.0, 3.0); c.lineTo(0, 13); c.lineTo(-3.0, 3.0);
+      c.lineTo(-13, 0); c.lineTo(-3.0, -3.0);
+      c.closePath();
+      c.fill();
+      c.restore();
+    }
+  } else if (ex === 'bang') {
+    const sc = 1 + Math.sin(tSec * 15) * 0.08;
+    c.save();
+    c.translate(120, -110);
+    c.scale(sc, sc);
+    c.fillStyle = '#ef4444';
+    c.beginPath();
+    c.moveTo(-6, -24); c.quadraticCurveTo(0, -28, 6, -24);
+    c.lineTo(3.6, 5); c.quadraticCurveTo(0, 7, -3.6, 5);
+    c.closePath();
+    c.fill();
+    c.beginPath(); c.arc(0, 16, 5.8, 0, Math.PI * 2); c.fill();
+    c.restore();
+  } else if (ex === 'question') {
+    // Sleek custom vector question mark harmonized with the face palette
+    const bob = Math.sin(tSec * 4.0) * 3.5;
+    c.save();
+    c.translate(124, -118 + bob);
+    c.strokeStyle = pal.qCol;
+    c.lineWidth = 6.2;
+    c.lineCap = 'round';
+    c.lineJoin = 'round';
+    c.beginPath();
+    c.moveTo(-9, -11);
+    c.bezierCurveTo(-9, -22, 10, -22, 10, -10);
+    c.bezierCurveTo(10, -2, 0, -1, 0, 7);
+    c.stroke();
+    c.fillStyle = pal.qCol;
+    c.beginPath();
+    c.arc(0, 18, 4.0, 0, Math.PI * 2);
+    c.fill();
+    c.restore();
+  } else if (ex === 'charging_sparks') {
+    c.strokeStyle = '#84cc16';
+    c.lineWidth = 3.8;
+    c.lineCap = 'round';
+    for (let i = 0; i < 4; i++) {
+      const a = (tSec * 4.2 + i * Math.PI / 2);
+      const r1 = 104, r2 = 122;
+      c.beginPath();
+      c.moveTo(Math.cos(a) * r1, Math.sin(a) * r1 * 0.72 - 18);
+      c.lineTo(Math.cos(a) * r2, Math.sin(a) * r2 * 0.72 - 18);
+      c.stroke();
+    }
+  } else if (ex === 'zzz') {
+    for (let i = 0; i < 3; i++) {
+      const p = (tSec * 0.40 + i * 0.33) % 1;
+      const zx = 76 + p * 42 + Math.sin(p * 6 + i) * 4;
+      const zy = -74 - p * 54;
+      const alpha = Math.sin(p * Math.PI) * 0.82;
+      drawToycodeVectorZ(c, zx, zy, 12 + i * 4 + p * 4, `rgba(100, 116, 139, ${alpha.toFixed(2)})`);
+    }
+  } else if (ex === 'glitch_sparks') {
+    c.fillStyle = 'rgba(0, 210, 255, 0.45)';
+    if (Math.sin(tSec * 47) > 0.25) c.fillRect(-118, -56 + Math.sin(tSec * 23) * 38, 236, 5);
+    c.fillStyle = 'rgba(255, 45, 95, 0.45)';
+    if (Math.cos(tSec * 39) > 0.25) c.fillRect(-118, 20 + Math.cos(tSec * 19) * 32, 236, 4.5);
+  }
+  c.restore();
+}
+
+function drawToycodeVectorFace(c, id, opts = {}) {
+  const gxBase = Math.max(-1, Math.min(1, opts.gazeX || 0));
+  const gyBase = Math.max(-1, Math.min(1, opts.gazeY || 0));
+  const blink = Math.max(0, Math.min(1, opts.blink || 0));
+  const tSec = opts.tSec || 0;
+  const mood = opts.thumb ? 'neutral' : (opts.mood || 'neutral');
+  const emo = getToycodeEmotion(mood, tSec);
+  const isNeutral = mood === 'neutral';
+  const useSigMouth = isNeutral || isToycodeSignatureMouthMood(id, mood);
+  const gxL = Math.max(-1, Math.min(1, gxBase + (emo.left.gazeX || 0)));
+  const gyL = Math.max(-1, Math.min(1, gyBase + (emo.left.gazeY || 0)));
+  const gxR = Math.max(-1, Math.min(1, gxBase + (emo.right.gazeX || 0)));
+  const gyR = Math.max(-1, Math.min(1, gyBase + (emo.right.gazeY || 0)));
+
+  const wrapBrow = (side, cx, cy, drawFn) => {
+    if (isNeutral || (!emo.browLift && !emo.browTilt)) { drawFn(); return; }
+    c.save();
+    c.translate(cx, cy + emo.browLift);
+    c.rotate(emo.browTilt * side);
+    c.translate(-cx, -cy);
+    drawFn();
+    c.restore();
+  };
+  const wrapMouth = (cx, cy, drawFn) => {
+    if (isNeutral) { drawFn(); return; }
+    c.save();
+    c.translate(cx, cy + emo.mouthDy);
+    c.rotate(emo.mouthRot);
+    c.translate(-cx, -cy);
+    drawFn();
+    c.restore();
+  };
+
+  c.save();
+  if (!isNeutral && (emo.shakeX || emo.shakeY)) c.translate(emo.shakeX, emo.shakeY);
+  c.lineJoin = 'round';
+  c.lineCap = 'round';
+
+  if (id === 'snow_queen') {
+    const cyan = '#00b4ff';
+    const cyanSoft = '#22beff';
+    // Sleek forehead teardrop flame jewel
+    c.fillStyle = cyan;
+    c.beginPath();
+    c.moveTo(0, -142);
+    c.bezierCurveTo(16, -118, 31, -104, 28, -82);
+    c.bezierCurveTo(25, -66, 13, -58, 0, -58);
+    c.bezierCurveTo(-13, -58, -25, -66, -28, -82);
+    c.bezierCurveTo(-31, -104, -16, -118, 0, -142);
+    c.closePath();
+    c.fill();
+    c.fillStyle = '#ffffff';
+    c.beginPath();
+    c.moveTo(0, -124);
+    c.bezierCurveTo(11, -106, 20, -96, 18, -82);
+    c.bezierCurveTo(16, -70, 8, -64, 0, -64);
+    c.bezierCurveTo(-8, -64, -16, -70, -18, -82);
+    c.bezierCurveTo(-20, -96, -11, -106, 0, -124);
+    c.closePath();
+    c.fill();
+    c.fillStyle = cyan;
+    c.beginPath();
+    c.moveTo(0, -110);
+    c.bezierCurveTo(7, -97, 11, -90, 10, -80);
+    c.bezierCurveTo(9, -73, 4.5, -69, 0, -69);
+    c.bezierCurveTo(-4.5, -69, -9, -73, -10, -80);
+    c.bezierCurveTo(-11, -90, -7, -97, 0, -110);
+    c.closePath();
+    c.fill();
+
+    // Delicate dot halo around jewel
+    c.fillStyle = cyanSoft;
+    for (const [dx, dy, dr] of [
+      [-37, -108, 4.2], [37, -108, 4.2],
+      [-35, -92, 2.5], [35, -92, 2.5],
+      [-31, -78, 2.0], [31, -78, 2.0],
+      [-26, -122, 2.1], [26, -122, 2.1]
+    ]) {
+      c.beginPath(); c.arc(dx, dy, dr, 0, Math.PI * 2); c.fill();
+    }
+
+    // Crisp snowflakes matching reference
+    drawToycodeSnowflake(c, 98, -76, 12, cyanSoft);
+    drawToycodeSnowflake(c, -94, -22, 17, cyanSoft);
+    drawToycodeSnowflake(c, 94, -20, 17, cyanSoft);
+    c.fillStyle = cyanSoft;
+    for (const [dx, dy, dr] of [
+      [-101, -74, 2.4], [-104, -52, 2.0], [-72, -52, 2.4],
+      [-104, 12, 3.8], [-76, 2, 2.2], [72, -56, 2.4],
+      [104, -46, 2.0], [106, 10, 3.6], [72, 4, 2.2]
+    ]) {
+      c.beginPath(); c.arc(dx, dy, dr, 0, Math.PI * 2); c.fill();
+    }
+    // Delicate pinpoint nose dot
+    c.fillStyle = '#0f172a';
+    c.beginPath(); c.arc(0, 8, 1.6, 0, Math.PI * 2); c.fill();
+
+    const drawSnowLashes = (ex, ey, side, anchorY, ang) => {
+      c.save();
+      c.translate(ex + side * 16, anchorY);
+      c.rotate(ang);
+      c.fillStyle = '#070709';
+      // Main sweeping wing lash
+      c.beginPath();
+      c.moveTo(-side * 2, -2);
+      c.quadraticCurveTo(side * 20, -6, side * 34, -18);
+      c.quadraticCurveTo(side * 24, 4, side * 2, 10);
+      c.closePath();
+      c.fill();
+      // Secondary lower wing lash
+      c.beginPath();
+      c.moveTo(side * 2, 8);
+      c.quadraticCurveTo(side * 18, 6, side * 28, -4);
+      c.quadraticCurveTo(side * 20, 14, side * 5, 18);
+      c.closePath();
+      c.fill();
+      c.restore();
+    };
+
+    for (const side of [-1, 1]) {
+      const ex = side * 46;
+      const ey = -38;
+      const prof = side > 0 ? emo.right : emo.left;
+      const egx = side > 0 ? gxR : gxL;
+      const egy = side > 0 ? gyR : gyL;
+      drawToycodeWithLidAndFx(
+        c, ex, ey, side, 25, 34, prof, '#070709', '#9ae6ff', tSec, blink,
+        (hasLid) => {
+          if (!hasLid) {
+            // Tight cyan eyeshadow crescent above eye
+            c.fillStyle = cyan;
+            c.beginPath();
+            c.ellipse(ex, ey - 8, 24.5, 34, 0, Math.PI * 1.03, Math.PI * 1.97);
+            c.fill();
+          }
+          c.beginPath();
+          c.ellipse(ex + egx * 3.5, ey + egy * 3.5, 24, 34, 0, 0, Math.PI * 2);
+          c.fillStyle = '#070709';
+          c.fill();
+          if (blink > 0.03) {
+            c.save();
+            c.beginPath();
+            c.ellipse(ex + egx * 3.5, ey + egy * 3.5, 25, 35, 0, 0, Math.PI * 2);
+            c.clip();
+            c.fillStyle = '#ffffff';
+            c.fillRect(ex - 30, ey - 42, 60, 84 * Math.min(1, blink));
+            c.restore();
+          }
+          if (!hasLid) {
+            drawSnowLashes(ex, ey, side, ey - 26, 0);
+          }
+          if (blink > 0.6) {
+            c.strokeStyle = '#070709';
+            c.lineWidth = 4.6;
+            c.beginPath();
+            c.moveTo(ex - 24, ey);
+            c.quadraticCurveTo(ex, ey + 13, ex + 24, ey);
+            c.stroke();
+          }
+        },
+        () => {
+          c.beginPath();
+          c.ellipse(ex + egx * 3.5, ey + egy * 3.5, 25, 35, 0, 0, Math.PI * 2);
+        },
+        (g) => {
+          // Persistent cyan eyeshadow + winged lashes riding along the lowered curved lid!
+          c.save();
+          c.strokeStyle = cyan;
+          c.lineWidth = 9;
+          c.lineCap = 'round';
+          c.beginPath();
+          c.moveTo(ex - 22, g.yTopL - 2);
+          c.quadraticCurveTo(ex, g.yMid + g.curveDrop - 4, ex + 22, g.yTopR - 2);
+          c.stroke();
+          c.strokeStyle = '#070709';
+          c.lineWidth = 4.6;
+          c.beginPath();
+          c.moveTo(ex - 24, g.yTopL + 1);
+          c.quadraticCurveTo(ex, g.yMid + g.curveDrop + 1, ex + 24, g.yTopR + 1);
+          c.stroke();
+          drawSnowLashes(ex, ey, side, (side > 0 ? g.yTopR : g.yTopL) - 1, g.ang * 0.65);
+          c.restore();
+        }
+      );
+    }
+
+    if (useSigMouth) {
+      // Sleek, refined cyan crescent smile matching reference JPEG
+      wrapMouth(0, 74, () => {
+        c.save();
+        c.translate(0, 62);
+        c.fillStyle = cyan;
+        c.beginPath();
+        c.moveTo(-98, -10);
+        c.quadraticCurveTo(-50, 8, -22, 0);
+        c.quadraticCurveTo(-7, -5, 0, 1);
+        c.quadraticCurveTo(7, -5, 22, 0);
+        c.quadraticCurveTo(50, 8, 98, -10);
+        c.bezierCurveTo(74, 46, 39, 64, 0, 64);
+        c.bezierCurveTo(-39, 64, -74, 46, -98, -10);
+        c.closePath();
+        c.fill();
+        c.fillStyle = '#09090d';
+        c.beginPath();
+        c.moveTo(-84, -1);
+        c.quadraticCurveTo(-40, 16, 0, 16);
+        c.quadraticCurveTo(40, 16, 84, -1);
+        c.bezierCurveTo(64, 34, 34, 46, 0, 46);
+        c.bezierCurveTo(-34, 46, -64, 34, -84, -1);
+        c.closePath();
+        c.fill();
+        c.fillStyle = '#ffffff';
+        c.beginPath();
+        c.moveTo(-66, 7);
+        c.quadraticCurveTo(0, 22, 66, 7);
+        c.quadraticCurveTo(48, 41, 0, 42);
+        c.quadraticCurveTo(-48, 41, -66, 7);
+        c.closePath();
+        c.fill();
+        // Delicate inner corner teeth crease lines
+        c.strokeStyle = '#09090d';
+        c.lineWidth = 2.2;
+        c.beginPath();
+        c.moveTo(-62, 23); c.lineTo(-42, 31);
+        c.moveTo(62, 23); c.lineTo(42, 31);
+        c.stroke();
+        c.restore();
+      });
+    } else {
+      drawToycodeEmotionMouth(c, id, emo, tSec);
+    }
+
+  } else if (id === 'playful_vampire') {
+    const squeeze = 1 - blink * 0.14;
+    for (const side of [-1, 1]) {
+      wrapBrow(side, side * 62, -96, () => {
+        // Thinner smooth gracefully arched mischievous brows
+        c.fillStyle = '#070709';
+        c.beginPath();
+        c.moveTo(side * 106, -108);
+        c.quadraticCurveTo(side * 68, -114, side * 18, -86);
+        c.quadraticCurveTo(side * 14, -82, side * 19, -81);
+        c.quadraticCurveTo(side * 66, -103, side * 106, -103);
+        c.closePath();
+        c.fill();
+      });
+    }
+    if (isNeutral || (!emo.forceOpen && emo.left.kind === 'normal' && emo.right.kind === 'normal')) {
+      c.save();
+      c.scale(1, squeeze);
+      // Sleek sharp > < squinted eyes matching reference JPEG
+      for (const side of [-1, 1]) {
+        c.fillStyle = '#070709';
+        // Lower curved arch
+        c.beginPath();
+        c.moveTo(side * 24, -44);
+        c.quadraticCurveTo(side * 58, -69, side * 96, -42);
+        c.quadraticCurveTo(side * 60, -56, side * 28, -36);
+        c.quadraticCurveTo(side * 20, -37, side * 24, -44);
+        c.closePath();
+        c.fill();
+        // Upper sharp angled wing
+        c.beginPath();
+        c.moveTo(side * 26, -45);
+        c.quadraticCurveTo(side * 44, -67, side * 64, -77);
+        c.quadraticCurveTo(side * 52, -62, side * 30, -39);
+        c.closePath();
+        c.fill();
+      }
+      c.restore();
+    } else {
+      for (const side of [-1, 1]) {
+        const ex = side * 56, ey = -50;
+        const prof = side > 0 ? emo.right : emo.left;
+        const egx = side > 0 ? gxR : gxL;
+        const egy = side > 0 ? gyR : gyL;
+        drawToycodeWithLidAndFx(
+          c, ex, ey, side, 23, 30, prof, '#070709', '#ffffff', tSec, blink,
+          () => {
+            // Classic glossy monochrome black Roblox eyes (no clashing pink iris!)
+            drawToycodeClassicOvalEye(c, ex, ey, 21, 29, null, egx, egy, -1, blink, prof.pupilScale);
+          },
+          () => {
+            c.beginPath();
+            c.ellipse(ex, ey, 22, 30, 0, 0, Math.PI * 2);
+          }
+        );
+      }
+    }
+
+    if (useSigMouth) {
+      wrapMouth(0, 74, () => {
+        c.save();
+        c.translate(0, 56);
+        c.beginPath();
+        c.moveTo(-98, -14);
+        c.quadraticCurveTo(0, 18, 98, -14);
+        c.bezierCurveTo(92, 54, 52, 82, 0, 82);
+        c.bezierCurveTo(-52, 82, -92, 54, -98, -14);
+        c.closePath();
+        c.fillStyle = '#070709';
+        c.fill();
+        c.save();
+        c.clip();
+        c.fillStyle = '#ffffff';
+        c.beginPath(); c.moveTo(-69, -8); c.lineTo(-43, 2); c.lineTo(-61, 43); c.closePath(); c.fill();
+        c.beginPath(); c.moveTo(69, -8); c.lineTo(43, 2); c.lineTo(61, 43); c.closePath(); c.fill();
+        c.restore();
+        // Fuller soft bubblegum-pink tongue with subtle heart dip at top
+        c.fillStyle = '#f562a8';
+        c.beginPath();
+        c.moveTo(0, 38);
+        c.bezierCurveTo(-17, 26, -46, 33, -44, 64);
+        c.bezierCurveTo(-42, 97, -25, 110, 0, 110);
+        c.bezierCurveTo(25, 110, 42, 97, 44, 64);
+        c.bezierCurveTo(46, 33, 17, 26, 0, 38);
+        c.closePath();
+        c.fill();
+        c.restore();
+      });
+    } else {
+      drawToycodeEmotionMouth(c, id, emo, tSec);
+    }
+
+  } else if (id === 'lime_bite') {
+    for (const side of [-1, 1]) {
+      wrapBrow(side, side * 56, -124, () => {
+        c.fillStyle = '#09090d';
+        c.beginPath();
+        c.moveTo(side * 86, -118);
+        c.quadraticCurveTo(side * 56, -140, side * 26, -120);
+        c.quadraticCurveTo(side * 56, -131, side * 82, -113);
+        c.closePath();
+        c.fill();
+      });
+    }
+    const drawLimeWing = (ex, ey, side, anchorY, ang, hasLid, g) => {
+      c.save();
+      c.fillStyle = '#070709';
+      if (!hasLid) {
+        c.beginPath();
+        c.moveTo(ex - side * 25, ey - 16);
+        c.quadraticCurveTo(ex, ey - 41, ex + side * 26, ey - 22);
+        c.quadraticCurveTo(ex + side * 38, ey - 21, ex + side * 46, ey - 31);
+        c.quadraticCurveTo(ex + side * 39, ey - 13, ex + side * 23, ey - 14);
+        c.quadraticCurveTo(ex, ey - 32, ex - side * 23, ey - 12);
+        c.closePath();
+        c.fill();
+      } else {
+        c.strokeStyle = '#070709';
+        c.lineWidth = 4.2;
+        c.lineCap = 'round';
+        c.beginPath();
+        c.moveTo(ex - 23, g.yTopL + 1);
+        c.quadraticCurveTo(ex, g.yMid + g.curveDrop, ex + 23, g.yTopR + 1);
+        c.stroke();
+        c.translate(ex + side * 22, anchorY);
+        c.rotate(ang * 0.55);
+        c.beginPath();
+        c.moveTo(-side * 2, 0);
+        c.quadraticCurveTo(side * 12, -2, side * 22, -11);
+        c.quadraticCurveTo(side * 14, 5, -side * 1, 6);
+        c.closePath();
+        c.fill();
+      }
+      c.restore();
+    };
+    for (const side of [-1, 1]) {
+      const ex = side * 46;
+      const ey = -48;
+      const prof = side > 0 ? emo.right : emo.left;
+      const egx = side > 0 ? gxR : gxL;
+      const egy = side > 0 ? gyR : gyL;
+      drawToycodeWithLidAndFx(
+        c, ex, ey, side, 23, 33, prof, '#070709', '#b8df24', tSec, blink,
+        (hasLid) => {
+          drawToycodeClassicOvalEye(c, ex, ey, 21.5, 32.5, '#0ca82d', egx, egy, -1, blink, prof.pupilScale);
+          if (!hasLid) drawLimeWing(ex, ey, side, ey - 22, 0, false, null);
+        },
+        () => {
+          c.beginPath();
+          c.ellipse(ex, ey, 22.5, 33.5, 0, 0, Math.PI * 2);
+        },
+        (g) => {
+          drawLimeWing(ex, ey, side, (side > 0 ? g.yTopR : g.yTopL) + 1, g.ang, true, g);
+        }
+      );
+    }
+
+    if (useSigMouth) {
+      wrapMouth(0, 82, () => {
+        c.save();
+        c.translate(0, 72);
+        // Dark mouth interior recess
+        c.fillStyle = '#0c1509';
+        c.beginPath();
+        c.ellipse(0, 12, 63, 58, 0, 0, Math.PI * 2);
+        c.fill();
+
+        // Realistic soft pale translucent lime slice (NO harsh wheel spokes!)
+        const lx = -1, ly = 23, lr = 48;
+        c.save();
+        c.translate(lx, ly);
+        c.fillStyle = '#326b1a';
+        c.beginPath(); c.arc(0, 0, lr, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#e5f2be';
+        c.beginPath(); c.arc(0, 0, lr - 3.6, 0, Math.PI * 2); c.fill();
+        const fleshG = c.createRadialGradient(0, -3, 3, 0, 0, lr - 6);
+        fleshG.addColorStop(0, '#d8ee8d');
+        fleshG.addColorStop(0.38, '#b5dd56');
+        fleshG.addColorStop(0.85, '#95ca3f');
+        fleshG.addColorStop(1, '#79ae2e');
+        c.fillStyle = fleshG;
+        c.beginPath(); c.arc(0, 0, lr - 6.8, 0, Math.PI * 2); c.fill();
+        // Very subtle translucent citrus segment hints
+        c.strokeStyle = 'rgba(242, 252, 212, 0.36)';
+        c.lineWidth = 1.6;
+        for (let i = 0; i < 8; i++) {
+          const a = (i * Math.PI) / 4 + 0.2;
+          c.beginPath();
+          c.moveTo(Math.cos(a) * 6, Math.sin(a) * 6);
+          c.lineTo(Math.cos(a) * (lr - 7.5), Math.sin(a) * (lr - 7.5));
+          c.stroke();
+        }
+        // Soft glossy translucent center highlight
+        const sheenG = c.createLinearGradient(-22, -32, 20, 26);
+        sheenG.addColorStop(0, 'rgba(255,255,255,0.28)');
+        sheenG.addColorStop(0.45, 'rgba(255,255,255,0)');
+        sheenG.addColorStop(1, 'rgba(50,100,15,0.12)');
+        c.fillStyle = sheenG;
+        c.beginPath(); c.arc(0, 0, lr - 7, 0, Math.PI * 2); c.fill();
+        // Center pale core + 4 small teardrop seeds tightly clustered in center
+        c.fillStyle = '#edf5ca';
+        c.beginPath(); c.arc(0, 0, 5.2, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#f9fbe8';
+        for (const ang of [-0.45, 0.55, 2.55, 3.35]) {
+          c.save();
+          c.rotate(ang);
+          c.beginPath();
+          c.ellipse(7.5, 0, 4.6, 2.6, 0, 0, Math.PI * 2);
+          c.fill();
+          c.restore();
+        }
+        c.restore();
+
+        // Rounded upper teeth biting cleanly onto top edge of lime
+        c.save();
+        c.beginPath();
+        c.moveTo(-54, -12);
+        c.bezierCurveTo(-40, -34, -10, -36, 22, -22);
+        c.quadraticCurveTo(42, -13, 48, -2);
+        c.quadraticCurveTo(6, -15, -54, -12);
+        c.closePath();
+        c.clip();
+        c.fillStyle = '#0e160d';
+        c.fillRect(-62, -40, 120, 52);
+        c.fillStyle = '#b47b7a';
+        c.fillRect(-56, -32, 112, 11);
+        for (const [tx, ty, tw, th] of [
+          [-48, -26, 22, 22], [-25, -28, 24, 24], [0, -26, 23, 22], [24, -21, 22, 20]
+        ]) {
+          const tGrad = c.createLinearGradient(tx, ty, tx, ty + th);
+          tGrad.addColorStop(0, '#d6ddd4');
+          tGrad.addColorStop(0.28, '#f9fbf9');
+          tGrad.addColorStop(1, '#e6ebe4');
+          c.fillStyle = tGrad;
+          c.beginPath(); c.roundRect(tx, ty, tw - 1.5, th, 5.5); c.fill();
+        }
+        c.restore();
+
+        // Glossy metallic lime-green asymmetric upper lip
+        const upLipGrad = c.createLinearGradient(-68, -48, 72, 8);
+        upLipGrad.addColorStop(0, '#0d2508');
+        upLipGrad.addColorStop(0.24, '#5c9415');
+        upLipGrad.addColorStop(0.45, '#bfe627');
+        upLipGrad.addColorStop(0.68, '#7eb41a');
+        upLipGrad.addColorStop(1, '#102b09');
+        c.fillStyle = upLipGrad;
+        c.beginPath();
+        c.moveTo(-72, 10);
+        c.bezierCurveTo(-70, -32, -42, -59, -16, -51);
+        c.quadraticCurveTo(-2, -46, 13, -44);
+        c.bezierCurveTo(44, -40, 72, -10, 74, 24);
+        c.bezierCurveTo(58, 14, 44, -12, 15, -24);
+        c.bezierCurveTo(-18, -36, -48, -26, -72, 10);
+        c.closePath();
+        c.fill();
+        c.strokeStyle = 'rgba(244, 255, 150, 0.88)';
+        c.lineWidth = 4.2;
+        c.beginPath();
+        c.moveTo(-38, -36);
+        c.quadraticCurveTo(-16, -48, 8, -38);
+        c.stroke();
+
+        // Glossy metallic lime-green lower lip
+        const loLipGrad = c.createLinearGradient(-66, 46, 66, 86);
+        loLipGrad.addColorStop(0, '#0c2208');
+        loLipGrad.addColorStop(0.28, '#538a12');
+        loLipGrad.addColorStop(0.5, '#ccf02c');
+        loLipGrad.addColorStop(0.75, '#467a12');
+        loLipGrad.addColorStop(1, '#0d2208');
+        c.fillStyle = loLipGrad;
+        c.beginPath();
+        c.moveTo(-72, 10);
+        c.bezierCurveTo(-78, 50, -48, 80, -3, 82);
+        c.bezierCurveTo(42, 80, 76, 50, 74, 24);
+        c.bezierCurveTo(58, 48, 30, 64, -2, 64);
+        c.bezierCurveTo(-34, 64, -58, 48, -72, 10);
+        c.closePath();
+        c.fill();
+        c.fillStyle = 'rgba(248, 255, 148, 0.82)';
+        c.beginPath();
+        c.ellipse(-5, 71, 24, 5.4, -0.04, 0, Math.PI * 2);
+        c.fill();
+        // Signature glistening juice droplet under lower lip
+        c.fillStyle = '#a49b89';
+        c.beginPath();
+        c.ellipse(-3, 89, 4.6, 6.2, 0, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = '#ffffff';
+        c.beginPath();
+        c.arc(-4.5, 87, 1.6, 0, Math.PI * 2);
+        c.fill();
+        c.restore();
+      });
+    } else {
+      drawToycodeEmotionMouth(c, id, emo, tSec);
+    }
+
+  } else if (id === 'plum_glam') {
+    for (const side of [-1, 1]) {
+      wrapBrow(side, side * 68, -108, () => {
+        // Bold arched brows with rounded-square inner heads matching reference
+        c.fillStyle = '#070709';
+        c.beginPath();
+        c.moveTo(side * 25, -102);
+        c.quadraticCurveTo(side * 21, -112, side * 31, -113);
+        c.quadraticCurveTo(side * 72, -124, side * 114, -99);
+        c.quadraticCurveTo(side * 70, -109, side * 32, -95);
+        c.quadraticCurveTo(side * 27, -93, side * 25, -102);
+        c.closePath();
+        c.fill();
+      });
+    }
+    const drawPlumShadow = (ex, ey, side, shiftY) => {
+      const shG = c.createRadialGradient(ex + side * 4, ey - 8 + shiftY, 6, ex + side * 5, ey - 6 + shiftY, 44);
+      shG.addColorStop(0, 'rgba(96, 22, 38, 0.90)');
+      shG.addColorStop(0.55, 'rgba(128, 40, 56, 0.48)');
+      shG.addColorStop(1, 'rgba(128, 40, 56, 0)');
+      c.fillStyle = shG;
+      c.beginPath();
+      c.ellipse(ex + side * 3, ey - 8 + shiftY, 46, 25, side * -0.06, 0, Math.PI * 2);
+      c.fill();
+    };
+    const drawPlumLiner = (ex, ey, side, hasLid, g) => {
+      c.fillStyle = '#070709';
+      if (!hasLid) {
+        c.beginPath();
+        c.moveTo(ex - side * 36, ey + 9);
+        c.quadraticCurveTo(ex - side * 2, ey - 30, ex + side * 39, ey - 4);
+        c.quadraticCurveTo(ex + side * 50, ey - 9, ex + side * 56, ey - 13);
+        c.quadraticCurveTo(ex + side * 44, ey + 3, ex + side * 35, ey + 3);
+        c.quadraticCurveTo(ex - side * 2, ey - 17, ex - side * 33, ey + 9);
+        c.closePath();
+        c.fill();
+      } else {
+        c.strokeStyle = '#070709';
+        c.lineWidth = 4.5;
+        c.lineCap = 'round';
+        c.beginPath();
+        c.moveTo(ex - 35, g.yTopL + 1);
+        c.quadraticCurveTo(ex, g.yMid + g.curveDrop, ex + 35, g.yTopR + 1);
+        c.stroke();
+        const oy = side > 0 ? g.yTopR : g.yTopL;
+        c.beginPath();
+        c.moveTo(ex + side * 32, oy);
+        c.quadraticCurveTo(ex + side * 44, oy - 3, ex + side * 52, oy - 10);
+        c.quadraticCurveTo(ex + side * 44, oy + 4, ex + side * 32, oy + 4);
+        c.closePath();
+        c.fill();
+      }
+    };
+    for (const side of [-1, 1]) {
+      const ex = side * 60;
+      const ey = -56;
+      const prof = side > 0 ? emo.right : emo.left;
+      const egx = side > 0 ? gxR : gxL;
+      const egy = side > 0 ? gyR : gyL;
+      const traceAlmond = () => {
+        c.beginPath();
+        c.moveTo(ex - side * 35, ey + 9);
+        c.quadraticCurveTo(ex - side * 2, ey - 27, ex + side * 37, ey + 2);
+        c.quadraticCurveTo(ex + side * 4, ey + 28, ex - side * 35, ey + 9);
+        c.closePath();
+      };
+      if (prof.kind === 'normal') {
+        const gPre = getToycodeLidGeom(ex, ey, 35, 27, side, prof);
+        drawPlumShadow(ex, ey, side, gPre.hasTop ? (gPre.yMid - ey + 10) : 0);
+      }
+      drawToycodeWithLidAndFx(
+        c, ex, ey, side, 35, 27, prof, '#070709', '#f4c7d0', tSec, blink,
+        (hasLid) => {
+          c.fillStyle = '#ffffff';
+          traceAlmond();
+          c.fill();
+
+          c.save();
+          traceAlmond();
+          c.clip();
+          const ix = ex + egx * 7;
+          const iy = ey - 1 + egy * 5;
+          const ps = Math.max(0.6, Math.min(1.36, prof.pupilScale || 1));
+          c.fillStyle = '#182b2c';
+          c.beginPath(); c.arc(ix, iy, 18.5, 0, Math.PI * 2); c.fill();
+          c.fillStyle = '#060709';
+          c.beginPath(); c.arc(ix, iy, 12 * ps, 0, Math.PI * 2); c.fill();
+          c.fillStyle = '#ffffff';
+          c.beginPath(); c.arc(ix - 5.8, iy - 5.8, 4.0, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.arc(ix + 6.5, iy + 5, 1.9, 0, Math.PI * 2); c.fill();
+          if (blink > 0.03) {
+            c.fillStyle = '#ffffff';
+            c.fillRect(ex - 46, ey - 32, 92, 66 * Math.min(1, blink));
+          }
+          c.restore();
+          if (!hasLid) drawPlumLiner(ex, ey, side, false, null);
+        },
+        traceAlmond,
+        (g) => {
+          drawPlumLiner(ex, ey, side, true, g);
+        }
+      );
+      if (prof.kind === 'normal') {
+        c.strokeStyle = '#070709';
+        c.lineWidth = 2.4;
+        c.beginPath();
+        c.moveTo(ex - side * 34, ey + 9);
+        c.quadraticCurveTo(ex + side * 4, ey + 28, ex + side * 37, ey + 2);
+        c.stroke();
+        c.lineWidth = 2.2;
+        for (const [ox, oy, lx2, ly2] of [
+          [-13, 20, -18, 30], [-2, 22, -4, 32], [11, 20, 15, 31], [23, 14, 30, 24]
+        ]) {
+          c.beginPath();
+          c.moveTo(ex + side * ox, ey + oy);
+          c.lineTo(ex + side * lx2, ey + ly2);
+          c.stroke();
+        }
+      }
+    }
+
+    if (useSigMouth) {
+      wrapMouth(0, 80, () => {
+        c.save();
+        c.translate(0, 80);
+        const lipG = c.createLinearGradient(0, -30, 0, 34);
+        lipG.addColorStop(0, '#6a1d2e');
+        lipG.addColorStop(0.45, '#4b111d');
+        lipG.addColorStop(0.58, '#28070d');
+        lipG.addColorStop(0.75, '#591826');
+        lipG.addColorStop(1, '#4a121d');
+        c.fillStyle = lipG;
+        c.beginPath();
+        c.moveTo(-68, 0);
+        c.bezierCurveTo(-45, -17, -26, -30, -15, -28);
+        c.quadraticCurveTo(-4, -24, 0, -19);
+        c.quadraticCurveTo(4, -24, 15, -28);
+        c.bezierCurveTo(26, -30, 45, -17, 68, 0);
+        c.bezierCurveTo(44, 24, 24, 34, 0, 34);
+        c.bezierCurveTo(-24, 34, -44, 24, -68, 0);
+        c.closePath();
+        c.fill();
+        c.fillStyle = '#1b0509';
+        c.beginPath();
+        c.moveTo(-60, 0);
+        c.quadraticCurveTo(0, -4.5, 60, 0);
+        c.quadraticCurveTo(0, 9, -60, 0);
+        c.closePath();
+        c.fill();
+        c.restore();
+      });
+    } else {
+      drawToycodeEmotionMouth(c, id, emo, tSec);
+    }
+
+  } else if (id === 'sapphire_gaze') {
+    for (const side of [-1, 1]) {
+      wrapBrow(side, side * 56, -124, () => {
+        c.fillStyle = '#09090d';
+        c.beginPath();
+        c.moveTo(side * 86, -118);
+        c.quadraticCurveTo(side * 56, -140, side * 26, -120);
+        c.quadraticCurveTo(side * 56, -131, side * 82, -113);
+        c.closePath();
+        c.fill();
+      });
+    }
+    const drawSaphWing = (ex, ey, side, anchorY, ang, hasLid, g) => {
+      c.save();
+      c.fillStyle = '#070709';
+      if (!hasLid) {
+        c.beginPath();
+        c.moveTo(ex - side * 23, ey - 15);
+        c.quadraticCurveTo(ex, ey - 41, ex + side * 27, ey - 22);
+        c.quadraticCurveTo(ex + side * 39, ey - 20, ex + side * 46, ey - 31);
+        c.quadraticCurveTo(ex + side * 39, ey - 13, ex + side * 23, ey - 14);
+        c.quadraticCurveTo(ex, ey - 32, ex - side * 21, ey - 11);
+        c.closePath();
+        c.fill();
+      } else {
+        c.strokeStyle = '#070709';
+        c.lineWidth = 4.2;
+        c.lineCap = 'round';
+        c.beginPath();
+        c.moveTo(ex - 23, g.yTopL + 1);
+        c.quadraticCurveTo(ex, g.yMid + g.curveDrop, ex + 23, g.yTopR + 1);
+        c.stroke();
+        c.translate(ex + side * 22, anchorY);
+        c.rotate(ang * 0.55);
+        c.beginPath();
+        c.moveTo(-side * 2, 0);
+        c.quadraticCurveTo(side * 12, -2, side * 22, -11);
+        c.quadraticCurveTo(side * 14, 5, -side * 1, 6);
+        c.closePath();
+        c.fill();
+      }
+      c.restore();
+    };
+    for (const side of [-1, 1]) {
+      const ex = side * 46;
+      const ey = -48;
+      const prof = side > 0 ? emo.right : emo.left;
+      const egx = side > 0 ? gxR : gxL;
+      const egy = side > 0 ? gyR : gyL;
+      drawToycodeWithLidAndFx(
+        c, ex, ey, side, 23, 33, prof, '#070709', '#93c5fd', tSec, blink,
+        (hasLid) => {
+          drawToycodeClassicOvalEye(c, ex, ey, 21.5, 32.5, '#1674e0', egx, egy, 1, blink, prof.pupilScale);
+          if (!hasLid) drawSaphWing(ex, ey, side, ey - 22, 0, false, null);
+        },
+        () => {
+          c.beginPath();
+          c.ellipse(ex, ey, 22.5, 33.5, 0, 0, Math.PI * 2);
+        },
+        (g) => {
+          drawSaphWing(ex, ey, side, (side > 0 ? g.yTopR : g.yTopL) + 1, g.ang, true, g);
+        }
+      );
+    }
+    if (useSigMouth) {
+      wrapMouth(0, 74, () => {
+        c.save();
+        c.translate(0, 74);
+        // Cute compact coral-red kiss-pout lips matching reference
+        c.fillStyle = '#f9295d';
+        c.beginPath();
+        c.moveTo(-54, 0);
+        c.bezierCurveTo(-38, -20, -22, -34, -12, -31);
+        c.quadraticCurveTo(-3.5, -27, 0, -22);
+        c.quadraticCurveTo(3.5, -27, 12, -31);
+        c.bezierCurveTo(22, -34, 38, -20, 54, 0);
+        c.bezierCurveTo(36, 28, 20, 44, 0, 44);
+        c.bezierCurveTo(-20, 44, -36, 28, -54, 0);
+        c.closePath();
+        c.fill();
+        c.fillStyle = '#18181c';
+        c.beginPath();
+        c.moveTo(-21, 1);
+        c.quadraticCurveTo(0, -13, 21, 1);
+        c.quadraticCurveTo(0, 14, -21, 1);
+        c.closePath();
+        c.fill();
+        c.restore();
+      });
+    } else {
+      drawToycodeEmotionMouth(c, id, emo, tSec);
+    }
+
+  } else if (id === 'super_happy') {
+    const squeeze = 1 - blink * 0.14;
+    if (isNeutral || (!emo.forceOpen && emo.left.kind === 'normal' && emo.right.kind === 'normal')) {
+      c.save();
+      c.scale(1, squeeze);
+      c.strokeStyle = '#070709';
+      c.lineWidth = 10.5;
+      c.lineCap = 'round';
+      for (const side of [-1, 1]) {
+        const ex = side * 56;
+        c.beginPath();
+        c.moveTo(ex - side * 32, -82);
+        c.quadraticCurveTo(ex, -114, ex + side * 32, -84);
+        c.stroke();
+      }
+      c.restore();
+    } else {
+      for (const side of [-1, 1]) {
+        const ex = side * 56, ey = -82;
+        const prof = side > 0 ? emo.right : emo.left;
+        const egx = side > 0 ? gxR : gxL;
+        const egy = side > 0 ? gyR : gyL;
+        drawToycodeWithLidAndFx(
+          c, ex, ey, side, 23, 29, prof, '#070709', '#ffffff', tSec, blink,
+          () => {
+            // Classic glossy monochrome black Roblox eyes matching the iconic Super Happy aesthetic
+            drawToycodeClassicOvalEye(c, ex, ey, 21, 28, null, egx, egy, 1, blink, prof.pupilScale);
+          },
+          () => {
+            c.beginPath();
+            c.ellipse(ex, ey, 22, 29, 0, 0, Math.PI * 2);
+          }
+        );
+      }
+    }
+
+    // 3 short crisp parallel \ \ \ coral-pink blush stripes centered cleanly in the gap between eyes and mouth
+    c.fillStyle = '#f96c88';
+    for (const side of [-1, 1]) {
+      const bx = side * 96;
+      for (const ox of [-23, 0, 23]) {
+        c.beginPath();
+        c.moveTo(bx + ox - 15, -30);
+        c.lineTo(bx + ox - 5, -30);
+        c.lineTo(bx + ox + 15, 8);
+        c.lineTo(bx + ox + 5, 8);
+        c.closePath();
+        c.fill();
+      }
+    }
+
+    if (useSigMouth) {
+      wrapMouth(0, 72, () => {
+        c.save();
+        c.translate(0, 44);
+        c.beginPath();
+        c.moveTo(-78, 0);
+        c.quadraticCurveTo(0, -6, 78, 0);
+        c.bezierCurveTo(68, 62, 39, 88, 0, 88);
+        c.bezierCurveTo(-39, 88, -68, 62, -78, 0);
+        c.closePath();
+        c.fillStyle = '#070709';
+        c.fill();
+        c.save();
+        c.clip();
+        c.fillStyle = '#f96c88';
+        c.beginPath();
+        c.ellipse(0, 68, 52, 42, 0, 0, Math.PI * 2);
+        c.fill();
+        c.restore();
+        c.restore();
+      });
+    } else {
+      drawToycodeEmotionMouth(c, id, emo, tSec);
+    }
+
+  } else if (id === 'green_vamp') {
+    for (const side of [-1, 1]) {
+      wrapBrow(side, side * 66, -108, () => {
+        c.fillStyle = '#0a0a0e';
+        c.beginPath();
+        c.moveTo(side * 24, -102);
+        c.quadraticCurveTo(side * 66, -122, side * 120, -101);
+        c.quadraticCurveTo(side * 68, -109, side * 26, -95);
+        c.quadraticCurveTo(side * 19, -95, side * 24, -102);
+        c.closePath();
+        c.fill();
+      });
+    }
+    const drawGreenVampLashes = (ex, ey, side, hasLid, g) => {
+      c.save();
+      c.fillStyle = '#070709';
+      if (!hasLid) {
+        c.beginPath();
+        c.moveTo(ex - side * 37, ey + 9);
+        c.quadraticCurveTo(ex - side * 3, ey - 33, ex + side * 42, ey - 4);
+        c.quadraticCurveTo(ex + side * 50, ey - 8, ex + side * 54, ey - 13);
+        c.quadraticCurveTo(ex + side * 45, ey + 3, ex + side * 38, ey + 2);
+        c.quadraticCurveTo(ex - side * 3, ey - 20, ex - side * 34, ey + 9);
+        c.closePath();
+        c.fill();
+        c.strokeStyle = '#070709';
+        c.lineWidth = 2.4;
+        for (const [bx, by, tx, ty] of [
+          [6, -19, 8, -28], [18, -16, 23, -27], [30, -12, 39, -23], [40, -5, 50, -16]
+        ]) {
+          c.beginPath();
+          c.moveTo(ex + side * bx, ey + by);
+          c.lineTo(ex + side * tx, ey + ty);
+          c.stroke();
+        }
+      } else {
+        c.strokeStyle = '#070709';
+        c.lineWidth = 4.5;
+        c.lineCap = 'round';
+        c.beginPath();
+        c.moveTo(ex - 36, g.yTopL + 1);
+        c.quadraticCurveTo(ex, g.yMid + g.curveDrop, ex + 36, g.yTopR + 1);
+        c.stroke();
+        const oy = side > 0 ? g.yTopR : g.yTopL;
+        c.beginPath();
+        c.moveTo(ex + side * 32, oy);
+        c.quadraticCurveTo(ex + side * 43, oy - 3, ex + side * 50, oy - 10);
+        c.quadraticCurveTo(ex + side * 43, oy + 4, ex + side * 32, oy + 4);
+        c.closePath();
+        c.fill();
+        c.lineWidth = 2.3;
+        for (const [ox, tx, ty] of [[12, 16, -9], [24, 31, -10], [34, 44, -9]]) {
+          c.beginPath();
+          c.moveTo(ex + side * ox, oy - 1);
+          c.lineTo(ex + side * tx, oy + ty);
+          c.stroke();
+        }
+      }
+      c.restore();
+    };
+    for (const side of [-1, 1]) {
+      const ex = side * 62;
+      const ey = -52;
+      const prof = side > 0 ? emo.right : emo.left;
+      const egx = side > 0 ? gxR : gxL;
+      const egy = side > 0 ? gyR : gyL;
+      const traceAlmond = () => {
+        c.beginPath();
+        c.moveTo(ex - side * 36, ey + 9);
+        c.quadraticCurveTo(ex - side * 3, ey - 30, ex + side * 40, ey + 0);
+        c.quadraticCurveTo(ex + side * 5, ey + 32, ex - side * 36, ey + 9);
+        c.closePath();
+      };
+      if (prof.kind === 'normal') {
+        const creaseY = (prof.lidTop > 0.01) ? getToycodeLidGeom(ex, ey, 36, 28, side, prof).yMid - 14 : ey - 10;
+        c.strokeStyle = 'rgba(0,0,0,0.40)';
+        c.lineWidth = 1.9;
+        c.beginPath();
+        c.moveTo(ex - side * 30, creaseY);
+        c.quadraticCurveTo(ex, creaseY - 24, ex + side * 38, creaseY - 2);
+        c.stroke();
+      }
+      drawToycodeWithLidAndFx(
+        c, ex, ey, side, 36, 28, prof, '#070709', '#5ae328', tSec, blink,
+        (hasLid) => {
+          c.fillStyle = '#ffffff';
+          traceAlmond();
+          c.fill();
+
+          c.save();
+          traceAlmond();
+          c.clip();
+          const ix = ex + egx * 7;
+          const iy = ey + 2 + egy * 5;
+          const ps = Math.max(0.6, Math.min(1.36, prof.pupilScale || 1));
+          // Smooth glossy emerald iris (no harsh radial wheel spokes!)
+          c.fillStyle = '#0d5605';
+          c.beginPath(); c.arc(ix, iy, 20.5, 0, Math.PI * 2); c.fill();
+          const ig = c.createRadialGradient(ix, iy + 5, 2, ix, iy, 19);
+          ig.addColorStop(0, '#5ae328');
+          ig.addColorStop(0.58, '#1fa808');
+          ig.addColorStop(1, '#0c5204');
+          c.fillStyle = ig;
+          c.beginPath(); c.arc(ix, iy, 18.2, 0, Math.PI * 2); c.fill();
+          c.fillStyle = '#050608';
+          c.beginPath(); c.arc(ix, iy, 10 * ps, 0, Math.PI * 2); c.fill();
+          c.fillStyle = '#ffffff';
+          c.beginPath(); c.arc(ix - 6.2, iy - 6.2, 4.2, 0, Math.PI * 2); c.fill();
+          c.beginPath(); c.arc(ix + 6, iy + 5.5, 2.0, 0, Math.PI * 2); c.fill();
+          if (blink > 0.03) {
+            c.fillStyle = '#ffffff';
+            c.fillRect(ex - 46, ey - 36, 94, 76 * Math.min(1, blink));
+          }
+          c.restore();
+          if (!hasLid) drawGreenVampLashes(ex, ey, side, false, null);
+        },
+        traceAlmond,
+        (g) => {
+          drawGreenVampLashes(ex, ey, side, true, g);
+        }
+      );
+      if (prof.kind === 'normal') {
+        c.strokeStyle = '#070709';
+        c.lineWidth = 2.4;
+        c.beginPath();
+        c.moveTo(ex - side * 36, ey + 9);
+        c.quadraticCurveTo(ex + side * 5, ey + 32, ex + side * 40, ey + 0);
+        c.stroke();
+      }
+    }
+
+    if (useSigMouth) {
+      wrapMouth(0, 74, () => {
+        c.save();
+        c.translate(0, 74);
+        // Cute compact coral-red lips matching sapphire_gaze + small crisp white fangs
+        c.fillStyle = '#f9295d';
+        c.beginPath();
+        c.moveTo(-54, 0);
+        c.bezierCurveTo(-38, -20, -22, -34, -12, -31);
+        c.quadraticCurveTo(-3.5, -27, 0, -22);
+        c.quadraticCurveTo(3.5, -27, 12, -31);
+        c.bezierCurveTo(22, -34, 38, -20, 54, 0);
+        c.bezierCurveTo(36, 28, 20, 44, 0, 44);
+        c.bezierCurveTo(-20, 44, -36, 28, -54, 0);
+        c.closePath();
+        c.fill();
+        c.fillStyle = '#18181c';
+        c.beginPath();
+        c.moveTo(-21, 1);
+        c.quadraticCurveTo(0, -13, 21, 1);
+        c.quadraticCurveTo(0, 14, -21, 1);
+        c.closePath();
+        c.fill();
+        // Slender crisp white fangs flanking dark center opening
+        c.fillStyle = '#ffffff';
+        c.beginPath(); c.moveTo(-29, 3); c.lineTo(-22, 3); c.lineTo(-25.5, 22); c.closePath(); c.fill();
+        c.beginPath(); c.moveTo(29, 3); c.lineTo(22, 3); c.lineTo(25.5, 22); c.closePath(); c.fill();
+        c.restore();
+      });
+    } else {
+      drawToycodeEmotionMouth(c, id, emo, tSec);
+    }
+
+  } else if (id === 'green_smirk') {
+    for (const side of [-1, 1]) {
+      wrapBrow(side, side * 60, -112, () => {
+        c.fillStyle = '#070709';
+        c.beginPath();
+        c.moveTo(side * 104, -114);
+        c.lineTo(side * 34, -122);
+        c.lineTo(side * 13, -98);
+        c.lineTo(side * 25, -100);
+        c.lineTo(side * 39, -111);
+        c.closePath();
+        c.fill();
+      });
+    }
+    const drawSmirkLid = (ex, ey, side, yL, yR) => {
+      c.save();
+      c.fillStyle = '#070709';
+      c.beginPath();
+      c.moveTo(ex - side * 26, yL + 4);
+      c.lineTo(ex - side * 12, yL - 6);
+      c.lineTo(ex + side * 48, yR - 2);
+      c.lineTo(ex + side * 14, yR + 4);
+      c.lineTo(ex - side * 14, yL + 2);
+      c.closePath();
+      c.fill();
+      c.restore();
+    };
+    for (const side of [-1, 1]) {
+      const ex = side * 45;
+      const ey = -48;
+      const prof = side > 0 ? emo.right : emo.left;
+      const egx = side > 0 ? gxR : gxL;
+      const egy = side > 0 ? gyR : gyL;
+      drawToycodeWithLidAndFx(
+        c, ex, ey, side, 23, 31, prof, '#070709', '#4ade80', tSec, blink,
+        () => {
+          c.save();
+          if (isNeutral) {
+            c.beginPath();
+            c.moveTo(ex - side * 50, ey - 22);
+            c.lineTo(ex + side * 56, ey - 28);
+            c.lineTo(ex + side * 56, ey + 52);
+            c.lineTo(ex - side * 50, ey + 52);
+            c.closePath();
+            c.clip();
+          }
+          drawToycodeClassicOvalEye(c, ex, ey, 21, 30.5, '#1aa20b', egx, egy, 1, blink, prof.pupilScale);
+          c.restore();
+          if (isNeutral) {
+            drawSmirkLid(ex, ey, side, ey - 22, ey - 22);
+          }
+        },
+        () => {
+          c.beginPath();
+          c.ellipse(ex, ey, 22, 31.5, 0, 0, Math.PI * 2);
+        },
+        (g) => {
+          drawSmirkLid(ex, ey, side, (side > 0 ? g.yTopL : g.yTopR) + 1, (side > 0 ? g.yTopR : g.yTopL) + 1);
+        }
+      );
+    }
+    if (useSigMouth) {
+      // Sleek cool subtle smirk matching the reference JPEG (no exaggerated droop!)
+      wrapMouth(0, 78, () => {
+        c.fillStyle = '#070709';
+        c.beginPath();
+        c.moveTo(-104, 88);
+        c.quadraticCurveTo(6, 58, 66, 66);
+        c.quadraticCurveTo(94, 70, 99, 92);
+        c.quadraticCurveTo(86, 76, 56, 74);
+        c.quadraticCurveTo(6, 72, -104, 88);
+        c.closePath();
+        c.fill();
+        c.strokeStyle = '#070709';
+        c.lineWidth = 2.6;
+        c.beginPath();
+        c.moveTo(40, 88);
+        c.quadraticCurveTo(62, 81, 80, 90);
+        c.stroke();
+      });
+    } else {
+      drawToycodeEmotionMouth(c, id, emo, tSec);
+    }
+
+  } else if (id === 'yum_smile') {
+    // Soft classic arched black brows
+    for (const side of [-1, 1]) {
+      wrapBrow(side, side * 44, -112, () => {
+        c.fillStyle = '#070709';
+        c.beginPath();
+        c.moveTo(side * 18, -108);
+        c.quadraticCurveTo(side * 44, -124, side * 70, -107);
+        c.quadraticCurveTo(side * 44, -115, side * 19, -103);
+        c.closePath();
+        c.fill();
+      });
+    }
+
+    // Tall glossy solid black oval eyes (classic Yum! style — no highlight on neutral)
+    for (const side of [-1, 1]) {
+      const ex = side * 41;
+      const ey = -56;
+      const prof = side > 0 ? emo.right : emo.left;
+      const egx = side > 0 ? gxR : gxL;
+      const egy = side > 0 ? gyR : gyL;
+      drawToycodeWithLidAndFx(
+        c, ex, ey, side, 20.5, 32.5, prof, '#070709', '#ff3c9c', tSec, blink,
+        () => {
+          if (isNeutral) {
+            c.fillStyle = '#070709';
+            c.beginPath();
+            c.ellipse(ex + egx * 3, ey + egy * 3, 19.5, 31.5, side * -0.05, 0, Math.PI * 2);
+            c.fill();
+            if (blink > 0.03) {
+              c.save();
+              c.beginPath();
+              c.ellipse(ex + egx * 3, ey + egy * 3, 20.5, 32.5, side * -0.05, 0, Math.PI * 2);
+              c.clip();
+              c.fillStyle = '#ffffff';
+              c.fillRect(ex - 26, ey - 38, 52, 76 * Math.min(1, blink));
+              c.restore();
+            }
+            if (blink > 0.6) {
+              c.strokeStyle = '#070709';
+              c.lineWidth = 4.6;
+              c.beginPath();
+              c.moveTo(ex - 20, ey);
+              c.quadraticCurveTo(ex, ey + 11, ex + 20, ey);
+              c.stroke();
+            }
+          } else {
+            drawToycodeClassicOvalEye(c, ex, ey, 19.5, 31.5, null, egx, egy, 1, blink, prof.pupilScale, { smallHl: true });
+          }
+        },
+        () => {
+          c.beginPath();
+          c.ellipse(ex + egx * 3, ey + egy * 3, 20.5, 32.5, side * -0.05, 0, Math.PI * 2);
+        }
+      );
+    }
+
+    if (useSigMouth) {
+      wrapMouth(0, 74, () => {
+        c.save();
+        c.translate(0, 48);
+        // Classic curved black crescent smile
+        c.fillStyle = '#070709';
+        c.beginPath();
+        c.moveTo(-104, 2);
+        c.quadraticCurveTo(0, 56, 104, 2);
+        c.bezierCurveTo(86, 56, 48, 86, 0, 86);
+        c.bezierCurveTo(-48, 86, -86, 56, -104, 2);
+        c.closePath();
+        c.fill();
+
+        // Crisp signature corner dimple ticks framing both ends of the smile
+        c.strokeStyle = '#070709';
+        c.lineWidth = 5.4;
+        c.lineCap = 'round';
+        c.beginPath();
+        c.moveTo(-116, 12);
+        c.quadraticCurveTo(-100, 10, -94, -8);
+        c.moveTo(116, 12);
+        c.quadraticCurveTo(100, 10, 94, -8);
+        c.stroke();
+
+        // Cheeky hot-pink tongue sweeping from left up and tapering right into the smile
+        c.save();
+        c.beginPath();
+        c.moveTo(-104, 2);
+        c.quadraticCurveTo(0, -56, 104, 2);
+        c.bezierCurveTo(86, 56, 48, 86, 0, 86);
+        c.bezierCurveTo(-48, 86, -86, 56, -104, 2);
+        c.closePath();
+        c.clip();
+        c.fillStyle = '#ff3c9c';
+        c.beginPath();
+        c.moveTo(-84, 52);
+        c.bezierCurveTo(-84, -4, -36, -24, -18, 12);
+        c.bezierCurveTo(-8, 32, -2, 54, 14, 62);
+        c.bezierCurveTo(-20, 74, -66, 68, -84, 52);
+        c.closePath();
+        c.fill();
+        c.restore();
+        c.restore();
+      });
+    } else {
+      drawToycodeEmotionMouth(c, id, emo, tSec);
+    }
+
+  } else if (id === 'ruby_smirk') {
+    // Sculpted dark-espresso arched brows with iconic inner V-notch slit
+    for (const side of [-1, 1]) {
+      wrapBrow(side, side * 68, -94, () => {
+        c.fillStyle = '#2e2019';
+        c.beginPath();
+        c.moveTo(side * 24, -78);
+        c.quadraticCurveTo(side * 19, -86, side * 24, -96);
+        c.lineTo(side * 28, -89);
+        c.lineTo(side * 34, -102);
+        c.quadraticCurveTo(side * 74, -116, side * 98, -108);
+        c.quadraticCurveTo(side * 116, -98, side * 124, -80);
+        c.quadraticCurveTo(side * 100, -96, side * 74, -98);
+        c.quadraticCurveTo(side * 46, -98, side * 28, -77);
+        c.closePath();
+        c.fill();
+      });
+    }
+
+    const drawRubyShadow = (ex, ey, side, shiftY) => {
+      c.save();
+      // Upper dusty-rose hooded eyeshadow wash
+      const ug = c.createRadialGradient(ex, ey - 10 + shiftY, 4, ex, ey - 8 + shiftY, 40);
+      ug.addColorStop(0, 'rgba(218, 160, 162, 0.92)');
+      ug.addColorStop(0.75, 'rgba(218, 160, 162, 0.56)');
+      ug.addColorStop(1, 'rgba(218, 160, 162, 0)');
+      c.fillStyle = ug;
+      c.beginPath();
+      c.moveTo(ex - side * 38, ey + 4 + shiftY * 0.5);
+      c.quadraticCurveTo(ex + side * 2, ey - 32 + shiftY, ex + side * 44, ey - 2 + shiftY * 0.5);
+      c.quadraticCurveTo(ex + side * 4, ey - 8 + shiftY, ex - side * 38, ey + 4 + shiftY * 0.5);
+      c.closePath();
+      c.fill();
+      // Subtle matching dusty-rose lower lid wash
+      const lg = c.createRadialGradient(ex, ey + 14, 3, ex, ey + 14, 34);
+      lg.addColorStop(0, 'rgba(212, 152, 156, 0.72)');
+      lg.addColorStop(1, 'rgba(212, 152, 156, 0)');
+      c.fillStyle = lg;
+      c.beginPath();
+      c.ellipse(ex + side * 2, ey + 14, 34, 12, side * -0.06, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+    };
+
+    const drawRubyLiner = (ex, ey, side, hasLid, g) => {
+      c.save();
+      c.fillStyle = '#070709';
+      if (!hasLid) {
+        // Bold sultry hooded winged upper eyeliner
+        c.beginPath();
+        c.moveTo(ex - side * 38, ey + 2);
+        c.quadraticCurveTo(ex - side * 2, ey - 18, ex + side * 36, ey - 6);
+        c.quadraticCurveTo(ex + side * 52, ey - 8, ex + side * 62, ey - 16);
+        c.quadraticCurveTo(ex + side * 54, ey + 4, ex + side * 38, ey + 7);
+        c.quadraticCurveTo(ex + side * 2, ey - 9, ex - side * 34, ey + 4);
+        c.closePath();
+        c.fill();
+        // Tiny outer corner dark lash tick
+        c.beginPath();
+        c.moveTo(ex + side * 34, ey + 4);
+        c.lineTo(ex + side * 51, ey + 1);
+        c.lineTo(ex + side * 40, ey + 9);
+        c.closePath();
+        c.fill();
+      } else {
+        c.strokeStyle = '#070709';
+        c.lineWidth = 5.4;
+        c.lineCap = 'round';
+        c.beginPath();
+        c.moveTo(ex - 36, g.yTopL + 1);
+        c.quadraticCurveTo(ex, g.yMid + g.curveDrop, ex + 36, g.yTopR + 1);
+        c.stroke();
+        const oy = side > 0 ? g.yTopR : g.yTopL;
+        c.beginPath();
+        c.moveTo(ex + side * 30, oy - 2);
+        c.quadraticCurveTo(ex + side * 46, oy - 5, ex + side * 56, oy - 13);
+        c.quadraticCurveTo(ex + side * 48, oy + 5, ex + side * 30, oy + 5);
+        c.closePath();
+        c.fill();
+      }
+      c.restore();
+    };
+
+    for (const side of [-1, 1]) {
+      const ex = side * 66;
+      const ey = -38;
+      const prof = side > 0 ? emo.right : emo.left;
+      const egx = side > 0 ? gxR : gxL;
+      const egy = side > 0 ? gyR : gyL;
+      const traceRubyEye = () => {
+        c.beginPath();
+        c.moveTo(ex - side * 36, ey + 2);
+        c.quadraticCurveTo(ex, ey - 17, ex + side * 38, ey - 2);
+        c.quadraticCurveTo(ex + side * 4, ey + 19, ex - side * 36, ey + 2);
+        c.closePath();
+      };
+      if (prof.kind === 'normal') {
+        const gPre = getToycodeLidGeom(ex, ey, 36, 19, side, prof);
+        drawRubyShadow(ex, ey, side, gPre.hasTop ? (gPre.yMid - ey + 10) : 0);
+      }
+      drawToycodeWithLidAndFx(
+        c, ex, ey, side, 36, 19, prof, '#070709', '#f5c2c8', tSec, blink,
+        (hasLid) => {
+          c.fillStyle = '#f9f7f6';
+          traceRubyEye();
+          c.fill();
+
+          c.save();
+          traceRubyEye();
+          c.clip();
+          // Soft inner corner eye shadow
+          c.fillStyle = 'rgba(130, 105, 105, 0.20)';
+          c.beginPath();
+          c.ellipse(ex - side * 32, ey + 2, 12, 12, 0, 0, Math.PI * 2);
+          c.fill();
+          const ix = ex + egx * 6;
+          const iy = ey - 1 + egy * 4;
+          const ps = Math.max(0.62, Math.min(1.32, prof.pupilScale || 1));
+          const irG = c.createRadialGradient(ix, iy + 5, 2, ix, iy, 16);
+          irG.addColorStop(0, '#5d311d');
+          irG.addColorStop(0.55, '#311509');
+          irG.addColorStop(1, '#130804');
+          c.fillStyle = irG;
+          c.beginPath(); c.arc(ix, iy, 15.8, 0, Math.PI * 2); c.fill();
+          c.fillStyle = '#090402';
+          c.beginPath(); c.arc(ix, iy - 1, 9.6 * ps, 0, Math.PI * 2); c.fill();
+          // Two signature bright white lower-right catchlights
+          c.fillStyle = '#ffffff';
+          c.beginPath();
+          c.ellipse(ix + 5.6, iy + 5.2, 3.6, 3.1, -0.35, 0, Math.PI * 2);
+          c.fill();
+          c.beginPath();
+          c.arc(ix + 9.2, iy - 1.6, 1.9, 0, Math.PI * 2);
+          c.fill();
+          if (blink > 0.03) {
+            c.fillStyle = '#ffffff';
+            c.fillRect(ex - 48, ey - 24, 96, 52 * Math.min(1, blink));
+          }
+          c.restore();
+
+          if (!hasLid) drawRubyLiner(ex, ey, side, false, null);
+        },
+        traceRubyEye,
+        (g) => {
+          drawRubyLiner(ex, ey, side, true, g);
+        }
+      );
+      if (prof.kind === 'normal') {
+        c.strokeStyle = '#070709';
+        c.lineWidth = 2.6;
+        c.beginPath();
+        c.moveTo(ex - side * 12, ey + 13);
+        c.quadraticCurveTo(ex + side * 14, ey + 17, ex + side * 38, ey + 2);
+        c.stroke();
+      }
+    }
+
+    if (useSigMouth) {
+      // Iconic asymmetric glossy ruby-red lip-bite smirk
+      wrapMouth(0, 82, () => {
+        c.save();
+        c.translate(-4, 72);
+        // Dark interior cavity + glossy curved white teeth
+        c.fillStyle = '#1f060c';
+        c.beginPath();
+        c.moveTo(-58, 6);
+        c.bezierCurveTo(-30, -8, 18, -14, 52, -26);
+        c.bezierCurveTo(60, 0, 48, 30, 8, 36);
+        c.bezierCurveTo(-28, 40, -50, 26, -58, 6);
+        c.closePath();
+        c.fill();
+
+        c.save();
+        c.clip();
+        c.fillStyle = '#f8f9fa';
+        c.beginPath();
+        c.moveTo(-48, 6);
+        c.quadraticCurveTo(4, -12, 48, -18);
+        c.bezierCurveTo(50, 12, 34, 28, 6, 32);
+        c.bezierCurveTo(-24, 35, -42, 24, -48, 6);
+        c.closePath();
+        c.fill();
+        // Soft corner tooth shading
+        const shL = c.createLinearGradient(-48, 0, -24, 0);
+        shL.addColorStop(0, 'rgba(60, 42, 48, 0.36)');
+        shL.addColorStop(1, 'rgba(60, 42, 48, 0)');
+        c.fillStyle = shL;
+        c.fillRect(-52, -16, 32, 54);
+        const shR = c.createLinearGradient(28, 0, 52, 0);
+        shR.addColorStop(0, 'rgba(60, 42, 48, 0)');
+        shR.addColorStop(1, 'rgba(60, 42, 48, 0.34)');
+        c.fillStyle = shR;
+        c.fillRect(24, -26, 32, 60);
+        // Subtle horizontal corner crease lines on teeth
+        c.strokeStyle = 'rgba(42, 24, 30, 0.72)';
+        c.lineWidth = 2.4;
+        c.beginPath();
+        c.moveTo(-46, 12); c.lineTo(-24, 10);
+        c.moveTo(22, 6); c.lineTo(44, 2);
+        c.stroke();
+        c.restore();
+
+        // Asymmetric glossy ruby-red upper lip
+        const upG = c.createLinearGradient(-56, 8, 56, -34);
+        upG.addColorStop(0, '#9e0024');
+        upG.addColorStop(0.45, '#cb0030');
+        upG.addColorStop(1, '#a90027');
+        c.fillStyle = upG;
+        c.beginPath();
+        c.moveTo(-64, 8);
+        c.bezierCurveTo(-40, -10, -18, -32, -8, -28);
+        c.quadraticCurveTo(6, -24, 22, -32);
+        c.bezierCurveTo(36, -42, 50, -34, 58, -10);
+        c.quadraticCurveTo(64, 4, 58, 8);
+        c.bezierCurveTo(46, -12, 34, -22, 22, -16);
+        c.bezierCurveTo(-2, -4, -30, 2, -64, 8);
+        c.closePath();
+        c.fill();
+
+        // Tiny crisp left smirk corner tick
+        c.strokeStyle = '#6f0018';
+        c.lineWidth = 3.2;
+        c.beginPath();
+        c.moveTo(-62, 7);
+        c.quadraticCurveTo(-70, 2, -73, 7);
+        c.stroke();
+
+        // Lush glossy ruby lower lip
+        const loG = c.createLinearGradient(0, 12, 0, 56);
+        loG.addColorStop(0, '#b8002b');
+        loG.addColorStop(0.5, '#d60033');
+        loG.addColorStop(1, '#940022');
+        c.fillStyle = loG;
+        c.beginPath();
+        c.moveTo(-64, 8);
+        c.bezierCurveTo(-50, 44, -22, 58, 12, 54);
+        c.bezierCurveTo(46, 50, 62, 28, 58, 6);
+        c.bezierCurveTo(48, 22, 30, 32, 6, 34);
+        c.bezierCurveTo(-22, 36, -44, 26, -64, 8);
+        c.closePath();
+        c.fill();
+
+        // Glossy pink lower-lip specular pills
+        c.fillStyle = '#ff8ea7';
+        c.beginPath();
+        c.roundRect(-24, 38, 16, 7.5, 4);
+        c.fill();
+        c.beginPath();
+        c.ellipse(-2, 42, 4.2, 3.8, 0, 0, Math.PI * 2);
+        c.fill();
+        c.beginPath();
+        c.ellipse(11, 41, 6.2, 3.4, -0.15, 0, Math.PI * 2);
+        c.fill();
+
+        // Signature delicate double chin shadow crease beneath lower lip
+        c.strokeStyle = '#991b34';
+        c.lineWidth = 3.0;
+        c.beginPath();
+        c.moveTo(-18, 60);
+        c.quadraticCurveTo(2, 50, 22, 60);
+        c.stroke();
+        c.restore();
+      });
+    } else {
+      drawToycodeEmotionMouth(c, id, emo, tSec);
+    }
+  }
+
+  if (!isNeutral) {
+    drawToycodeEmotionFx(c, emo, tSec, id);
+  }
+  c.restore();
+}
+
+function renderToycodeThumbCanvas(id, size = 58) {
+  const cv = document.createElement('canvas');
+  cv.width = size * 2;
+  cv.height = size * 2;
+  cv.style.width = size + 'px';
+  cv.style.height = size + 'px';
+  const tc = cv.getContext('2d');
+  tc.fillStyle = '#ffffff';
+  tc.fillRect(0, 0, cv.width, cv.height);
+  tc.save();
+  tc.translate(cv.width / 2, cv.height / 2);
+  const sc = cv.width / 320;
+  tc.scale(sc, sc);
+  drawToycodeVectorFace(tc, id, { thumb: true });
+  tc.restore();
+  return cv;
+}
+
+function renderLiveToycodeCanvases() {
+  if (curToycode === 'none') return;
+  const tSec = performance.now() / 1000;
+  const cv = $('pipToycodeCanvas');
+  if (cv) {
+    const tc = cv.getContext('2d');
+    tc.fillStyle = '#ffffff';
+    tc.fillRect(0, 0, cv.width, cv.height);
+    tc.save();
+    tc.translate(cv.width / 2, cv.height / 2);
+    const sc = cv.width / 345;
+    tc.scale(sc, sc);
+    drawToycodeVectorFace(tc, curToycode, { mood: curToycodeMood, tSec });
+    tc.restore();
+  }
+  renderEyePreviewFrame();
+}
+
+function ensureToycodePreviewLoop() {
+  if (curToycode === 'none') {
+    if (toycodePreviewRafId) { cancelAnimationFrame(toycodePreviewRafId); toycodePreviewRafId = 0; }
+    return;
+  }
+  if (toycodePreviewRafId) return;
+  const step = () => {
+    if (curToycode === 'none') { toycodePreviewRafId = 0; return; }
+    renderLiveToycodeCanvases();
+    toycodePreviewRafId = requestAnimationFrame(step);
+  };
+  toycodePreviewRafId = requestAnimationFrame(step);
+}
+
+function applyToycode(id, broadcast = true) {
+  curToycode = normalizeToycode(id);
+  localStorage.setItem('keypet.toycode', curToycode);
+  const grid = $('panelToycodeGrid');
+  if (grid) {
+    [...grid.children].forEach(b => b.classList.toggle('on', b.dataset.toycode === curToycode));
+  }
+  const scr = $('pipScreen');
+  if (scr) {
+    if (curToycode !== 'none') {
+      scr.classList.add('has-toycode');
+      renderLiveToycodeCanvases();
+    } else {
+      scr.classList.remove('has-toycode');
+      renderEyePreviewFrame();
+    }
+  } else {
+    renderEyePreviewFrame();
+  }
+  ensureToycodePreviewLoop();
+  if (broadcast) postToSim({ type: 'pip-toycode', toycode: curToycode });
+}
+
+if ($('panelToycodeGrid')) {
+  TOYCODES.forEach(([id, label]) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'toycode-card';
+    b.dataset.toycode = id;
+    if (id !== 'none') {
+      b.append(renderToycodeThumbCanvas(id, 58));
+    } else {
+      const off = document.createElement('span');
+      off.className = 'tc-none';
+      off.textContent = '✕';
+      b.append(off);
+    }
+    const span = document.createElement('span');
+    span.textContent = label;
+    b.append(span);
+    b.onclick = () => applyToycode(id, true);
+    $('panelToycodeGrid').append(b);
+  });
+}
+
 EYE_PRESETS.forEach(hex => {
   const b = document.createElement('button');
   b.type = 'button';
@@ -1452,7 +4170,11 @@ UI_PRESETS.forEach(hex => {
   b.onclick = () => applyUiColor(hex);
   if ($('panelUiSwatches')) $('panelUiSwatches').append(b);
 });
-$('eyeShapeSelect').onchange = e => applyEyeStyle(e.target.value, curEyeColor, curPupilColor, true, curEyeGlow, curPupilStyle, curAutoPupilStyle, curEmotionPupils);
+$('eyeShapeSelect').onchange = e => {
+  applyToycode('none', false);
+  applyEyeStyle(e.target.value, curEyeColor, curPupilColor, true, curEyeGlow, curPupilStyle, curAutoPupilStyle, curEmotionPupils);
+  postToSim({ type: 'pip-toycode', toycode: 'none' });
+};
 if ($('pupilStyleSelect')) $('pupilStyleSelect').onchange = e => applyEyeStyle(curEyeShape, curEyeColor, curPupilColor, true, curEyeGlow, e.target.value, false, false);
 if ($('emotionPupilsToggle')) $('emotionPupilsToggle').onchange = e => applyEyeStyle(curEyeShape, curEyeColor, curPupilColor, true, curEyeGlow, curPupilStyle, curAutoPupilStyle, !!e.target.checked);
 if ($('autoPupilToggle')) $('autoPupilToggle').onchange = e => applyEyeStyle(curEyeShape, curEyeColor, curPupilColor, true, curEyeGlow, curPupilStyle, !!e.target.checked, curEmotionPupils);
@@ -2020,6 +4742,7 @@ addEventListener('message', e => {
         d.emotionPupils !== undefined ? d.emotionPupils : curEmotionPupils
       );
     }
+    if (d.toycode !== undefined) applyToycode(d.toycode, false);
     if (d.pupilIntervalSec != null) applyPupilInterval(d.pupilIntervalSec, false);
     if (d.moodIntervalSec != null) applyMoodInterval(d.moodIntervalSec, false);
     if (d.lookIntervalSec != null) applyLookInterval(d.lookIntervalSec, false);
@@ -2052,6 +4775,7 @@ addEventListener('storage', e => {
   if (e.key === 'keypet.eyeColor' && e.newValue) applyEyeStyle(curEyeShape, e.newValue, curPupilColor, false, curEyeGlow, curPupilStyle, curAutoPupilStyle, curEmotionPupils);
   if (e.key === 'keypet.pupilColor' && e.newValue) applyEyeStyle(curEyeShape, curEyeColor, e.newValue, false, curEyeGlow, curPupilStyle, curAutoPupilStyle, curEmotionPupils);
   if (e.key === 'keypet.eyeGlow') applyEyeStyle(curEyeShape, curEyeColor, curPupilColor, false, e.newValue !== '0', curPupilStyle, curAutoPupilStyle, curEmotionPupils);
+  if (e.key === 'keypet.toycode') applyToycode(e.newValue || 'none', false);
   if (e.key === 'keypet.uiColor' && e.newValue) applyUiColor(e.newValue, false);
   if (e.key === 'keypet.pupilIntervalSec' && e.newValue) applyPupilInterval(e.newValue, false);
   if (e.key === 'keypet.moodIntervalSec' && e.newValue) applyMoodInterval(e.newValue, false);
@@ -2078,6 +4802,7 @@ readBadgeLocal();
 applyLocalSettingsToUi();
 applyUiColor(curUiColor, false);
 applyEyeStyle(curEyeShape, curEyeColor, curPupilColor, true, curEyeGlow, curPupilStyle, curAutoPupilStyle, curEmotionPupils);
+applyToycode(curToycode, false);
 applyPupilInterval(curPupilIntervalSec);
 applyMoodInterval(curMoodIntervalSec);
 applyLookInterval(curLookIntervalSec);
@@ -2596,6 +5321,15 @@ function settleFromSurprisedEyes() {
 
 function handlePipMoodForEyes(nextMoodRaw) {
   const nextMood = String(nextMoodRaw || '').trim();
+  if (typeof resolveToycodeMoodId === 'function') {
+    const resolved = resolveToycodeMoodId(nextMood);
+    if (resolved !== curToycodeMood) {
+      curToycodeMood = resolved;
+      if (typeof curToycode !== 'undefined' && curToycode !== 'none' && typeof renderLiveToycodeCanvases === 'function') {
+        renderLiveToycodeCanvases();
+      }
+    }
+  }
   const nextIsSurprised = isSurprisedMoodLabel(nextMood);
   const wasSurprised = isSurprisedMoodLabel(lastObservedEyeMood);
   lastObservedEyeMood = nextMood;
