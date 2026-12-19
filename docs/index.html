@@ -80,7 +80,7 @@ button:disabled{opacity:.45;cursor:default}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 label,.lbl{display:block;font-size:13px;color:var(--dim);margin:0 0 4px}
-input[type=text],input[type=url],select{width:100%;font:inherit;font-size:15px;color:var(--text);background:#0d0d0f;border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-height:44px}
+input[type=text],input[type=url],input[type=date],input[type=time],select{width:100%;font:inherit;font-size:15px;color:var(--text);background:#0d0d0f;border:1px solid var(--line);border-radius:10px;padding:9px 12px;min-height:44px}
 input:focus,select:focus{border-color:var(--acc);outline:none}
 input[type=range]{width:100%;accent-color:var(--acc)}
 .fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -103,8 +103,18 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 .range{display:flex;align-items:center;gap:12px}
 .range input[type=range]:disabled{opacity:.35;cursor:not-allowed}
 .range output{font:600 14px var(--mono);min-width:54px;text-align:right;font-variant-numeric:tabular-nums}
-.range .rnd-btn{min-height:32px;padding:5px 10px;font-size:12px;border-radius:8px;flex:0 0 auto}
-.range .rnd-btn.on{background:var(--acc);border-color:var(--acc);color:var(--acc-fg)}
+.range .rnd-btn,.preset-btn{min-height:32px;padding:5px 10px;font-size:12px;border-radius:8px;flex:0 0 auto}
+.range .rnd-btn.on,.preset-btn.on{background:var(--acc);border-color:var(--acc);color:var(--acc-fg)}
+.preset-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.board-grid{display:grid;gap:10px}
+.board-tile{background:#0b0b0e;border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.board-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.board-top span{font:600 11px var(--mono);color:var(--dim);text-transform:uppercase;letter-spacing:.08em}
+.board-top b{font:600 17px var(--mono);color:var(--text);font-variant-numeric:tabular-nums}
+.board-sub{font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums}
+.board-bar{height:7px;background:#1d1d22;border-radius:4px;overflow:hidden}
+.board-bar i{display:block;height:100%;width:50%;background:var(--acc);border-radius:4px;transition:width .25s,background-color .25s}
+.board-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font:500 12px var(--mono);color:var(--dim);padding-top:2px}
 .toggles{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}
 .toggle{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
 .toggle small{display:block;color:var(--dim);font-size:13px;line-height:1.35}
@@ -194,59 +204,159 @@ details p{margin:8px 0 0}
     <section data-tab="settings">
       <div class="head"><div>
         <h2>Настройки</h2>
-        <p id="needlink">Подключи n1x кнопкой «Подключить по кабелю»: его текущие настройки загрузятся сюда. Изменения сохраняются в самом брелоке.</p>
+        <p id="needlink">Настройки экрана, времени, часов и датчиков синхронизируются с 3D-симулятором, а при подключении по кабелю — с самим брелоком.</p>
       </div></div>
 
       <div class="cards">
-        <div class="card wide">
-          <h3>Бейдж</h3>
-          <div class="badge">
-            <div>
-              <div class="fields">
-                <div><label for="first">Первая строка (имя)</label><input type="text" id="first" maxlength="30" placeholder="Твоё"></div>
-                <div><label for="last">Вторая строка (фамилия)</label><input type="text" id="last" maxlength="30" placeholder="Имя"></div>
-              </div>
-              <div style="margin-top:12px"><label for="org">Подпись внизу (можно оставить пустой)</label><input type="text" id="org" maxlength="22" placeholder="KeyPet"></div>
-              <div class="row" style="margin-top:14px"><button class="main" id="saveName">Сохранить бейдж</button><span class="saved" id="savedName">Сохранено</span></div>
-            </div>
-            <div class="preview" aria-label="Примерно так на брелоке">
-              <div class="mark"><i></i><i></i></div>
-              <b id="pvFirst">Твоё</b><b id="pvLast">Имя</b><small id="pvOrg">KeyPet</small>
-            </div>
-          </div>
-        </div>
-
-        <div class="card wide">
-          <h3>Ссылки для Quick QR <b>· до четырёх</b></h3>
-          <p class="muted">n1x покажет их QR-кодами, листаются свайпом. Ссылки на Telegram и Instagram получат значок в центре кода.</p>
-          <div class="links" id="links">
-            <div class="link head-row"><span></span><span>Название</span><span>Подпись</span><span>Ссылка</span></div>
-          </div>
-          <div class="row"><button class="main" id="saveLinks">Сохранить ссылки</button><span class="saved" id="savedLinks">Сохранено</span></div>
-        </div>
-
         <div class="card">
-          <h3>Экран и батарея</h3>
-          <div class="toggle"><div>Режим энергосбережения<small>не больше 20 кадров в секунду, глаза не катаются от наклона, микрофон выключен, во сне выключается Bluetooth (уведомления придут, когда n1x проснётся)</small></div>
-            <label class="switch"><input type="checkbox" id="eco" aria-label="Режим энергосбережения"><span></span></label></div>
-          <div><label for="power">Засыпать, если n1x не трогать</label>
+          <h3>Экран и экономный режим</h3>
+          <div>
+            <label for="bright">Яркость экрана</label>
+            <div class="range"><input type="range" id="bright" min="10" max="100" step="5" value="80"><output id="brightOut">80%</output></div>
+            <div class="preset-row" id="brightPresets">
+              <button type="button" class="preset-btn" data-bright="25">25%</button>
+              <button type="button" class="preset-btn" data-bright="50">50%</button>
+              <button type="button" class="preset-btn" data-bright="80">80%</button>
+              <button type="button" class="preset-btn" data-bright="100">100%</button>
+            </div>
+          </div>
+          <div class="toggle"><div>Экономный режим<small>ограничение 20 FPS, 160 MHz, экономия подсветки, без микрофона и лишних пробуждений</small></div>
+            <label class="switch"><input type="checkbox" id="eco" aria-label="Экономный режим"><span></span></label></div>
+          <div><label for="power">Авто-сон, если n1x не трогать</label>
             <select id="power">
-              <option value="15">через 15 секунд (дольше всего работает)</option>
+              <option value="15">через 15 секунд (макс. автономность)</option>
               <option value="30">через 30 секунд</option>
               <option value="60">через 1 минуту</option>
               <option value="120">через 2 минуты</option>
               <option value="300">через 5 минут</option>
-              <option value="0">никогда (батарея сядет быстро)</option>
+              <option value="0">никогда (быстрый разряд)</option>
             </select></div>
-          <p class="muted">Просыпается от касания, кнопки, если взять в руку, и при уведомлении. Бейдж, QR и фонарик не дают уснуть, пока открыты.</p>
-          <div><label for="bright">Яркость</label>
-            <div class="range"><input type="range" id="bright" min="10" max="100" step="5" value="80"><output id="brightOut">80%</output></div></div>
-          <div><label for="theme">Оформление</label>
-            <select id="theme"><option value="1">Приборка — строгое, с акцентом</option><option value="3">Диагностика — ретро-терминал</option><option value="4">Nothing OS — матрица точек</option><option value="5">Монокума — бело-чёрный и алый</option></select></div>
-          <div><label for="uiColorInput">Цвет интерфейса</label>
-            <div class="row" style="gap:8px;min-height:40px">
-              <div id="panelUiSwatches" class="row" style="gap:6px"></div>
-              <input type="color" id="uiColorInput" value="#ff5a1f" style="width:42px;height:36px;padding:2px;background:#0d0d0f;border:1px solid var(--line);border-radius:8px;cursor:pointer;">
+          <div class="fields">
+            <div><label for="theme">Оформление ОС</label>
+              <select id="theme"><option value="1">Приборка — акцент</option><option value="3">Диагностика — терминал</option><option value="4">Nothing OS — точки</option><option value="5">Монокума — контраст</option></select></div>
+            <div><label for="uiColorInput">Цвет интерфейса</label>
+              <div class="row" style="gap:8px;min-height:44px">
+                <div id="panelUiSwatches" class="row" style="gap:6px"></div>
+                <input type="color" id="uiColorInput" value="#ff5a1f" style="width:42px;height:36px;padding:2px;background:#0d0d0f;border:1px solid var(--line);border-radius:8px;cursor:pointer;">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Инфо о плате <b id="boardChipMeta">ESP32-S3 · 240 MHz</b></h3>
+          <div class="board-grid">
+            <div class="board-tile">
+              <div class="board-top"><span>Заряд батареи</span><b id="boardBatVal">86%</b></div>
+              <div class="board-bar"><i id="boardBatBar" style="width:86%"></i></div>
+              <div class="board-sub" id="boardBatSub">3.95 V · От батареи</div>
+            </div>
+            <div class="board-tile">
+              <div class="board-top"><span>Память (Memory)</span><b id="boardMemVal">214 / 512 KB</b></div>
+              <div class="board-bar"><i id="boardMemBar" style="width:42%;background:#38bdf8"></i></div>
+              <div class="board-sub" id="boardMemSub">SRAM · PSRAM 2.4 / 8.0 MB · Flash 16 MB</div>
+            </div>
+            <div class="board-tile">
+              <div class="board-top"><span>Температура процессора</span><b id="boardTempVal">34.4 °C</b></div>
+              <div class="board-bar"><i id="boardTempBar" style="width:42%;background:#34c759"></i></div>
+              <div class="board-sub" id="boardTempSub">Норма · 60 FPS</div>
+            </div>
+          </div>
+          <div class="board-foot">
+            <span id="boardModeFoot">Режим: Обычный</span>
+            <span id="boardUptimeFoot">Аптайм: 0м 00с</span>
+          </div>
+        </div>
+
+        <div class="card wide">
+          <h3>Часы, дата, часовой пояс и точное время</h3>
+          <div class="badge">
+            <div>
+              <div class="fields">
+                <div>
+                  <label for="clock24hSelect">Формат часов</label>
+                  <select id="clock24hSelect">
+                    <option value="1">24 часа (14:30)</option>
+                    <option value="0">12 часов (2:30 PM)</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="clockTzSelect">Часовой пояс</label>
+                  <select id="clockTzSelect">
+                    <option value="auto">Авто (время устройства)</option>
+                    <option value="-720">UTC-12:00</option>
+                    <option value="-600">UTC-10:00 (Гонолулу)</option>
+                    <option value="-540">UTC-09:00 (Анкоридж)</option>
+                    <option value="-480">UTC-08:00 (Лос-Анджелес)</option>
+                    <option value="-420">UTC-07:00 (Денвер)</option>
+                    <option value="-360">UTC-06:00 (Чикаго / Мехико)</option>
+                    <option value="-300">UTC-05:00 (Нью-Йорк / Торонто)</option>
+                    <option value="-240">UTC-04:00 (Сантьяго)</option>
+                    <option value="-180">UTC-03:00 (Буэнос-Айрес)</option>
+                    <option value="0">UTC+00:00 (Лондон / Лиссабон)</option>
+                    <option value="60">UTC+01:00 (Берлин / Париж)</option>
+                    <option value="120">UTC+02:00 (Калининград / Киев)</option>
+                    <option value="180">UTC+03:00 (Москва / Минск / Стамбул)</option>
+                    <option value="210">UTC+03:30 (Тегеран)</option>
+                    <option value="240">UTC+04:00 (Самара / Дубай / Баку)</option>
+                    <option value="300">UTC+05:00 (Екатеринбург / Ташкент)</option>
+                    <option value="330">UTC+05:30 (Дели / Мумбаи)</option>
+                    <option value="360">UTC+06:00 (Алматы / Омск)</option>
+                    <option value="420">UTC+07:00 (Новосибирск / Бангкок)</option>
+                    <option value="480">UTC+08:00 (Иркутск / Пекин / Сингапур)</option>
+                    <option value="540">UTC+09:00 (Якутск / Токио / Сеул)</option>
+                    <option value="570">UTC+09:30 (Аделаида)</option>
+                    <option value="600">UTC+10:00 (Владивосток / Сидней)</option>
+                    <option value="660">UTC+11:00 (Магадан)</option>
+                    <option value="720">UTC+12:00 (Камчатка / Окленд)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="fields" style="margin-top:12px">
+                <div>
+                  <label for="clockDateInput">Дата</label>
+                  <input type="date" id="clockDateInput">
+                </div>
+                <div>
+                  <label for="clockTimeInput">Точное время</label>
+                  <div class="row" style="gap:8px;flex-wrap:nowrap">
+                    <input type="time" step="1" id="clockTimeInput">
+                    <button type="button" id="syncClockNowBtn" class="preset-btn" title="Синхронизировать с точным временем устройства">Авто</button>
+                  </div>
+                </div>
+              </div>
+              <div class="fields" style="margin-top:12px">
+                <div>
+                  <label for="clockStyleSelect">Циферблат</label>
+                  <select id="clockStyleSelect">
+                    <option value="digital">Цифровые (крупные)</option>
+                    <option value="compact">Компактные (кольцо)</option>
+                    <option value="analog">Аналоговые (стрелки)</option>
+                    <option value="minimal">Минимализм</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="clockColorInput">Цвет циферблата</label>
+                  <div class="row" style="gap:8px;min-height:44px">
+                    <div id="clockColorSwatches" class="row" style="gap:6px"></div>
+                    <input type="color" id="clockColorInput" value="#ffffff" style="width:42px;height:36px;padding:2px;background:#0d0d0f;border:1px solid var(--line);border-radius:8px;cursor:pointer;">
+                  </div>
+                </div>
+              </div>
+              <div class="toggles" style="margin-top:12px">
+                <div class="toggle"><div>Батарея (%)<small>индикатор заряда в приложении «Часы»</small></div>
+                  <label class="switch"><input type="checkbox" id="clockShowBat" checked aria-label="Показывать батарею в часах"><span></span></label></div>
+                <div class="toggle"><div>Секунды<small>показывать секунды на циферблате</small></div>
+                  <label class="switch"><input type="checkbox" id="clockShowSec" aria-label="Показывать секунды"><span></span></label></div>
+                <div class="toggle"><div>Дата и день<small>подпись даты под временем</small></div>
+                  <label class="switch"><input type="checkbox" id="clockShowDate" checked aria-label="Показывать дату"><span></span></label></div>
+                <div class="toggle"><div>Шагомер<small>количество шагов на циферблате</small></div>
+                  <label class="switch"><input type="checkbox" id="clockShowSteps" checked aria-label="Показывать шагомер в часах"><span></span></label></div>
+              </div>
+              <p class="muted" id="clockShiftState" style="margin-top:10px">Время синхронизировано с устройством и 3D-симулятором.</p>
+            </div>
+            <div class="preview" style="padding:0;background:#000" aria-label="Предпросмотр приложения Часы">
+              <canvas id="clockPreview" width="150" height="150" style="width:100%;height:100%;display:block;border-radius:50%"></canvas>
             </div>
           </div>
         </div>
@@ -261,6 +371,33 @@ details p{margin:8px 0 0}
             </select></div>
           <p class="muted">Коды, пароли и банки брелок не сохраняет ни в каком режиме.</p>
           <p class="muted"><b style="color:var(--text)">Подключить iPhone:</b> Настройки → Bluetooth → n1x, затем подтверди код на брелоке верхней кнопкой.</p>
+        </div>
+
+        <div class="card">
+          <h3>Бейдж</h3>
+          <div class="fields">
+            <div><label for="first">Первая строка (имя)</label><input type="text" id="first" maxlength="30" placeholder="Твоё"></div>
+            <div><label for="last">Вторая строка (фамилия)</label><input type="text" id="last" maxlength="30" placeholder="Имя"></div>
+          </div>
+          <div><label for="org">Подпись внизу (можно оставить пустой)</label><input type="text" id="org" maxlength="22" placeholder="KeyPet"></div>
+          <div class="row"><button class="main" id="saveName">Сохранить бейдж</button><span class="saved" id="savedName">Сохранено</span></div>
+        </div>
+
+        <div class="card wide">
+          <h3>Предпросмотр бейджа и ссылки Quick QR <b>· до четырёх</b></h3>
+          <div class="badge">
+            <div>
+              <p class="muted" style="margin-bottom:10px">n1x покажет ссылки QR-кодами, листаются свайпом. Ссылки на Telegram и Instagram получат значок в центре кода.</p>
+              <div class="links" id="links">
+                <div class="link head-row"><span></span><span>Название</span><span>Подпись</span><span>Ссылка</span></div>
+              </div>
+              <div class="row" style="margin-top:12px"><button class="main" id="saveLinks">Сохранить ссылки</button><span class="saved" id="savedLinks">Сохранено</span></div>
+            </div>
+            <div class="preview" aria-label="Примерно так на брелоке">
+              <div class="mark"><i></i><i></i></div>
+              <b id="pvFirst">Твоё</b><b id="pvLast">Имя</b><small id="pvOrg">KeyPet</small>
+            </div>
+          </div>
         </div>
 
         <div class="card wide">
@@ -342,86 +479,6 @@ details p{margin:8px 0 0}
         </div>
 
         <div class="card wide">
-          <h3>Редактор приложения «Часы»</h3>
-          <div class="badge">
-            <div>
-              <div class="fields">
-                <div>
-                  <label for="clockTzSelect">Часовой пояс</label>
-                  <select id="clockTzSelect">
-                    <option value="auto">Авто (время устройства)</option>
-                    <option value="-720">UTC-12:00</option>
-                    <option value="-600">UTC-10:00 (Гонолулу)</option>
-                    <option value="-540">UTC-09:00 (Анкоридж)</option>
-                    <option value="-480">UTC-08:00 (Лос-Анджелес)</option>
-                    <option value="-420">UTC-07:00 (Денвер)</option>
-                    <option value="-360">UTC-06:00 (Чикаго / Мехико)</option>
-                    <option value="-300">UTC-05:00 (Нью-Йорк / Торонто)</option>
-                    <option value="-240">UTC-04:00 (Сантьяго)</option>
-                    <option value="-180">UTC-03:00 (Буэнос-Айрес)</option>
-                    <option value="0">UTC+00:00 (Лондон / Лиссабон)</option>
-                    <option value="60">UTC+01:00 (Берлин / Париж)</option>
-                    <option value="120">UTC+02:00 (Калининград / Киев)</option>
-                    <option value="180">UTC+03:00 (Москва / Минск / Стамбул)</option>
-                    <option value="210">UTC+03:30 (Тегеран)</option>
-                    <option value="240">UTC+04:00 (Самара / Дубай / Баку)</option>
-                    <option value="300">UTC+05:00 (Екатеринбург / Ташкент)</option>
-                    <option value="330">UTC+05:30 (Дели / Мумбаи)</option>
-                    <option value="360">UTC+06:00 (Алматы / Омск)</option>
-                    <option value="420">UTC+07:00 (Новосибирск / Бангкок)</option>
-                    <option value="480">UTC+08:00 (Иркутск / Пекин / Сингапур)</option>
-                    <option value="540">UTC+09:00 (Якутск / Токио / Сеул)</option>
-                    <option value="570">UTC+09:30 (Аделаида)</option>
-                    <option value="600">UTC+10:00 (Владивосток / Сидней)</option>
-                    <option value="660">UTC+11:00 (Магадан)</option>
-                    <option value="720">UTC+12:00 (Камчатка / Окленд)</option>
-                  </select>
-                </div>
-                <div>
-                  <label for="clockStyleSelect">Циферблат</label>
-                  <select id="clockStyleSelect">
-                    <option value="digital">Цифровые (крупные)</option>
-                    <option value="compact">Компактные (кольцо)</option>
-                    <option value="analog">Аналоговые (стрелки)</option>
-                    <option value="minimal">Минимализм</option>
-                  </select>
-                </div>
-              </div>
-              <div class="fields" style="margin-top:12px">
-                <div>
-                  <label for="clock24hSelect">Формат времени</label>
-                  <select id="clock24hSelect">
-                    <option value="1">24 часа (14:30)</option>
-                    <option value="0">12 часов (2:30 PM)</option>
-                  </select>
-                </div>
-                <div>
-                  <label for="clockColorInput">Цвет циферблата</label>
-                  <div class="row" style="gap:8px;min-height:44px">
-                    <div id="clockColorSwatches" class="row" style="gap:6px"></div>
-                    <input type="color" id="clockColorInput" value="#ffffff" style="width:42px;height:36px;padding:2px;background:#0d0d0f;border:1px solid var(--line);border-radius:8px;cursor:pointer;">
-                  </div>
-                </div>
-              </div>
-              <div class="toggles" style="margin-top:12px">
-                <div class="toggle"><div>Батарея (%)<small>индикатор заряда в приложении «Часы»</small></div>
-                  <label class="switch"><input type="checkbox" id="clockShowBat" checked aria-label="Показывать батарею в часах"><span></span></label></div>
-                <div class="toggle"><div>Секунды<small>показывать секунды на циферблате</small></div>
-                  <label class="switch"><input type="checkbox" id="clockShowSec" aria-label="Показывать секунды"><span></span></label></div>
-                <div class="toggle"><div>Дата и день<small>подпись даты под временем</small></div>
-                  <label class="switch"><input type="checkbox" id="clockShowDate" checked aria-label="Показывать дату"><span></span></label></div>
-                <div class="toggle"><div>Шагомер<small>количество шагов на циферблате</small></div>
-                  <label class="switch"><input type="checkbox" id="clockShowSteps" checked aria-label="Показывать шагомер в часах"><span></span></label></div>
-              </div>
-              <p class="muted" style="margin-top:10px">Настройки часов и часовой пояс сразу применяются в симуляторе и сохраняются в браузере.</p>
-            </div>
-            <div class="preview" style="padding:0;background:#000" aria-label="Предпросмотр приложения Часы">
-              <canvas id="clockPreview" width="150" height="150" style="width:100%;height:100%;display:block;border-radius:50%"></canvas>
-            </div>
-          </div>
-        </div>
-
-        <div class="card wide">
           <h3>Что n1x замечает</h3>
           <div class="toggles" id="feats"></div>
         </div>
@@ -450,49 +507,43 @@ details p{margin:8px 0 0}
         </ol>
         <div class="card wide">
           <div class="flashbox">
-            <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">
-              <button class="main" id="flash">Прошить заводскую</button>
+            <div class="row" style="gap:8px;flex-wrap:wrap">
+              <button class="main" id="flash">Прошить</button>
               <button type="button" id="downloadFwBin">Скачать заводскую прошивку (.bin)</button>
             </div>
-            <div class="fields" style="margin-top:12px">
-              <div>
-                <label for="customBinFile">Свой бинарник (.bin)</label>
-                <input type="file" id="customBinFile" accept=".bin,application/octet-stream">
-                <p id="customBinInfo" class="muted" style="margin:6px 0 0;font-size:12px">Файл не выбран — можно выбрать собранный образ ESP32-S3.</p>
-              </div>
-              <div>
-                <label for="customBinAddr">Адрес записи</label>
-                <div class="row" style="gap:6px;flex-wrap:wrap">
-                  <input type="text" id="customBinAddr" value="0x0" style="width:110px">
-                  <button type="button" id="addrMerged">0x0 (merged)</button>
-                  <button type="button" id="addrApp">0x10000 (app)</button>
-                </div>
-              </div>
-            </div>
-            <div class="fields" style="margin-top:10px">
-              <div>
-                <label for="flashBaud">Скорость UART</label>
-                <select id="flashBaud">
-                  <option value="921600" selected>921600 (быстро)</option>
-                  <option value="460800">460800</option>
-                  <option value="115200">115200 (надёжно)</option>
-                </select>
-              </div>
-              <div style="display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap">
-                <label class="row" style="gap:8px;cursor:pointer;margin:0;min-height:42px">
-                  <input type="checkbox" id="flashEraseAll">
-                  <span>Стереть всю флеш перед записью</span>
-                </label>
-                <button type="button" id="flashCustomBtn" disabled>Прошить свой .bin</button>
-              </div>
-            </div>
-            <p id="flashChipInfo" class="muted" style="margin:10px 0 6px;font-size:12px"></p>
             <div><div class="bar"><i id="prog"></i></div><p id="flashState" class="muted" style="margin-top:8px">Питомец, настройки и подключённый iPhone при обновлении сохраняются.</p></div>
-            <details id="flashLogBox" style="margin-top:10px"><summary class="muted" style="cursor:pointer">Журнал прошивки (Serial)</summary>
-              <pre id="flashLog" style="margin:8px 0 0;padding:10px;border-radius:10px;background:#0a0b0e;border:1px solid var(--line);font-size:11.5px;max-height:190px;overflow:auto;white-space:pre-wrap;color:#b8bcc8"></pre>
-            </details>
           </div>
-          <details class="muted"><summary>Не получается?</summary>
+          <hr style="border:0;border-top:1px solid var(--line);margin:16px 0">
+          <h3>Свой файл прошивки (.bin) — Web Serial</h3>
+          <p class="muted" style="margin-top:4px">Выбери любой скомпилированный бинарник для ESP32-S3 (merged или app) и прошей прямо из браузера без сторонних программ.</p>
+          <div class="fields" style="margin-top:10px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px">
+            <label>Файл .bin
+              <input type="file" id="customBinFile" accept=".bin,application/octet-stream" style="padding:8px">
+            </label>
+            <label>Адрес записи (hex)
+              <input type="text" id="customBinAddr" value="0x0" placeholder="0x0 или 0x10000">
+            </label>
+            <label>Скорость (baud)
+              <select id="flashBaud">
+                <option value="921600" selected>921600 (быстро)</option>
+                <option value="460800">460800</option>
+                <option value="115200">115200 (надёжно)</option>
+              </select>
+            </label>
+          </div>
+          <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center">
+            <button type="button" id="addrMerged">0x0 (merged)</button>
+            <button type="button" id="addrApp">0x10000 (app)</button>
+            <label style="display:inline-flex;align-items:center;gap:6px;margin:0;color:var(--dim);font-size:13px">
+              <input type="checkbox" id="flashEraseAll"> Полная очистка Flash
+            </label>
+            <button type="button" class="main" id="flashCustomBtn" disabled>Прошить свой .bin</button>
+          </div>
+          <p id="customBinMeta" class="muted" style="margin-top:8px;font-size:13px">Файл не выбран.</p>
+          <details class="muted" style="margin-top:12px" id="flashLogBox"><summary>Журнал прошивки (Web Serial)</summary>
+            <pre id="flashLog" style="margin-top:8px;padding:10px 12px;border-radius:10px;background:#0b0b0e;border:1px solid var(--line);color:#b9fbc0;font:12px/1.45 var(--mono);max-height:190px;overflow:auto;white-space:pre-wrap">Ожидание подключения ESP32-S3…</pre>
+          </details>
+          <details class="muted" style="margin-top:10px"><summary>Не получается?</summary>
             <p>Брелок не появляется в списке: попробуй другой кабель или другой USB-порт. На Linux один раз выполни
               <code>sudo usermod -aG dialout $USER</code> и перезайди.</p>
             <p>Прошивка не начинается: зажми нижнюю кнопку брелока, коротко нажми верхнюю и отпусти нижнюю. Брелок войдёт
@@ -560,7 +611,14 @@ function onLine(l) {
     if (s.bat >= 0) {
       siteBat = { level: Math.max(0, Math.min(100, Math.round(s.bat))), charging: !!s.ch, fromDevice: true };
       postToSim({ type: 'pip-battery', level: siteBat.level, charging: siteBat.charging });
+      const hwStats = { batPct: siteBat.level, charging: siteBat.charging };
+      if (typeof s.v === 'number') hwStats.voltageMv = Math.round(s.v);
+      if (typeof s.t === 'number') hwStats.tempC = s.t;
+      if (typeof s.heap === 'number') hwStats.sramUsedKb = Math.max(0, 512 - Math.round(s.heap / 1024));
+      simBoardStats = { ...(simBoardStats || {}), ...hwStats };
+      postToSim({ type: 'pip-board-stats', stats: hwStats });
       if (typeof drawClockPreview === 'function') drawClockPreview();
+      if (typeof renderBoardInfoCard === 'function') renderBoardInfoCard();
     }
     if (typeof s.steps === 'number' && Number.isFinite(s.steps)) {
       siteSteps = Math.max(0, Math.round(s.steps));
@@ -724,7 +782,17 @@ function syncAllOsSettingsToSim(saveLocal = true) {
     localStorage.setItem('keypet.qrLinks', JSON.stringify(links));
     localStorage.setItem('keypet.feats', JSON.stringify(feats));
   }
+  syncBrightPresetsUi(bright);
+  if (typeof renderBoardInfoCard === 'function') renderBoardInfoCard();
   postToSim({ type: 'pip-os-settings', theme, uiColor, power, bright, eco, privacy, links, feats });
+}
+function syncBrightPresetsUi(val) {
+  const b = Math.round(Number(val) || 80);
+  if ($('brightPresets')) {
+    [...$('brightPresets').querySelectorAll('button')].forEach(btn => {
+      btn.classList.toggle('on', Number(btn.dataset.bright) === b);
+    });
+  }
 }
 function applyLocalSettingsToUi() {
   const s = readLocalSettings();
@@ -733,6 +801,7 @@ function applyLocalSettingsToUi() {
   $('power').value = String(s.power);
   $('bright').value = String(s.bright);
   $('brightOut').textContent = s.bright + '%';
+  syncBrightPresetsUi(s.bright);
   $('eco').checked = !!s.eco;
   $('privacy').value = String(s.privacy);
   s.links.forEach((l, i) => { $('ls' + i).value = l[0]; $('lh' + i).value = l[1]; $('lu' + i).value = l[2]; });
@@ -768,11 +837,23 @@ $('bright').oninput = e => {
   $('brightOut').textContent = e.target.value + '%';
   syncAllOsSettingsToSim(true);
 };
+if ($('brightPresets')) {
+  $('brightPresets').onclick = e => {
+    const btn = e.target.closest('button[data-bright]');
+    if (!btn) return;
+    const b = Math.max(10, Math.min(100, Number(btn.dataset.bright) || 80));
+    $('bright').value = String(b);
+    $('brightOut').textContent = b + '%';
+    syncAllOsSettingsToSim(true);
+    send('bright ' + b);
+  };
+}
 function fill() {
   $('first').value = cfg.first; $('last').value = cfg.last; $('org').value = cfg.org; preview(); syncBadgeToSim(true);
   cfg.links.forEach((l, i) => { $('ls' + i).value = l[0]; $('lh' + i).value = l[1]; $('lu' + i).value = l[2]; });
   $('power').value = [15, 30, 60, 120, 300, 0].includes(cfg.power) ? cfg.power : 30;
   $('bright').value = cfg.bright; $('brightOut').textContent = cfg.bright + '%';
+  syncBrightPresetsUi(cfg.bright);
   $('eco').checked = !!cfg.eco;
   $('theme').value = cfg.theme; $('privacy').value = cfg.privacy;
   for (const [f] of FEATS) $('f' + f).checked = !!cfg.feat[f];
@@ -860,7 +941,8 @@ function buildSettingsBackup() {
         showSec: !!curClockCfg.showSec,
         showDate: !!curClockCfg.showDate,
         showBat: !!curClockCfg.showBat,
-        showSteps: !!curClockCfg.showSteps
+        showSteps: !!curClockCfg.showSteps,
+        timeShiftMs: Number(curClockCfg.timeShiftMs) || 0
       },
       features: collectFeatsFromUi()
     }
@@ -1610,6 +1692,7 @@ function handleIncomingOsSettings(d) {
     const b = Math.max(10, Math.min(100, Math.round(d.bright)));
     $('bright').value = String(b);
     $('brightOut').textContent = b + '%';
+    syncBrightPresetsUi(b);
     localStorage.setItem('keypet.bright', String(b));
     send('bright ' + b);
   }
@@ -1637,10 +1720,68 @@ function handleIncomingOsSettings(d) {
     }
     localStorage.setItem('keypet.feats', JSON.stringify(collectFeatsFromUi()));
   }
+  if (typeof renderBoardInfoCard === 'function') renderBoardInfoCard();
 }
-/* ---------- Clock app editor (synced with 3D simulator) ---------- */
+/* ---------- Clock app & Board Info (synced with 3D simulator) ---------- */
 let siteBat = { level: 86, charging: false, fromDevice: false };
 let siteSteps = Math.max(0, Math.round(Number(localStorage.getItem('keypet.simSteps')) || 0));
+let simBoardStats = null;
+const panelStartAt = Date.now();
+function formatUptimePanel(sec) {
+  const s = Math.max(0, Math.floor(sec || 0));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = s % 60;
+  return h > 0 ? `${h}ч ${String(m).padStart(2, '0')}м` : `${m}м ${String(r).padStart(2, '0')}с`;
+}
+function renderBoardInfoCard() {
+  const eco = !!$('eco')?.checked;
+  const bright = Math.max(10, Math.min(100, Math.round(Number($('bright')?.value) || 80)));
+  const s = simBoardStats;
+  const batPct = s && typeof s.batPct === 'number' ? s.batPct : siteBat.level;
+  const charging = s && typeof s.charging === 'boolean' ? s.charging : !!siteBat.charging;
+  const voltageV = s && s.voltageV ? s.voltageV : ((3350 + (batPct / 100) * 820 + (charging ? 110 : 0)) / 1000).toFixed(2);
+  const freqMhz = eco ? 160 : (s && s.freqMhz ? s.freqMhz : 240);
+  const sramUsedKb = s && typeof s.sramUsedKb === 'number' ? s.sramUsedKb : 206;
+  const sramTotalKb = s && s.sramTotalKb ? s.sramTotalKb : 512;
+  const psramUsedMb = s && typeof s.psramUsedMb === 'number' ? s.psramUsedMb : 2.2;
+  const psramTotalMb = s && s.psramTotalMb ? s.psramTotalMb : 8.0;
+  const flashMb = s && s.flashMb ? s.flashMb : 16;
+  const pm = performance && performance.memory ? performance.memory : null;
+  const jsHeapMb = s && s.jsHeapUsedMb != null ? s.jsHeapUsedMb : (pm ? Number((pm.usedJSHeapSize / 1048576).toFixed(1)) : null);
+  const estTemp = Number((31.2 + (bright / 100) * 4.4 + (charging ? 4.6 : 0) + (eco ? -2.8 : 1.9) + 0.5).toFixed(1));
+  const tempC = s && typeof s.tempC === 'number' ? s.tempC : estTemp;
+  const fpsVal = s && s.fps ? s.fps : (eco ? 20 : 60);
+  const uptimeStr = s && s.uptimeStr ? s.uptimeStr : formatUptimePanel((Date.now() - panelStartAt) / 1000);
+
+  if ($('boardChipMeta')) $('boardChipMeta').textContent = `ESP32-S3 · ${freqMhz} MHz`;
+  if ($('boardBatVal')) $('boardBatVal').textContent = `${batPct}%`;
+  if ($('boardBatBar')) {
+    $('boardBatBar').style.width = `${Math.max(4, Math.min(100, batPct))}%`;
+    $('boardBatBar').style.background = batPct <= 15 ? 'var(--bad)' : charging ? 'var(--good)' : 'var(--acc)';
+  }
+  if ($('boardBatSub')) $('boardBatSub').textContent = `${voltageV} V · ${charging ? '⚡ Зарядка' : 'От батареи'}`;
+
+  if ($('boardMemVal')) $('boardMemVal').textContent = `${sramUsedKb} / ${sramTotalKb} KB`;
+  if ($('boardMemBar')) $('boardMemBar').style.width = `${Math.max(6, Math.min(100, Math.round((sramUsedKb / sramTotalKb) * 100)))}%`;
+  if ($('boardMemSub')) {
+    $('boardMemSub').textContent = jsHeapMb != null
+      ? `SRAM · PSRAM ${psramUsedMb.toFixed(1)}/${psramTotalMb.toFixed(0)} MB · JS ${jsHeapMb} MB`
+      : `SRAM · PSRAM ${psramUsedMb.toFixed(1)}/${psramTotalMb.toFixed(0)} MB · Flash ${flashMb} MB`;
+  }
+
+  const tempCol = tempC >= 43 ? 'var(--bad)' : tempC >= 38 ? '#ff9f0a' : 'var(--good)';
+  const tempState = tempC >= 43 ? 'Нагрев' : tempC >= 38 ? 'Тёплый' : 'Норма';
+  const tempPct = Math.max(8, Math.min(100, Math.round(((tempC - 20) / 35) * 100)));
+  if ($('boardTempVal')) $('boardTempVal').textContent = `${tempC.toFixed(1)} °C`;
+  if ($('boardTempBar')) {
+    $('boardTempBar').style.width = `${tempPct}%`;
+    $('boardTempBar').style.background = tempCol;
+  }
+  if ($('boardTempSub')) $('boardTempSub').textContent = `${tempState} · ${fpsVal} FPS · Яркость ${bright}%`;
+  if ($('boardModeFoot')) $('boardModeFoot').textContent = `Режим: ${eco ? 'Экономный (160 MHz)' : 'Обычный (240 MHz)'}`;
+  if ($('boardUptimeFoot')) $('boardUptimeFoot').textContent = `Аптайм: ${uptimeStr}`;
+}
 if (navigator.getBattery) {
   navigator.getBattery().then(b => {
     const syncB = () => {
@@ -1648,6 +1789,7 @@ if (navigator.getBattery) {
       siteBat.level = Math.max(0, Math.min(100, Math.round(b.level * 100)));
       siteBat.charging = !!b.charging;
       drawClockPreview();
+      renderBoardInfoCard();
     };
     syncB();
     b.addEventListener('levelchange', syncB);
@@ -1660,6 +1802,7 @@ function readClockCfg() {
   const tzRaw = localStorage.getItem('keypet.clockTz');
   const styleRaw = localStorage.getItem('keypet.clockStyle');
   const colorRaw = localStorage.getItem('keypet.clockColor');
+  const shiftRaw = Number(localStorage.getItem('keypet.clockShiftMs'));
   return {
     tz: tzRaw !== null && (tzRaw === 'auto' || Number.isFinite(Number(tzRaw))) ? tzRaw : 'auto',
     style: ['digital', 'compact', 'analog', 'minimal'].includes(styleRaw) ? styleRaw : 'digital',
@@ -1668,16 +1811,21 @@ function readClockCfg() {
     showSec: localStorage.getItem('keypet.clockShowSec') === '1',
     showDate: localStorage.getItem('keypet.clockShowDate') !== '0',
     showBat: localStorage.getItem('keypet.clockShowBat') !== '0',
-    showSteps: localStorage.getItem('keypet.clockShowSteps') !== '0'
+    showSteps: localStorage.getItem('keypet.clockShowSteps') !== '0',
+    timeShiftMs: Number.isFinite(shiftRaw) ? Math.round(shiftRaw) : 0
   };
 }
 let curClockCfg = readClockCfg();
 
 function getClockTimeParts(baseMs, cfg) {
-  let h24, m, s, dateStr, tzLabel;
+  const effMs = (baseMs || Date.now()) + (Number(cfg && cfg.timeShiftMs) || 0);
+  let h24, m, s, year, month, day, dateStr, tzLabel;
   if (cfg.tz !== 'auto' && Number.isFinite(Number(cfg.tz))) {
     const tzMin = Number(cfg.tz);
-    const d = new Date(baseMs + tzMin * 60000);
+    const d = new Date(effMs + tzMin * 60000);
+    year = d.getUTCFullYear();
+    month = d.getUTCMonth() + 1;
+    day = d.getUTCDate();
     h24 = d.getUTCHours();
     m = d.getUTCMinutes();
     s = d.getUTCSeconds();
@@ -1685,7 +1833,10 @@ function getClockTimeParts(baseMs, cfg) {
     const absM = Math.abs(tzMin);
     tzLabel = tzMin === 0 ? 'UTC' : `UTC${tzMin > 0 ? '+' : '-'}${Math.floor(absM / 60)}${absM % 60 ? ':' + String(absM % 60).padStart(2, '0') : ''}`;
   } else {
-    const d = new Date(baseMs);
+    const d = new Date(effMs);
+    year = d.getFullYear();
+    month = d.getMonth() + 1;
+    day = d.getDate();
     h24 = d.getHours();
     m = d.getMinutes();
     s = d.getSeconds();
@@ -1694,13 +1845,35 @@ function getClockTimeParts(baseMs, cfg) {
   }
   const ampm = cfg.h24 ? '' : (h24 >= 12 ? 'PM' : 'AM');
   const hDisp = cfg.h24 ? h24 : ((h24 % 12) || 12);
+  const pad2 = n => String(n).padStart(2, '0');
   return {
+    year, month, day,
+    isoDate: `${year}-${pad2(month)}-${pad2(day)}`,
     h24, m, s,
-    hh: String(hDisp).padStart(2, '0'),
-    mm: String(m).padStart(2, '0'),
-    ss: String(s).padStart(2, '0'),
+    hh: pad2(hDisp),
+    hh24: pad2(h24),
+    mm: pad2(m),
+    ss: pad2(s),
+    time24: `${pad2(h24)}:${pad2(m)}:${pad2(s)}`,
     ampm, dateStr, tzLabel
   };
+}
+function computeClockShiftMs(cfg, parts, baseMs = Date.now()) {
+  const cur = getClockTimeParts(baseMs, cfg);
+  const y = Number.isFinite(parts.year) ? Math.max(2020, Math.min(2099, parts.year)) : cur.year;
+  const mo = Number.isFinite(parts.month) ? Math.max(1, Math.min(12, parts.month)) : cur.month;
+  const maxD = new Date(Date.UTC(y, mo, 0)).getUTCDate();
+  const d = Number.isFinite(parts.day) ? Math.max(1, Math.min(maxD, parts.day)) : Math.min(maxD, cur.day);
+  const h = Number.isFinite(parts.h24) ? ((parts.h24 % 24) + 24) % 24 : cur.h24;
+  const mi = Number.isFinite(parts.m) ? ((parts.m % 60) + 60) % 60 : cur.m;
+  const sc = Number.isFinite(parts.s) ? ((parts.s % 60) + 60) % 60 : cur.s;
+  let targetEffMs;
+  if (cfg.tz !== 'auto' && Number.isFinite(Number(cfg.tz))) {
+    targetEffMs = Date.UTC(y, mo - 1, d, h, mi, sc, 0) - Number(cfg.tz) * 60000;
+  } else {
+    targetEffMs = new Date(y, mo - 1, d, h, mi, sc, 0).getTime();
+  }
+  return Math.round(targetEffMs - baseMs);
 }
 
 function drawClockPreview() {
@@ -1877,6 +2050,28 @@ function drawClockPreview() {
   }
 }
 
+function syncClockInputsFromState() {
+  const parts = getClockTimeParts(Date.now(), curClockCfg);
+  const dateEl = $('clockDateInput');
+  const timeEl = $('clockTimeInput');
+  if (dateEl && document.activeElement !== dateEl) dateEl.value = parts.isoDate;
+  if (timeEl && document.activeElement !== timeEl) timeEl.value = parts.time24;
+  if ($('clockShiftState')) {
+    const shiftSec = Math.round((Number(curClockCfg.timeShiftMs) || 0) / 1000);
+    if (Math.abs(shiftSec) < 2) {
+      $('clockShiftState').textContent = `Точное время синхронизировано (${parts.tzLabel || 'пояс устройства'}) · ${parts.time24}, ${parts.isoDate}`;
+    } else {
+      const sign = shiftSec > 0 ? '+' : '−';
+      const abs = Math.abs(shiftSec);
+      const dd = Math.floor(abs / 86400);
+      const hh = Math.floor((abs % 86400) / 3600);
+      const mm = Math.floor((abs % 3600) / 60);
+      const diffTxt = dd > 0 ? `${dd}д ${hh}ч` : `${hh}ч ${String(mm).padStart(2, '0')}м`;
+      $('clockShiftState').textContent = `Задано вручную (сдвиг ${sign}${diffTxt}) · ${parts.time24}, ${parts.isoDate}`;
+    }
+  }
+}
+
 function applyClockCfg(next, broadcast = true) {
   curClockCfg = {
     tz: next.tz !== undefined ? String(next.tz) : curClockCfg.tz,
@@ -1886,7 +2081,8 @@ function applyClockCfg(next, broadcast = true) {
     showSec: next.showSec !== undefined ? !!next.showSec : curClockCfg.showSec,
     showDate: next.showDate !== undefined ? !!next.showDate : curClockCfg.showDate,
     showBat: next.showBat !== undefined ? !!next.showBat : curClockCfg.showBat,
-    showSteps: next.showSteps !== undefined ? !!next.showSteps : curClockCfg.showSteps
+    showSteps: next.showSteps !== undefined ? !!next.showSteps : curClockCfg.showSteps,
+    timeShiftMs: next.timeShiftMs !== undefined && Number.isFinite(Number(next.timeShiftMs)) ? Math.round(Number(next.timeShiftMs)) : (curClockCfg.timeShiftMs || 0)
   };
   localStorage.setItem('keypet.clockTz', curClockCfg.tz);
   localStorage.setItem('keypet.clockStyle', curClockCfg.style);
@@ -1896,6 +2092,7 @@ function applyClockCfg(next, broadcast = true) {
   localStorage.setItem('keypet.clockShowDate', curClockCfg.showDate ? '1' : '0');
   localStorage.setItem('keypet.clockShowBat', curClockCfg.showBat ? '1' : '0');
   localStorage.setItem('keypet.clockShowSteps', curClockCfg.showSteps ? '1' : '0');
+  localStorage.setItem('keypet.clockShiftMs', String(curClockCfg.timeShiftMs || 0));
 
   if ($('clockTzSelect')) {
     const hasOpt = [...$('clockTzSelect').options].some(o => o.value === curClockCfg.tz);
@@ -1914,6 +2111,7 @@ function applyClockCfg(next, broadcast = true) {
   if ($('clockShowSec')) $('clockShowSec').checked = curClockCfg.showSec;
   if ($('clockShowDate')) $('clockShowDate').checked = curClockCfg.showDate;
   if ($('clockShowSteps')) $('clockShowSteps').checked = curClockCfg.showSteps;
+  syncClockInputsFromState();
   drawClockPreview();
   if (broadcast) postToSim({ type: 'pip-clock', ...curClockCfg });
 }
@@ -1935,7 +2133,32 @@ $('clockShowBat').onchange = e => applyClockCfg({ showBat: e.target.checked });
 $('clockShowSec').onchange = e => applyClockCfg({ showSec: e.target.checked });
 $('clockShowDate').onchange = e => applyClockCfg({ showDate: e.target.checked });
 $('clockShowSteps').onchange = e => applyClockCfg({ showSteps: e.target.checked });
-setInterval(drawClockPreview, 1000);
+if ($('clockDateInput')) {
+  $('clockDateInput').onchange = e => {
+    const val = String(e.target.value || '');
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(val);
+    if (!m) return;
+    const shift = computeClockShiftMs(curClockCfg, { year: Number(m[1]), month: Number(m[2]), day: Number(m[3]) }, Date.now());
+    applyClockCfg({ timeShiftMs: shift });
+  };
+}
+if ($('clockTimeInput')) {
+  $('clockTimeInput').onchange = e => {
+    const val = String(e.target.value || '');
+    const m = /^(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(val);
+    if (!m) return;
+    const shift = computeClockShiftMs(curClockCfg, { h24: Number(m[1]), m: Number(m[2]), s: m[3] !== undefined ? Number(m[3]) : 0 }, Date.now());
+    applyClockCfg({ timeShiftMs: shift });
+  };
+}
+if ($('syncClockNowBtn')) {
+  $('syncClockNowBtn').onclick = () => applyClockCfg({ timeShiftMs: 0 });
+}
+setInterval(() => {
+  drawClockPreview();
+  syncClockInputsFromState();
+  renderBoardInfoCard();
+}, 1000);
 
 addEventListener('message', e => {
   const d = e.data;
@@ -1962,6 +2185,10 @@ addEventListener('message', e => {
     if (d.lookRandom != null) applyLookRandom(d.lookRandom, false);
     if (d.headTurnRandom != null) applyHeadTurnRandom(d.headTurnRandom, false);
     if (d.clockCfg) applyClockCfg(d.clockCfg, false);
+    if (d.boardStats && typeof d.boardStats === 'object') {
+      simBoardStats = d.boardStats;
+      renderBoardInfoCard();
+    }
     if (typeof d.steps === 'number' && Number.isFinite(d.steps)) {
       siteSteps = Math.max(0, Math.round(d.steps));
       localStorage.setItem('keypet.simSteps', String(siteSteps));
@@ -1995,11 +2222,12 @@ addEventListener('storage', e => {
     siteSteps = Math.max(0, Math.round(Number(e.newValue) || 0));
     drawClockPreview();
   }
-  if (['keypet.clockTz', 'keypet.clockStyle', 'keypet.clockColor', 'keypet.clock24h', 'keypet.clockShowSec', 'keypet.clockShowDate', 'keypet.clockShowBat', 'keypet.clockShowSteps'].includes(e.key)) {
+  if (['keypet.clockTz', 'keypet.clockStyle', 'keypet.clockColor', 'keypet.clock24h', 'keypet.clockShowSec', 'keypet.clockShowDate', 'keypet.clockShowBat', 'keypet.clockShowSteps', 'keypet.clockShiftMs'].includes(e.key)) {
     applyClockCfg(readClockCfg(), false);
   }
   if (['keypet.theme', 'keypet.uiColor', 'keypet.power', 'keypet.bright', 'keypet.eco', 'keypet.privacy', 'keypet.qrLinks', 'keypet.feats'].includes(e.key)) {
     applyLocalSettingsToUi();
+    renderBoardInfoCard();
   }
 });
 readBadgeLocal();
@@ -2011,6 +2239,7 @@ applyMoodInterval(curMoodIntervalSec);
 applyLookInterval(curLookIntervalSec);
 applyHeadTurnInterval(curHeadTurnIntervalSec);
 applyClockCfg(curClockCfg);
+renderBoardInfoCard();
 
 /* ---------- tabs ---------- */
 $('simFrame').addEventListener('load', () => {
@@ -2051,114 +2280,129 @@ $('batClear').onclick = () => { if (confirm('Стереть лог батаре�
 $('devOff').onclick = () => send('dev 0');
 
 /* ---------- flashing (esptool-js Web Serial) ---------- */
-function appendFlashLog(chunk) {
+function appendFlashLog(line) {
   const el = $('flashLog');
   if (!el) return;
-  el.textContent += chunk;
+  const stamp = new Date().toLocaleTimeString('ru-RU', { hour12: false });
+  if (el.textContent === 'Ожидание подключения ESP32-S3…') el.textContent = '';
+  el.textContent += `[${stamp}] ${line}\n`;
   el.scrollTop = el.scrollHeight;
 }
-function parseFlashAddr(raw) {
-  const s = String(raw || '').trim().toLowerCase();
-  const v = s.startsWith('0x') ? parseInt(s, 16) : parseInt(s, 10);
-  return Number.isFinite(v) && v >= 0 ? v : 0;
+function setFlashBusy(busy) {
+  if ($('flash')) $('flash').disabled = busy;
+  if ($('flashCustomBtn')) $('flashCustomBtn').disabled = busy || !customBinBytes;
 }
-let selectedCustomBin = null;
+let customBinBytes = null;
+let customBinName = '';
 if ($('addrMerged')) $('addrMerged').onclick = () => { if ($('customBinAddr')) $('customBinAddr').value = '0x0'; };
 if ($('addrApp')) $('addrApp').onclick = () => { if ($('customBinAddr')) $('customBinAddr').value = '0x10000'; };
 if ($('customBinFile')) {
-  $('customBinFile').onchange = async e => {
-    const f = e.target.files && e.target.files[0];
-    selectedCustomBin = f || null;
-    if ($('flashCustomBtn')) $('flashCustomBtn').disabled = !f;
-    if ($('customBinInfo')) {
-      $('customBinInfo').textContent = f
-        ? `Выбран: ${f.name} (${(f.size / 1024).toFixed(1)} КБ)`
-        : 'Файл не выбран — можно выбрать собранный образ ESP32-S3.';
+  $('customBinFile').onchange = async ev => {
+    const f = ev.target && ev.target.files && ev.target.files[0];
+    if (!f) {
+      customBinBytes = null;
+      customBinName = '';
+      if ($('customBinMeta')) $('customBinMeta').textContent = 'Файл не выбран.';
+      setFlashBusy(false);
+      return;
     }
+    const buf = await f.arrayBuffer();
+    customBinBytes = new Uint8Array(buf);
+    customBinName = f.name;
+    const kb = (customBinBytes.length / 1024).toFixed(1);
+    if ($('customBinMeta')) $('customBinMeta').textContent = `Готов: ${f.name} (${kb} KB)`;
+    if ($('flashLogBox')) $('flashLogBox').open = true;
+    appendFlashLog(`Выбран файл: ${f.name} (${customBinBytes.length} байт)`);
+    setFlashBusy(false);
   };
 }
-async function runWebSerialFlash(parts, label) {
+async function runWebSerialFlash(fileArray, label) {
   if (!('serial' in navigator)) {
-    $('flashState').textContent = 'Web Serial API недоступен. Открой сайт в Chrome или Edge по HTTPS/localhost.';
+    $('flashState').textContent = 'Браузер не поддерживает Web Serial API. Открой страницу в Chrome, Edge или Opera.';
     return;
   }
-  const flashBtn = $('flash'), customBtn = $('flashCustomBtn');
-  if (flashBtn) flashBtn.disabled = true;
-  if (customBtn) customBtn.disabled = true;
-  const logBox = $('flashLogBox'), logEl = $('flashLog'), chipEl = $('flashChipInfo');
-  if (logEl) logEl.textContent = '';
-  if (chipEl) chipEl.textContent = '';
-  if (logBox) logBox.open = true;
-  $('prog').style.width = '0%';
-  const baudrate = Math.max(115200, Number($('flashBaud') && $('flashBaud').value) || 921600);
+  const baudrate = Number(($('flashBaud') && $('flashBaud').value) || 921600) || 921600;
   const eraseAll = !!($('flashEraseAll') && $('flashEraseAll').checked);
+  if ($('flashLogBox')) $('flashLogBox').open = true;
+  $('prog').style.width = '0%';
+  setFlashBusy(true);
   let transport = null;
   try {
-    appendFlashLog(`[web-serial] Старт: ${label}, baud=${baudrate}, eraseAll=${eraseAll}\n`);
+    appendFlashLog(`Старт прошивки: ${label} · baud ${baudrate}${eraseAll ? ' · ERASE ALL' : ''}`);
     $('flashState').textContent = 'Готовлюсь...';
     const { ESPLoader, Transport } = await import('https://unpkg.com/esptool-js@0.6.1/bundle.js');
     if (!port) await openPort(await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x303a }] }));
     $('flashState').textContent = 'Связываюсь с n1x...';
-    for (let t = 0; !cfg && t < 35; t++) await new Promise(r => setTimeout(r, 100));
+    for (let t = 0; !cfg && t < 60; t++) await new Promise(r => setTimeout(r, 100));
     if (cfg) {
-      appendFlashLog('[web-serial] Отправляю команду update...\n');
+      appendFlashLog('Отправляю команду update на экран...');
       await send('update');
       await new Promise(r => setTimeout(r, 600));
     }
     const p = await closePort();
     transport = new Transport(p, true);
     const term = {
-      clean() { if (logEl) logEl.textContent = ''; },
-      writeLine(d) { appendFlashLog(String(d) + '\n'); },
-      write(d) { appendFlashLog(String(d)); }
+      clean() {},
+      writeLine(s) { if (s && String(s).trim()) appendFlashLog(String(s).trim()); },
+      write(s) { if (s && String(s).trim()) appendFlashLog(String(s).trim()); }
     };
     const loader = new ESPLoader({ transport, baudrate, terminal: term });
-    $('flashState').textContent = 'Связываюсь с загрузчиком ESP32-S3...';
-    const chip = await loader.main();
-    if (chipEl && chip) chipEl.textContent = `Чип: ${chip}`;
-    const total = Math.max(1, parts.reduce((n, x) => n + x.data.length, 0));
+    $('flashState').textContent = 'Связываюсь с брелоком...';
+    const chipName = await loader.main();
+    appendFlashLog(`Подключено к чипу: ${chipName || 'ESP32-S3'}`);
+    const total = Math.max(1, fileArray.reduce((n, x) => n + x.data.length, 0));
     let done = 0, last = 0;
     await loader.writeFlash({
-      fileArray: parts,
-      flashMode: 'keep', flashFreq: 'keep', flashSize: 'keep',
-      eraseAll, compress: true,
-      reportProgress: (i, written) => {
+      fileArray,
+      flashMode: 'keep', flashFreq: 'keep', flashSize: 'keep', eraseAll, compress: true,
+      reportProgress: (i, written, size) => {
         if (written < last) done += last;
         last = written;
         const pct = Math.min(100, (done + written) / total * 100);
-        $('prog').style.width = pct + '%';
-        $('flashState').textContent = `Прошиваю (${Math.round(pct)}%)... не отключай кабель`;
-      },
+        $('prog').style.width = pct.toFixed(1) + '%';
+        $('flashState').textContent = `Прошиваю... ${Math.round(pct)}% (не отключай кабель)`;
+      }
     });
-    appendFlashLog('[web-serial] Перезагрузка устройства...\n');
+    appendFlashLog('Запись завершена, выполняю перезагрузку...');
     await transport.setDTR(false);
     await transport.setRTS(true);
     await new Promise(r => setTimeout(r, 150));
     await transport.setRTS(false);
     await transport.disconnect();
+    transport = null;
     $('prog').style.width = '100%';
-    $('flashState').textContent = 'Готово! n1x перезагружается. Через несколько секунд нажми «Подключить по кабелю».';
+    $('flashState').textContent = 'Готово! n1x перезагружается. Через несколько секунд нажми «Подключить по кабелю», чтобы настроить его.';
+    appendFlashLog('Готово! Чип перезагружен.');
     state('Не подключён', false);
   } catch (e) {
-    appendFlashLog(`[ошибка] ${e && e.message ? e.message : e}\n`);
-    $('flashState').textContent = 'Не получилось: ' + (e.message || e) + '. Загляни в «Не получается?» ниже.';
-    try { if (transport) await transport.disconnect(); } catch {}
+    const msg = (e && e.message) ? e.message : String(e);
+    appendFlashLog('ОШИБКА: ' + msg);
+    $('flashState').textContent = 'Не получилось: ' + msg + '. Загляни в «Не получается?» ниже.';
+    if (transport) { try { await transport.disconnect(); } catch {} }
   }
-  if (flashBtn) flashBtn.disabled = false;
-  if (customBtn) customBtn.disabled = !selectedCustomBin;
+  setFlashBusy(false);
 }
 $('flash').onclick = async () => {
   if (!fw) return;
   const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-  const parts = fw.parts.map(x => ({ data: b64(x.data), address: x.address }));
-  await runWebSerialFlash(parts, `заводская v${fw.version || '1.1.0'}`);
+  await runWebSerialFlash(
+    fw.parts.map(x => ({ data: b64(x.data), address: x.address })),
+    `заводская прошивка v${fw.version || '1.1.0'}`
+  );
 };
 if ($('flashCustomBtn')) {
   $('flashCustomBtn').onclick = async () => {
-    if (!selectedCustomBin) return;
-    const bytes = new Uint8Array(await selectedCustomBin.arrayBuffer());
-    const address = parseFlashAddr($('customBinAddr') && $('customBinAddr').value);
-    await runWebSerialFlash([{ data: bytes, address }], `${selectedCustomBin.name} @ 0x${address.toString(16)}`);
+    if (!customBinBytes) return;
+    const rawAddr = ($('customBinAddr') && $('customBinAddr').value || '0x0').trim();
+    const addr = /^0x/i.test(rawAddr) ? parseInt(rawAddr, 16) : parseInt(rawAddr, 10);
+    if (!Number.isFinite(addr) || addr < 0) {
+      $('flashState').textContent = 'Неверный адрес записи. Используй 0x0 или 0x10000.';
+      return;
+    }
+    await runWebSerialFlash(
+      [{ data: customBinBytes, address: addr }],
+      `${customBinName} @ 0x${addr.toString(16)}`
+    );
   };
 }
 
