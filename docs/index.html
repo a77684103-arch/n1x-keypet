@@ -28,7 +28,7 @@ a{color:var(--acc)}
 .brand{display:flex;align-items:baseline;gap:10px}
 .brand h1{font:600 28px/1 var(--mono);margin:0;letter-spacing:-.5px}
 .brand span{font:500 12px var(--mono);color:var(--dim);text-transform:uppercase;letter-spacing:.08em}
-.device{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px;display:flex;flex-direction:column;align-items:center;gap:14px}
+.device{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px;display:flex;flex-direction:column;align-items:center;gap:14px}
 .screen{position:relative;overflow:hidden;width:180px;aspect-ratio:1;border-radius:50%;background:#000;border:6px solid #1f1f22;box-shadow:0 0 0 1px var(--line),0 20px 40px -20px #000;display:grid;place-items:center;cursor:pointer}
 .screen .eye-fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
 .eyes{position:relative;z-index:2;display:flex;gap:22px;will-change:transform}
@@ -69,7 +69,7 @@ main{min-width:0}
 .head p{margin:4px 0 0;color:var(--dim);max-width:60ch}
 .cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .wide{grid-column:1/-1}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.card{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:12px;min-width:0}
 .card h3{font:600 12px/1 var(--mono);margin:0;color:var(--dim);text-transform:uppercase;letter-spacing:.1em}
 .card h3 b{color:var(--acc);font-weight:600}
 .muted{color:var(--dim);font-size:14px;margin:0}
@@ -154,6 +154,68 @@ details p{margin:8px 0 0}
 }
 @media (max-width:520px){.fields,.flashbox{grid-template-columns:1fr}.badge{grid-template-columns:1fr;justify-items:center}.badge>div{width:100%}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+/* ---- Seasonal overlay & Progress / Mic / Achievements ---- */
+#seasonCanvas{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:9999}
+.tile-season-cap{position:absolute;left:8px;right:8px;top:-22px;height:28px;pointer-events:none;z-index:4}
+.season-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}
+.season-bar button{min-height:34px;padding:6px 11px;font-size:13px;border-radius:10px;background:var(--raised);border:1px solid var(--line);color:var(--dim);cursor:pointer;transition:border-color .15s,color .15s,background-color .15s}
+.season-bar button:hover{border-color:var(--dim);color:var(--text)}
+.season-bar button.on{border-color:var(--acc);color:var(--acc-fg);background:var(--acc);font-weight:600}
+.season-bar .season-clear{margin-left:auto;color:var(--text)}
+.season-meta{font:500 12.5px var(--mono);color:var(--dim);margin-top:8px}
+.season-chip-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;margin-bottom:16px;background:var(--panel);border:1px solid var(--line);border-radius:16px}
+.season-chip-row .lbl{font:500 12px var(--mono);color:var(--dim);text-transform:uppercase;letter-spacing:.06em;margin-right:6px}
+.xp-top{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.xp-lvl{font:600 28px/1 var(--mono);color:var(--text)}
+.xp-rank{font:600 13px var(--mono);color:var(--acc);text-transform:uppercase;letter-spacing:.06em}
+.xp-bar{width:100%;height:12px;border-radius:999px;background:#09090b;border:1px solid var(--line);overflow:hidden;margin:10px 0 8px}
+.xp-bar i{display:block;height:100%;width:0%;background:linear-gradient(90deg,var(--acc),color-mix(in srgb,var(--acc) 65%,#ffd84a));border-radius:999px;transition:width .35s cubic-bezier(.2,.8,.2,1)}
+.stat-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:10px;margin-top:10px}
+.stat-box{background:#0c0c0e;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.stat-box b{display:block;font:600 20px/1.15 var(--mono);color:var(--text);font-variant-numeric:tabular-nums}
+.stat-box span{font-size:12px;color:var(--dim)}
+.mic-ctrl{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:10px}
+.mic-btn.on{background:var(--good)!important;border-color:var(--good)!important;color:#05190a!important;font-weight:600}
+.beat-dot{width:12px;height:12px;border-radius:50%;background:var(--line);transition:transform .08s,background-color .08s,box-shadow .08s;flex:none}
+.beat-dot.hit{background:var(--acc);transform:scale(1.45);box-shadow:0 0 14px var(--acc)}
+.eq-bars{display:grid;grid-template-columns:repeat(16,1fr);gap:5px;align-items:end;height:68px;padding:10px;border-radius:12px;background:#0a0a0c;border:1px solid var(--line)}
+.eq-bars i{display:block;height:8%;border-radius:4px 4px 2px 2px;background:linear-gradient(180deg,#ffd84a,var(--acc));transition:height .06s linear;opacity:.85}
+.screen.pip-dancing{box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 75%,transparent),0 0 28px -4px var(--acc)!important}
+.ach-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(196px,1fr));gap:10px}
+.ach{display:flex;gap:10px;align-items:flex-start;padding:11px 12px;border-radius:13px;background:#0d0d10;border:1px solid var(--line);opacity:.56;transition:opacity .2s,border-color .2s}
+.ach.unlocked{opacity:1;border-color:color-mix(in srgb,var(--acc) 55%,var(--line));background:linear-gradient(135deg,color-mix(in srgb,var(--acc) 10%,#111113),#0e0e11)}
+.ach .ico{width:34px;height:34px;border-radius:10px;background:#19191d;display:grid;place-items:center;font-size:18px;flex:none}
+.ach.unlocked .ico{background:color-mix(in srgb,var(--acc) 22%,#1c1c20)}
+.ach b{display:block;font-size:13.5px;line-height:1.25;color:var(--text)}
+.ach small{display:block;font-size:12px;line-height:1.3;color:var(--dim);margin-top:2px}
+.ach .when{font:500 10.5px var(--mono);color:var(--good);margin-top:4px}
+.rec-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.rec-item{padding:11px 12px;border-radius:12px;background:#0d0d10;border:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
+.rec-item span{font-size:12.5px;color:var(--dim)}
+.rec-item b{font:600 22px/1.1 var(--mono);color:var(--text);font-variant-numeric:tabular-nums}
+.top5-wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:12px}
+.top5-box{background:#0b0b0e;border:1px solid var(--line);border-radius:13px;padding:12px}
+.top5-box h4{margin:0 0 8px;font:600 13px var(--mono);color:var(--acc);text-transform:uppercase;letter-spacing:.05em}
+.top5-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 8px;border-radius:8px;font-size:13.5px;font-variant-numeric:tabular-nums}
+.top5-row:nth-child(even){background:rgba(255,255,255,.03)}
+.top5-row .rk{font:600 12.5px var(--mono);width:26px;color:var(--dim)}
+.top5-row .rk1{color:#ffd84a}.top5-row .rk2{color:#dce4f0}.top5-row .rk3{color:#f09a56}
+.top5-row .sc{font:600 14px var(--mono);color:var(--text)}
+.top5-row .dt{font:500 11.5px var(--mono);color:var(--dim);margin-left:auto}
+.hist-bars{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;align-items:end;height:112px;padding:12px 10px 8px;background:#0a0a0c;border:1px solid var(--line);border-radius:13px;margin-top:10px}
+.hist-col{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px;height:100%}
+.hist-col .bar{width:100%;max-width:34px;min-height:4px;border-radius:6px 6px 2px 2px;background:var(--line);transition:height .25s ease}
+.hist-col.today .bar{background:var(--acc)}
+.hist-col.active .bar{background:color-mix(in srgb,var(--acc) 70%,#34c759)}
+.hist-col .val{font:600 11px var(--mono);color:var(--text);font-variant-numeric:tabular-nums}
+.hist-col .lbl{font:500 10.5px var(--mono);color:var(--dim);text-transform:uppercase}
+.pip-toasts{position:fixed;right:18px;bottom:18px;display:flex;flex-direction:column;gap:8px;z-index:10000;pointer-events:none}
+.pip-toast{display:flex;align-items:center;gap:10px;padding:11px 14px;border-radius:13px;background:#141418;border:1px solid var(--acc);box-shadow:0 14px 32px -10px rgba(0,0,0,.85);color:var(--text);font-size:13.5px;transform:translateY(10px);opacity:0;transition:transform .24s ease,opacity .24s ease}
+.pip-toast.show{transform:translateY(0);opacity:1}
+.pip-toast .ti{font-size:20px}
+.pip-toast b{display:block;font-size:13.5px;color:#fff}
+.pip-toast small{display:block;font-size:12px;color:var(--dim)}
 </style>
 </head>
 <body>
@@ -177,6 +239,7 @@ details p{margin:8px 0 0}
 
     <nav id="tabs">
       <button data-tab="settings" class="on">Настройки</button>
+      <button data-tab="progress">Прогресс</button>
       <button data-tab="sim">3D-симулятор</button>
       <button data-tab="flash">Прошить / обновить</button>
       <button data-tab="dev">Для разработчиков</button>
@@ -506,6 +569,82 @@ details p{margin:8px 0 0}
             <button type="button" id="exportBackup">Экспортировать настройки (JSON)</button>
             <span class="saved" id="exportedBackup">Файл скачан</span>
           </div>
+        </div>
+      </div>
+
+      <div class="season-chip-row" style="margin-top:16px;margin-bottom:0" aria-label="Сезонное оформление">
+        <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px">
+          <span class="lbl">Сезон:</span>
+          <div class="season-bar" data-season-bar style="margin-top:0"></div>
+        </div>
+        <button type="button" class="preset-btn season-clear-btn">Сбросить</button>
+      </div>
+    </section>
+
+    <section data-tab="progress" hidden>
+      <div class="head"><div>
+        <h2>Прогресс, звук и рекорды</h2>
+        <p>Уровень питомца, достижения, реакция на живой звук с микрофона, сезонное оформление, витрина рекордов и история дня.</p>
+      </div></div>
+
+      <div class="cards">
+        <div class="card">
+          <h3>Уровень питомца и серия дней</h3>
+          <div class="xp-top">
+            <span class="xp-lvl" id="xpLvlTxt">Уровень 1</span>
+            <span class="xp-rank" id="xpRankTxt">Малыш n1x</span>
+          </div>
+          <div class="xp-bar"><i id="xpBarFill"></i></div>
+          <div class="muted" id="xpSubTxt" style="font-size:13px">0 / 100 XP до следующего уровня</div>
+          <div class="stat-row">
+            <div class="stat-box"><b id="statStreak">1 дн.</b><span>Серия подряд</span></div>
+            <div class="stat-box"><b id="statTotalXp">0</b><span>Всего XP</span></div>
+            <div class="stat-box"><b id="statAchCount">0 / 12</b><span>Достижений</span></div>
+            <div class="stat-box"><b id="statScraped">0</b><span>Счищено</span></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Сезонное оформление</h3>
+          <p class="muted" style="margin:0 0 6px;font-size:13.5px">Автоматически меняется по времени года. Снег, лепестки сакуры и осенние листья падают на верхушки плиток — проведи мышкой, чтобы соскрести их!</p>
+          <div class="season-bar" data-season-bar></div>
+          <div class="row" style="margin-top:10px;justify-content:space-between;align-items:center;gap:8px">
+            <span class="season-meta" id="seasonStatusTxt" style="margin-top:0"></span>
+            <button type="button" class="preset-btn season-clear-btn">Сбросить сугробы</button>
+          </div>
+        </div>
+
+        <div class="card wide">
+          <h3>Реакция на звук и ритм</h3>
+          <p class="muted" style="margin:0 0 10px;font-size:13.5px">Настоящий анализ микрофона через Web Audio API: питомец на панели и в 3D-симуляторе подпрыгивает и качается в такт музыке или голосу.</p>
+          <div class="mic-ctrl">
+            <button type="button" id="micToggleBtn" class="mic-btn">Включить микрофон</button>
+            <span class="beat-dot" id="micBeatDot" title="Индикатор бита"></span>
+            <span class="muted" id="micStatusTxt" style="font-size:13px">Микрофон выключен</span>
+            <div style="margin-left:auto;display:flex;align-items:center;gap:8px;min-width:180px">
+              <label for="micSens" style="margin:0;font-size:12.5px;color:var(--dim);white-space:nowrap">Чувств.:</label>
+              <input type="range" id="micSens" min="0.5" max="2.5" step="0.1" value="1.2" style="width:110px">
+              <output id="micSensOut" style="font:500 12px var(--mono);color:var(--dim);width:32px">1.2×</output>
+            </div>
+          </div>
+          <div class="eq-bars" id="micEqBars" aria-label="Спектр звука"></div>
+        </div>
+
+        <div class="card wide">
+          <h3>Витрина рекордов</h3>
+          <div class="rec-grid" id="recordsGrid"></div>
+          <div class="top5-wrap" id="top5Wrap"></div>
+        </div>
+
+        <div class="card wide">
+          <h3>Достижения</h3>
+          <div class="ach-grid" id="achGrid"></div>
+        </div>
+
+        <div class="card wide">
+          <h3>История дня и активность за 7 дней</h3>
+          <div class="stat-row" id="todayStatsRow"></div>
+          <div class="hist-bars" id="histBars" aria-label="График активности за 7 дней"></div>
         </div>
       </div>
     </section>
@@ -7228,6 +7367,8 @@ addEventListener('message', e => {
     if (d.mood != null && typeof handlePipMoodForEyes === 'function') handlePipMoodForEyes(d.mood);
   } else if (d.type === 'pip-sim-mood' && typeof handlePipMoodForEyes === 'function') {
     handlePipMoodForEyes(d.mood);
+  } else if (d.type === 'pip-game-event' && typeof window._pipRecordGameEvent === 'function') {
+    window._pipRecordGameEvent(d);
   }
 });
 addEventListener('storage', e => {
@@ -7306,6 +7447,8 @@ $('tabs').onclick = e => {
       syncBadgeToSim(false);
       syncAllOsSettingsToSim(false);
     }
+  } else if (t === 'progress' && typeof window._pipRenderProgressTab === 'function') {
+    window._pipRenderProgressTab();
   }
 };
 $('openDebug').onclick = async () => { await closePort(); state('Отладка открыта в новой вкладке', false); window.open('debug.html', '_blank'); };
@@ -7813,6 +7956,974 @@ if (pipScreenEl) {
 if ($('mood')) {
   new MutationObserver(() => handlePipMoodForEyes($('mood').textContent)).observe($('mood'), { childList: true, characterData: true, subtree: true });
 }
+</script>
+
+<canvas id="seasonCanvas" aria-hidden="true"></canvas>
+<div class="pip-toasts" id="pipToasts" aria-live="polite"></div>
+
+<script>
+(() => {
+  'use strict';
+  const LS = {
+    xp: 'keypet.xp',
+    streak: 'keypet.streak',
+    dayLog: 'keypet.dayLog',
+    ach: 'keypet.achUnlocked',
+    season: 'keypet.season',
+    scraped: 'keypet.seasonScraped',
+    gamesPlayed: 'keypet.gamesPlayed',
+    pets: 'keypet.totalPets',
+    micSec: 'keypet.micDanceSec',
+  };
+
+  function safeGet(k, fallback = null) {
+    try { const v = localStorage.getItem(k); return v == null ? fallback : v; } catch { return fallback; }
+  }
+  function safeSet(k, v) {
+    try { localStorage.setItem(k, String(v)); } catch {}
+  }
+  function safeJson(k, fb) {
+    try { const v = JSON.parse(safeGet(k, '')); return v && typeof v === 'object' ? v : fb; } catch { return fb; }
+  }
+  function escHtml(s) {
+    return String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  }
+  function dayKey(d = new Date()) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+  function shortDate(d = new Date()) {
+    return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}`;
+  }
+
+  /* ===================== 1. TOASTS ===================== */
+  function showToast(icon, title, sub) {
+    const host = document.getElementById('pipToasts');
+    if (!host) return;
+    const el = document.createElement('div');
+    el.className = 'pip-toast';
+    el.innerHTML = `<span class="ti">${escHtml(icon)}</span><div><b>${escHtml(title)}</b><small>${escHtml(sub)}</small></div>`;
+    host.appendChild(el);
+    requestAnimationFrame(() => el.classList.add('show'));
+    setTimeout(() => {
+      el.classList.remove('show');
+      setTimeout(() => el.remove(), 260);
+    }, 3600);
+  }
+
+  /* ===================== 2. XP, LEVELS, STREAK, DAY LOG, ACHIEVEMENTS ===================== */
+  const RANKS = [
+    [1, 'Малыш n1x'],
+    [3, 'Любопытный питомец'],
+    [5, 'Ловкий напарник'],
+    [8, 'Звезда аркад'],
+    [12, 'Неоновый чемпион'],
+    [18, 'Легенда n1x'],
+  ];
+  function xpToLevel(xp) {
+    let lvl = 1, need = 100, rem = Math.max(0, Math.floor(xp));
+    while (rem >= need) {
+      rem -= need;
+      lvl++;
+      need = Math.round(100 + (lvl - 1) * 45);
+    }
+    let rank = RANKS[0][1];
+    for (const [minL, title] of RANKS) if (lvl >= minL) rank = title;
+    return { lvl, rem, need, rank, total: Math.max(0, Math.floor(xp)) };
+  }
+
+  const ACHIEVEMENTS = [
+    { id: 'first_pet', ico: '👋', name: 'Первое знакомство', desc: 'Погладь питомца (клик по экрану)', check: s => s.pets >= 1 },
+    { id: 'pet_20', ico: '💖', name: 'Ласковый хозяин', desc: '20 нажатий на экран питомца', check: s => s.pets >= 20 },
+    { id: 'first_game', ico: '🎮', name: 'Первый старт', desc: 'Сыграй партию в любую ретро-игру', check: s => s.games >= 1 },
+    { id: 'arcade_500', ico: '🚀', name: 'Звёздный ас', desc: 'Набери 500+ очков в «Звёздном стрелке»', check: s => s.hi.retroarc >= 500 },
+    { id: 'snake_100', ico: '🐍', name: 'Мастер кольца', desc: 'Набери 100+ очков в «Круговой змейке»', check: s => s.hi.ringsnake >= 100 },
+    { id: 'multi_gamer', ico: '🏆', name: 'Коллекционер игр', desc: 'Поставь рекорды в 4+ разных играх', check: s => s.playedTypes >= 4 },
+    { id: 'mic_dance', ico: '🎵', name: 'Поймал ритм', desc: 'Танцуй под живой звук 15+ секунд', check: s => s.micSec >= 15 },
+    { id: 'scraper_50', ico: '🧹', name: 'Чистые плитки', desc: 'Соскреби 50 снежинок, лепестков или листьев', check: s => s.scraped >= 50 },
+    { id: 'scraper_250', ico: '✨', name: 'Мастер уборки', desc: 'Соскреби 250 частиц с плиток', check: s => s.scraped >= 250 },
+    { id: 'lvl_5', ico: '⭐', name: 'Пятый уровень', desc: 'Прокачай питомца до 5 уровня', check: s => s.lvl >= 5 },
+    { id: 'streak_3', ico: '🔥', name: 'Три дня подряд', desc: 'Заходи к питомцу 3 дня подряд', check: s => s.streak >= 3 },
+    { id: 'steps_1000', ico: '👟', name: 'Прогулка дня', desc: 'Пройди 1000+ шагов (в брелоке или симуляторе)', check: s => s.steps >= 1000 },
+  ];
+
+  let progXp = Math.max(0, +(safeGet(LS.xp, '0') || 0) || 0);
+  let totalPets = Math.max(0, +(safeGet(LS.pets, '0') || 0) || 0);
+  let totalGames = Math.max(0, +(safeGet(LS.gamesPlayed, '0') || 0) || 0);
+  let totalScraped = Math.max(0, +(safeGet(LS.scraped, '0') || 0) || 0);
+  let totalMicSec = Math.max(0, +(safeGet(LS.micSec, '0') || 0) || 0);
+  let achUnlocked = safeJson(LS.ach, {});
+  let dayLog = safeJson(LS.dayLog, {});
+
+  function updateStreak() {
+    const today = dayKey();
+    const stObj = safeJson(LS.streak, { count: 1, last: today });
+    if (stObj.last !== today) {
+      const y = new Date();
+      y.setDate(y.getDate() - 1);
+      if (stObj.last === dayKey(y)) stObj.count = (Number(stObj.count) || 0) + 1;
+      else stObj.count = 1;
+      stObj.last = today;
+      safeSet(LS.streak, JSON.stringify(stObj));
+    }
+    return Math.max(1, Number(stObj.count) || 1);
+  }
+  const streakDays = updateStreak();
+
+  function getTodayEntry() {
+    const k = dayKey();
+    if (!dayLog[k] || typeof dayLog[k] !== 'object') {
+      dayLog[k] = { xp: 0, pets: 0, games: 0, scraped: 0, micSec: 0, steps: 0 };
+    }
+    return dayLog[k];
+  }
+  function saveDayLog() {
+    const keys = Object.keys(dayLog).sort().slice(-14);
+    const trimmed = {};
+    for (const k of keys) trimmed[k] = dayLog[k];
+    dayLog = trimmed;
+    safeSet(LS.dayLog, JSON.stringify(dayLog));
+  }
+
+  function readAllHighScores() {
+    const numKey = k => Math.max(0, Number(safeGet(k, '0')) || 0);
+    return {
+      retroarc: numKey('keypet.retroarcHi'),
+      ringsnake: numKey('keypet.ringsnakeHi'),
+      orbit: numKey('keypet.orbitHi'),
+      blocks: numKey('keypet.blocksHi'),
+      arrows: Math.max(0, numKey('keypet.arrowsHi') > 1 ? numKey('keypet.arrowsHi') : (safeGet('keypet.arrowsHi') ? numKey('keypet.arrowsHi') : 0)),
+      dino: numKey('keypet.dinoHi'),
+      flappy: numKey('keypet.flappyHi'),
+      g2048: numKey('keypet.g2048Hi'),
+      mines: numKey('keypet.minesBest'),
+    };
+  }
+
+  function checkAchievements(silent = false) {
+    const hi = readAllHighScores();
+    const playedTypes = Object.values(hi).filter(v => v > 0).length;
+    const stepsNow = Math.max(0, Number(safeGet('keypet.simSteps', '0')) || 0);
+    const lvlInfo = xpToLevel(progXp);
+    const snap = {
+      pets: totalPets,
+      games: totalGames,
+      scraped: totalScraped,
+      micSec: totalMicSec,
+      streak: streakDays,
+      steps: stepsNow,
+      lvl: lvlInfo.lvl,
+      hi,
+      playedTypes,
+    };
+    let changed = false;
+    for (const a of ACHIEVEMENTS) {
+      if (!achUnlocked[a.id] && a.check(snap)) {
+        achUnlocked[a.id] = shortDate();
+        changed = true;
+        if (!silent) showToast(a.ico, `Достижение: ${a.name}`, a.desc);
+      }
+    }
+    if (changed) safeSet(LS.ach, JSON.stringify(achUnlocked));
+  }
+
+  let scrapeXpBuf = 0;
+  function addProgress(kind, amount = 1, xpGain = 0) {
+    const t = getTodayEntry();
+    if (kind === 'pet') { totalPets += amount; t.pets += amount; safeSet(LS.pets, totalPets); }
+    else if (kind === 'game') { totalGames += amount; t.games += amount; safeSet(LS.gamesPlayed, totalGames); }
+    else if (kind === 'scrape') { totalScraped += amount; t.scraped += amount; safeSet(LS.scraped, totalScraped); }
+    else if (kind === 'mic') { totalMicSec += amount; t.micSec += amount; safeSet(LS.micSec, Math.floor(totalMicSec)); }
+
+    if (xpGain > 0) {
+      const prevLvl = xpToLevel(progXp).lvl;
+      progXp += xpGain;
+      t.xp += xpGain;
+      safeSet(LS.xp, Math.floor(progXp));
+      const newLvl = xpToLevel(progXp).lvl;
+      if (newLvl > prevLvl) {
+        const info = xpToLevel(progXp);
+        showToast('🎉', `Новый уровень: ${newLvl}!`, `Звание: ${info.rank}`);
+      }
+    }
+    saveDayLog();
+    checkAchievements(false);
+    if (!document.querySelector('section[data-tab="progress"]')?.hidden) {
+      renderProgressTab();
+    }
+  }
+
+  function recordGameEvent(d) {
+    const sc = Math.max(0, Math.round(Number(d.score) || 0));
+    const isHi = !!d.isHi;
+    const xp = Math.min(80, 12 + Math.floor(sc / 20) + (isHi ? 25 : 0));
+    addProgress('game', 1, xp);
+    if (isHi && sc > 0) {
+      const name = d.game === 'ringsnake' ? 'Круговая змейка' : d.game === 'retroarc' ? 'Звёздный стрелок' : 'Игра';
+      showToast('🏅', `Новый рекорд: ${name}`, `Счёт: ${sc} · +${xp} XP`);
+    }
+  }
+  window._pipRecordGameEvent = recordGameEvent;
+
+  // Hook petting clicks on sidebar #pipScreen
+  const sideScr = document.getElementById('pipScreen');
+  if (sideScr) {
+    sideScr.addEventListener('click', () => addProgress('pet', 1, 4));
+  }
+
+  // Listen to cross-tab / iframe storage updates for high scores
+  addEventListener('storage', e => {
+    if (!e.key) return;
+    if (/^keypet\.(retroarc|ringsnake|orbit|blocks|arrows|dino|flappy|g2048|mines|simSteps)/.test(e.key)) {
+      checkAchievements(false);
+      if (!document.querySelector('section[data-tab="progress"]')?.hidden) renderProgressTab();
+    }
+  });
+
+  function renderTop5Box(title, storageKey, metaPrefix) {
+    let list = [];
+    try {
+      const raw = JSON.parse(safeGet(storageKey, '[]') || '[]');
+      if (Array.isArray(raw)) list = raw.slice(0, 5);
+    } catch {}
+    const rows = [0, 1, 2, 3, 4].map(i => {
+      const e = list[i];
+      const rkCls = i < 3 ? `rk rk${i + 1}` : 'rk';
+      if (!e) return `<div class="top5-row"><span class="${rkCls}">#${i + 1}</span><span class="sc" style="color:var(--dim)">—</span><span class="dt"></span></div>`;
+      const meta = metaPrefix === 'wave' ? `В${e.wave || 1}` : `Д${e.len || 3}`;
+      return `<div class="top5-row"><span class="${rkCls}">#${i + 1}</span><span class="sc">${escHtml(e.score)}</span><span class="dt">${escHtml(meta)} · ${escHtml(e.date || '—')}</span></div>`;
+    }).join('');
+    return `<div class="top5-box"><h4>${escHtml(title)}</h4>${rows}</div>`;
+  }
+
+  function renderProgressTab() {
+    const info = xpToLevel(progXp);
+    const pct = Math.min(100, Math.round((info.rem / Math.max(1, info.need)) * 100));
+    const elLvl = document.getElementById('xpLvlTxt');
+    if (elLvl) elLvl.textContent = `Уровень ${info.lvl}`;
+    const elRank = document.getElementById('xpRankTxt');
+    if (elRank) elRank.textContent = info.rank;
+    const elBar = document.getElementById('xpBarFill');
+    if (elBar) elBar.style.width = `${pct}%`;
+    const elSub = document.getElementById('xpSubTxt');
+    if (elSub) elSub.textContent = `${info.rem} / ${info.need} XP до следующего уровня`;
+    const elStreak = document.getElementById('statStreak');
+    if (elStreak) elStreak.textContent = `${streakDays} дн.`;
+    const elTot = document.getElementById('statTotalXp');
+    if (elTot) elTot.textContent = String(info.total);
+    const unlCount = ACHIEVEMENTS.filter(a => !!achUnlocked[a.id]).length;
+    const elAch = document.getElementById('statAchCount');
+    if (elAch) elAch.textContent = `${unlCount} / ${ACHIEVEMENTS.length}`;
+    const elScr = document.getElementById('statScraped');
+    if (elScr) elScr.textContent = String(totalScraped);
+
+    // Records showcase
+    const hi = readAllHighScores();
+    const recDefs = [
+      ['Звёздный стрелок', hi.retroarc, ''],
+      ['Круговая змейка', hi.ringsnake, ''],
+      ['Orbit Арканоид', hi.orbit, ''],
+      ['Блок Бласт', hi.blocks, ''],
+      ['Стрелки (ур.)', hi.arrows, ''],
+      ['Динозаврик', hi.dino, ''],
+      ['Flappy Bird', hi.flappy, ''],
+      ['2048', hi.g2048, ''],
+      ['Сапёр (лучшее)', hi.mines, ' с'],
+    ];
+    const recGrid = document.getElementById('recordsGrid');
+    if (recGrid) {
+      recGrid.innerHTML = recDefs.map(([name, val, sfx]) =>
+        `<div class="rec-item"><span>${escHtml(name)}</span><b>${val > 0 ? escHtml(val + sfx) : '—'}</b></div>`
+      ).join('');
+    }
+    const top5Wrap = document.getElementById('top5Wrap');
+    if (top5Wrap) {
+      top5Wrap.innerHTML =
+        renderTop5Box('Звёздный стрелок · ТОП-5', 'keypet.retroarcBoard', 'wave') +
+        renderTop5Box('Круговая змейка · ТОП-5', 'keypet.ringsnakeBoard', 'len');
+    }
+
+    // Achievements
+    const achGrid = document.getElementById('achGrid');
+    if (achGrid) {
+      achGrid.innerHTML = ACHIEVEMENTS.map(a => {
+        const dt = achUnlocked[a.id];
+        return `<div class="ach ${dt ? 'unlocked' : ''}">
+          <div class="ico">${escHtml(a.ico)}</div>
+          <div><b>${escHtml(a.name)}</b><small>${escHtml(a.desc)}</small>${dt ? `<div class="when">Открыто ${escHtml(dt)}</div>` : ''}</div>
+        </div>`;
+      }).join('');
+    }
+
+    // Today's summary & 7-day rolling chart
+    const today = getTodayEntry();
+    const stepsNow = Math.max(0, Number(safeGet('keypet.simSteps', '0')) || 0);
+    const todayRow = document.getElementById('todayStatsRow');
+    if (todayRow) {
+      todayRow.innerHTML = [
+        ['XP сегодня', `+${Math.floor(today.xp || 0)}`],
+        ['Поглаживаний', today.pets || 0],
+        ['Сыграно игр', today.games || 0],
+        ['Счищено частиц', today.scraped || 0],
+        ['Танцы под звук', `${Math.floor(today.micSec || 0)} с`],
+        ['Шаги', stepsNow],
+      ].map(([lbl, val]) => `<div class="stat-box"><b>${escHtml(val)}</b><span>${escHtml(lbl)}</span></div>`).join('');
+    }
+
+    const histBars = document.getElementById('histBars');
+    if (histBars) {
+      const days = [];
+      const wk = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date();
+        d.setDate(d.getDate() - i);
+        const k = dayKey(d);
+        const val = Math.floor((dayLog[k] && dayLog[k].xp) || 0);
+        days.push({ k, lbl: wk[d.getDay()], val, isToday: i === 0 });
+      }
+      const maxV = Math.max(20, ...days.map(x => x.val));
+      histBars.innerHTML = days.map(x => {
+        const h = x.val > 0 ? Math.max(12, Math.round((x.val / maxV) * 100)) : 6;
+        const cls = x.isToday ? 'hist-col today' : (x.val > 0 ? 'hist-col active' : 'hist-col');
+        return `<div class="${cls}"><span class="val">${x.val || ''}</span><div class="bar" style="height:${h}%"></div><span class="lbl">${escHtml(x.lbl)}</span></div>`;
+      }).join('');
+    }
+  }
+  window._pipRenderProgressTab = renderProgressTab;
+
+  /* ===================== 3. REAL MICROPHONE BEAT REACTIVITY ===================== */
+  const eqWrap = document.getElementById('micEqBars');
+  const eqBars = [];
+  if (eqWrap) {
+    for (let i = 0; i < 16; i++) {
+      const bar = document.createElement('i');
+      eqWrap.appendChild(bar);
+      eqBars.push(bar);
+    }
+  }
+  let micAudioCtx = null;
+  let micAnalyser = null;
+  let micStream = null;
+  let micData = null;
+  let micRaf = 0;
+  let micRunning = false;
+  let micSens = 1.2;
+  let micBassAvg = 0.08;
+  let micLastBeatAt = 0;
+  let micDanceAccum = 0;
+  let micLastFrameAt = 0;
+  let micBeatDir = 1;
+  let micSimLastSend = 0;
+
+  const micBtn = document.getElementById('micToggleBtn');
+  const micStatus = document.getElementById('micStatusTxt');
+  const micDot = document.getElementById('micBeatDot');
+  const micSensInp = document.getElementById('micSens');
+  const micSensOut = document.getElementById('micSensOut');
+  if (micSensInp) {
+    micSensInp.addEventListener('input', () => {
+      micSens = Number(micSensInp.value) || 1.2;
+      if (micSensOut) micSensOut.textContent = `${micSens.toFixed(1)}×`;
+    });
+  }
+
+  function stopMic() {
+    micRunning = false;
+    if (micRaf) { cancelAnimationFrame(micRaf); micRaf = 0; }
+    if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+    if (micAudioCtx) { try { micAudioCtx.close(); } catch {} micAudioCtx = null; }
+    micAnalyser = null;
+    micData = null;
+    if (micBtn) { micBtn.classList.remove('on'); micBtn.textContent = 'Включить микрофон'; }
+    if (micStatus) micStatus.textContent = 'Микрофон выключен';
+    if (micDot) micDot.classList.remove('hit');
+    for (const b of eqBars) b.style.height = '8%';
+    if (sideScr) { sideScr.style.transform = ''; sideScr.classList.remove('pip-dancing'); }
+    if (typeof postToSim === 'function') postToSim({ type: 'pip-beat', level: 0, beat: false });
+  }
+
+  function tickMic(now) {
+    if (!micRunning || !micAnalyser || !micData) return;
+    micRaf = requestAnimationFrame(tickMic);
+    const dt = micLastFrameAt ? Math.min(0.1, (now - micLastFrameAt) / 1000) : 0.016;
+    micLastFrameAt = now;
+
+    micAnalyser.getByteFrequencyData(micData);
+    // Bass energy (first 6 bins ~ 0-500 Hz)
+    let bassSum = 0;
+    for (let i = 0; i < 6; i++) bassSum += micData[i] / 255;
+    const bass = bassSum / 6;
+    let totalSum = 0;
+    for (let i = 0; i < 32; i++) totalSum += micData[i] / 255;
+    const level = Math.min(1, (totalSum / 32) * micSens * 1.45);
+
+    micBassAvg = micBassAvg * 0.92 + bass * 0.08;
+    const thresh = Math.max(0.16, micBassAvg * (1.38 / Math.max(0.6, micSens * 0.85)));
+    const isBeat = bass > thresh && (now - micLastBeatAt) > 210;
+    if (isBeat) {
+      micLastBeatAt = now;
+      micBeatDir = -micBeatDir;
+      if (micDot) {
+        micDot.classList.add('hit');
+        setTimeout(() => micDot.classList.remove('hit'), 110);
+      }
+    }
+
+    // Equalizer bars
+    if (eqBars.length) {
+      for (let i = 0; i < eqBars.length; i++) {
+        const idx = Math.min(micData.length - 1, Math.floor(i * 2.1));
+        const h = Math.max(8, Math.min(100, Math.round((micData[idx] / 255) * 100 * micSens)));
+        eqBars[i].style.height = `${h}%`;
+      }
+    }
+
+    // Dance sidebar pet screen
+    const pulse = Math.max(0, 1 - (now - micLastBeatAt) / 220);
+    if (sideScr) {
+      const sc = 1 + pulse * 0.055 + level * 0.03;
+      const dy = -(pulse * 7 + level * 3);
+      const rot = micBeatDir * pulse * 3.5;
+      sideScr.style.transform = `translateY(${dy.toFixed(1)}px) rotate(${rot.toFixed(2)}deg) scale(${sc.toFixed(3)})`;
+      sideScr.classList.toggle('pip-dancing', level > 0.14 || pulse > 0.25);
+    }
+
+    // Broadcast to 3D simulator at ~20Hz or instantly on beat
+    if (typeof postToSim === 'function' && (isBeat || now - micSimLastSend > 50)) {
+      micSimLastSend = now;
+      postToSim({ type: 'pip-beat', level, beat: isBeat });
+    }
+
+    // Track real dance time for XP & achievement
+    if (level > 0.16) {
+      micDanceAccum += dt;
+      if (micDanceAccum >= 5) {
+        addProgress('mic', Math.floor(micDanceAccum), 3);
+        micDanceAccum -= Math.floor(micDanceAccum);
+      }
+    }
+  }
+
+  async function startMic() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      if (micStatus) micStatus.textContent = 'Браузер не поддерживает доступ к микрофону';
+      return;
+    }
+    try {
+      micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      const AC = window.AudioContext || window.webkitAudioContext;
+      micAudioCtx = new AC();
+      const src = micAudioCtx.createMediaStreamSource(micStream);
+      micAnalyser = micAudioCtx.createAnalyser();
+      micAnalyser.fftSize = 128;
+      micAnalyser.smoothingTimeConstant = 0.72;
+      src.connect(micAnalyser);
+      micData = new Uint8Array(micAnalyser.frequencyBinCount);
+      micRunning = true;
+      micLastFrameAt = performance.now();
+      if (micBtn) { micBtn.classList.add('on'); micBtn.textContent = 'Выключить микрофон'; }
+      if (micStatus) micStatus.textContent = 'Слушаю звук — включи музыку!';
+      tickMic(performance.now());
+    } catch (err) {
+      stopMic();
+      if (micStatus) micStatus.textContent = 'Нет доступа к микрофону — разреши его в браузере';
+    }
+  }
+  if (micBtn) {
+    micBtn.addEventListener('click', () => micRunning ? stopMic() : startMic());
+  }
+
+  /* ===================== 4. SEASONAL FALLING & SCRAPEABLE TILE-TOP ENGINE ===================== */
+  const SEASON_LABELS = {
+    auto: 'Авто',
+    winter: 'Зима',
+    spring: 'Весна',
+    summer: 'Лето',
+    autumn: 'Осень',
+    off: 'Выкл',
+  };
+  const SEASON_EMOJI = { winter: '❄️', spring: '🌸', summer: '🌸', autumn: '🍂' };
+  const SEASON_DESC = {
+    winter: 'Зима — падает снег, проведи мышкой по верхушкам плиток',
+    spring: 'Весна — падают лепестки сакуры, смети их мышкой',
+    summer: 'Лето — падают лепестки сакуры, смети их мышкой',
+    autumn: 'Осень — падают жёлтые, оранжевые и красные листья',
+  };
+  const AUTUMN_COLS = ['#f4c430', '#f27420', '#d6382e', '#e8981f', '#b82b24'];
+  const SAKURA_COLS = ['#ffd1dc', '#ffb7c5', '#ff99b4', '#fff0f3', '#ffc2d4'];
+
+  function detectSeasonByMonth() {
+    const m = new Date().getMonth(); // 0=Jan .. 11=Dec
+    if (m === 11 || m === 0 || m === 1) return 'winter';
+    if (m >= 2 && m <= 4) return 'spring';
+    if (m >= 5 && m <= 7) return 'summer';
+    return 'autumn';
+  }
+
+  let seasonMode = safeGet(LS.season, 'auto');
+  if (!SEASON_LABELS[seasonMode]) seasonMode = 'auto';
+
+  function getActiveSeason() {
+    return seasonMode === 'auto' ? detectSeasonByMonth() : seasonMode;
+  }
+
+  function renderSeasonBars() {
+    const active = getActiveSeason();
+    document.querySelectorAll('[data-season-bar]').forEach(bar => {
+      bar.innerHTML = Object.keys(SEASON_LABELS).map(k => {
+        const ic = k === 'winter' ? '❄️ ' : (k === 'spring' || k === 'summer') ? '🌸 ' : k === 'autumn' ? '🍂 ' : '';
+        return `<button type="button" data-season="${k}" class="${seasonMode === k ? 'on' : ''}">${ic}${SEASON_LABELS[k]}</button>`;
+      }).join('');
+      bar.querySelectorAll('button[data-season]').forEach(btn => {
+        btn.onclick = () => {
+          seasonMode = btn.dataset.season;
+          safeSet(LS.season, seasonMode);
+          resetSeasonParticles(true);
+          renderSeasonBars();
+        };
+      });
+    });
+    const meta = document.getElementById('seasonStatusTxt');
+    if (meta) {
+      meta.textContent = active === 'off'
+        ? 'Сезонные эффекты выключены'
+        : `${SEASON_EMOJI[active] || ''} ${SEASON_DESC[active] || ''}`;
+    }
+  }
+
+  const sCanvas = document.getElementById('seasonCanvas');
+  const sCtx = sCanvas ? sCanvas.getContext('2d') : null;
+  let vw = innerWidth, vh = innerHeight, dpr = Math.min(2, devicePixelRatio || 1);
+  let falling = [];
+  let burst = [];
+  const CAP_H = 28;
+  const CAP_BASE_Y = 22;
+  let tileDeposits = new WeakMap();
+  let tileEls = [];
+  let tileListAt = 0;
+  let lastPtr = { x: -999, y: -999, vx: 0, vy: 0, t: 0 };
+  let seasonTiles = [];
+
+  function resizeSeasonCanvas() {
+    if (!sCanvas || !sCtx) return;
+    vw = innerWidth; vh = innerHeight;
+    dpr = Math.min(2, devicePixelRatio || 1);
+    sCanvas.width = Math.round(vw * dpr);
+    sCanvas.height = Math.round(vh * dpr);
+    sCanvas.style.width = `${vw}px`;
+    sCanvas.style.height = `${vh}px`;
+    sCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // Mark all existing tile cap canvases dirty so they rescale crisply
+    for (const el of tileEls) {
+      const dep = tileDeposits.get(el);
+      if (dep) { dep.dirty = true; dep.capW = 0; }
+    }
+  }
+  resizeSeasonCanvas();
+  addEventListener('resize', resizeSeasonCanvas);
+
+  function getOrCreateDeposit(el, w) {
+    let dep = tileDeposits.get(el);
+    const cols = Math.max(8, Math.min(72, Math.floor(w / 10)));
+    if (!dep || dep.heights.length !== cols) {
+      const oldCap = dep && dep.cap && dep.cap.parentNode === el ? dep.cap : null;
+      const cap = oldCap || el.querySelector(':scope > .tile-season-cap') || document.createElement('canvas');
+      if (!cap.parentNode) {
+        cap.className = 'tile-season-cap';
+        cap.setAttribute('aria-hidden', 'true');
+        el.appendChild(cap);
+      }
+      const heights = new Float32Array(cols);
+      const colPalette = [];
+      for (let i = 0; i < cols; i++) {
+        colPalette.push({
+          autumn: AUTUMN_COLS[i % AUTUMN_COLS.length],
+          sakura: SAKURA_COLS[i % SAKURA_COLS.length],
+          off: (Math.sin(i * 1.7) * 0.5 + 0.5) * 4,
+          rot: (i * 0.9) % (Math.PI * 2),
+        });
+      }
+      dep = { heights, palette: colPalette, lastSeed: 0, cap, capCtx: cap.getContext('2d'), capW: 0, dirty: true, season: '' };
+      tileDeposits.set(el, dep);
+    }
+    return dep;
+  }
+
+  function renderTileCap(dep, width, season) {
+    if (!dep || !dep.cap || !dep.capCtx) return;
+    const cssW = Math.max(20, Math.round(width));
+    if (dep.capW !== cssW) {
+      dep.capW = cssW;
+      dep.cap.width = Math.round(cssW * dpr);
+      dep.cap.height = Math.round(CAP_H * dpr);
+      dep.cap.style.width = `${cssW}px`;
+      dep.cap.style.height = `${CAP_H}px`;
+      dep.capCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      dep.dirty = true;
+    }
+    if (!dep.dirty && dep.season === season) return;
+    dep.dirty = false;
+    dep.season = season;
+
+    const c = dep.capCtx;
+    c.clearRect(0, 0, cssW, CAP_H);
+    if (season === 'off') return;
+
+    const n = dep.heights.length;
+    const segW = cssW / n;
+    let any = false;
+    for (let i = 0; i < n; i++) if (dep.heights[i] > 0.5) { any = true; break; }
+    if (!any) return;
+
+    if (season === 'winter') {
+      c.save();
+      c.beginPath();
+      c.moveTo(0, CAP_BASE_Y + 3);
+      for (let i = 0; i < n; i++) {
+        c.lineTo((i + 0.5) * segW, CAP_BASE_Y + 2 - dep.heights[i] * 0.85);
+      }
+      c.lineTo(cssW, CAP_BASE_Y + 3);
+      c.closePath();
+      c.fillStyle = 'rgba(182, 214, 248, 0.55)';
+      c.fill();
+
+      c.beginPath();
+      c.moveTo(0, CAP_BASE_Y + 1.5);
+      for (let i = 0; i < n; i++) {
+        const x = (i + 0.5) * segW;
+        const y = CAP_BASE_Y - dep.heights[i];
+        if (i === 0) c.lineTo(x, y);
+        else {
+          const px = (i - 0.5) * segW;
+          const py = CAP_BASE_Y - dep.heights[i - 1];
+          c.quadraticCurveTo(px, py, (px + x) / 2, (py + y) / 2);
+        }
+      }
+      c.lineTo(cssW, CAP_BASE_Y + 1.5);
+      c.closePath();
+      c.fillStyle = '#f4f9ff';
+      c.fill();
+      c.restore();
+    } else {
+      for (let i = 0; i < n; i++) {
+        const h = dep.heights[i];
+        if (h <= 0.7) continue;
+        const pal = dep.palette[i];
+        const count = Math.min(3, Math.ceil(h / 3.8));
+        const bx = (i + 0.5) * segW;
+        for (let k = 0; k < count; k++) {
+          c.save();
+          c.translate(bx + (k - 1) * 3.5, CAP_BASE_Y - k * 2.3 - (h > 4 ? 1.5 : 0.3));
+          c.rotate(pal.rot + k * 1.15);
+          if (season === 'autumn') {
+            drawAutumnLeaf(c, 5.2 + (k % 2) * 1.6, pal.autumn);
+          } else {
+            drawSakuraPetal(c, 4.6 + (k % 2) * 1.2, pal.sakura);
+          }
+          c.restore();
+        }
+      }
+    }
+  }
+
+  function removeAllCapCanvases() {
+    document.querySelectorAll('.tile-season-cap').forEach(el => el.remove());
+  }
+
+  function clearAllDeposits() {
+    const now = performance.now();
+    for (const el of tileEls) {
+      const dep = tileDeposits.get(el);
+      if (!dep) continue;
+      dep.heights.fill(0);
+      dep.lastSeed = now;
+      dep.dirty = true;
+      renderTileCap(dep, dep.capW || (el.getBoundingClientRect().width - 16), getActiveSeason());
+    }
+    burst = [];
+    renderSeasonBars();
+  }
+
+  document.querySelectorAll('.season-clear-btn').forEach(b => {
+    b.addEventListener('click', clearAllDeposits);
+  });
+
+  function spawnFallingItem(season, randomY = false) {
+    const col = season === 'autumn'
+      ? AUTUMN_COLS[Math.floor(Math.random() * AUTUMN_COLS.length)]
+      : (season === 'spring' || season === 'summer')
+        ? SAKURA_COLS[Math.floor(Math.random() * SAKURA_COLS.length)]
+        : '#ffffff';
+    return {
+      x: Math.random() * vw,
+      y: randomY ? Math.random() * vh : -14 - Math.random() * 40,
+      vy: season === 'winter' ? 28 + Math.random() * 34 : 36 + Math.random() * 36,
+      vx: season === 'winter' ? -10 + Math.random() * 20 : 12 + Math.random() * 24,
+      swayAmp: season === 'winter' ? 14 + Math.random() * 18 : 24 + Math.random() * 26,
+      swayFreq: 0.9 + Math.random() * 1.4,
+      phase: Math.random() * Math.PI * 2,
+      sz: season === 'winter' ? 2.2 + Math.random() * 3.0 : season === 'autumn' ? 6.5 + Math.random() * 5.0 : 5.0 + Math.random() * 3.8,
+      rot: Math.random() * Math.PI * 2,
+      vrot: (Math.random() - 0.5) * (season === 'winter' ? 0.5 : 3.2),
+      col,
+      alpha: season === 'winter' ? 0.65 + Math.random() * 0.35 : 0.80 + Math.random() * 0.2,
+    };
+  }
+
+  function resetSeasonParticles(clearOld = false) {
+    const s = getActiveSeason();
+    if (clearOld) {
+      removeAllCapCanvases();
+      tileDeposits = new WeakMap();
+      burst = [];
+    }
+    if (s === 'off') {
+      removeAllCapCanvases();
+      falling = [];
+      return;
+    }
+    const count = s === 'winter' ? 58 : s === 'autumn' ? 38 : 42;
+    falling = [];
+    for (let i = 0; i < count; i++) falling.push(spawnFallingItem(s, true));
+  }
+
+  function scanVisibleTiles(now) {
+    if (!tileEls.length || now - tileListAt > 900) {
+      tileListAt = now;
+      tileEls = Array.from(document.querySelectorAll('.card, .device'));
+    }
+    const vis = [];
+    for (const el of tileEls) {
+      const r = el.getBoundingClientRect();
+      if (r.width < 60 || r.height < 36) continue;
+      if (r.bottom < -30 || r.top > vh + 40) continue;
+      if (r.right < 0 || r.left > vw) continue;
+      vis.push({ el, r });
+    }
+    seasonTiles = vis;
+  }
+
+  function scrapeAt(px, py, vx, vy) {
+    const s = getActiveSeason();
+    if (s === 'off') return;
+    scanVisibleTiles(performance.now());
+    let scrapedNow = 0;
+    for (const tile of seasonTiles) {
+      const r = tile.r;
+      if (px < r.left - 18 || px > r.right + 18 || py < r.top - 32 || py > r.top + 36) continue;
+      const dep = tileDeposits.get(tile.el);
+      if (!dep) continue;
+      const n = dep.heights.length;
+      const segW = (r.width - 16) / n;
+      const cxIdx = Math.floor((px - (r.left + 8)) / segW);
+      for (let i = Math.max(0, cxIdx - 3); i <= Math.min(n - 1, cxIdx + 3); i++) {
+        const dist = Math.abs(i - cxIdx);
+        if (dep.heights[i] > 0.6) {
+          const take = Math.min(dep.heights[i], (4.2 - dist * 0.7) * 1.15);
+          if (take > 0) {
+            dep.heights[i] = Math.max(0, dep.heights[i] - take);
+            dep.dirty = true;
+            scrapedNow += take;
+            if (burst.length < 180) {
+              const bx = r.left + 8 + (i + 0.5) * segW;
+              const by = r.top - dep.heights[i] * 0.5;
+              const sp = Math.min(340, Math.max(85, Math.hypot(vx, vy) * 0.65));
+              const col = s === 'winter' ? '#f4f9ff' : s === 'autumn' ? dep.palette[i].autumn : dep.palette[i].sakura;
+              burst.push({
+                x: bx, y: by,
+                vx: (vx * 0.35 || (Math.random() - 0.5) * 120) + (Math.random() - 0.5) * 70,
+                vy: -55 - Math.random() * sp * 0.45 + vy * 0.15,
+                rot: Math.random() * Math.PI * 2,
+                vrot: (Math.random() - 0.5) * 10,
+                sz: s === 'winter' ? 2.6 + Math.random() * 2.6 : 5.5 + Math.random() * 4.0,
+                col,
+                life: 0.75 + Math.random() * 0.45,
+                age: 0,
+              });
+            }
+          }
+        }
+      }
+    }
+    if (scrapedNow > 0) {
+      scrapeXpBuf += scrapedNow * 0.35;
+      if (scrapeXpBuf >= 4) {
+        const pts = Math.floor(scrapeXpBuf);
+        scrapeXpBuf -= pts;
+        addProgress('scrape', pts, Math.max(1, Math.floor(pts / 5)));
+      }
+    }
+  }
+
+  function handlePointerMove(x, y) {
+    const now = performance.now();
+    const dt = Math.max(0.008, (now - (lastPtr.t || now - 16)) / 1000);
+    const vx = lastPtr.x > -900 ? Math.max(-900, Math.min(900, (x - lastPtr.x) / dt)) : 0;
+    const vy = lastPtr.y > -900 ? Math.max(-900, Math.min(900, (y - lastPtr.y) / dt)) : 0;
+    lastPtr = { x, y, vx, vy, t: now };
+    scrapeAt(x, y, vx, vy);
+  }
+  addEventListener('mousemove', e => handlePointerMove(e.clientX, e.clientY), { passive: true });
+  addEventListener('touchmove', e => {
+    const t = e.touches && e.touches[0];
+    if (t) handlePointerMove(t.clientX, t.clientY);
+  }, { passive: true });
+
+  function drawSakuraPetal(ctx, sz, col) {
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.moveTo(0, sz * 0.75);
+    ctx.bezierCurveTo(-sz * 0.9, sz * 0.25, -sz * 0.85, -sz * 0.75, -sz * 0.2, -sz * 0.75);
+    ctx.lineTo(0, -sz * 0.45);
+    ctx.lineTo(sz * 0.2, -sz * 0.75);
+    ctx.bezierCurveTo(sz * 0.85, -sz * 0.75, sz * 0.9, sz * 0.25, 0, sz * 0.75);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function drawAutumnLeaf(ctx, sz, col) {
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.moveTo(0, -sz * 0.95);
+    ctx.quadraticCurveTo(sz * 0.65, -sz * 0.35, sz * 0.85, sz * 0.15);
+    ctx.quadraticCurveTo(sz * 0.35, sz * 0.75, 0, sz * 0.9);
+    ctx.quadraticCurveTo(-sz * 0.35, sz * 0.75, -sz * 0.85, sz * 0.15);
+    ctx.quadraticCurveTo(-sz * 0.65, -sz * 0.35, 0, -sz * 0.95);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(60,20,8,0.45)';
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.moveTo(0, -sz * 0.65);
+    ctx.lineTo(0, sz * 0.95);
+    ctx.stroke();
+  }
+
+  function drawParticle(ctx, p, season) {
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.rot);
+    if (season === 'winter') {
+      ctx.fillStyle = p.col;
+      ctx.beginPath(); ctx.arc(0, 0, p.sz, 0, Math.PI * 2); ctx.fill();
+    } else if (season === 'autumn') {
+      drawAutumnLeaf(ctx, p.sz, p.col);
+    } else {
+      drawSakuraPetal(ctx, p.sz, p.col);
+    }
+    ctx.restore();
+  }
+
+  let seasonLastAt = performance.now();
+  function tickSeason(now) {
+    requestAnimationFrame(tickSeason);
+    if (!sCtx || document.hidden) { seasonLastAt = now; return; }
+    const dt = Math.min(0.05, Math.max(0.004, (now - seasonLastAt) / 1000));
+    seasonLastAt = now;
+
+    const season = getActiveSeason();
+    sCtx.clearRect(0, 0, vw, vh);
+    if (season === 'off') return;
+
+    scanVisibleTiles(now);
+
+    // Pre-seed gentle initial dusting along visible tiles so user sees snow/petals/leaves right away
+    for (const tile of seasonTiles) {
+      const r = tile.r;
+      const capW = r.width - 16;
+      const dep = getOrCreateDeposit(tile.el, capW);
+      if (!dep.lastSeed) {
+        dep.lastSeed = now;
+        const maxH = season === 'winter' ? 11 : 7;
+        for (let i = 0; i < dep.heights.length; i++) {
+          const edge = Math.sin((i / (dep.heights.length - 1)) * Math.PI);
+          dep.heights[i] = edge * (maxH * (0.45 + 0.55 * Math.sin(i * 0.7 + r.left * 0.03) ** 2));
+        }
+        dep.dirty = true;
+      }
+    }
+
+    // Update & render falling particles + landing accumulation
+    const tSec = now / 1000;
+    for (let i = 0; i < falling.length; i++) {
+      const p = falling[i];
+      const sway = Math.sin(tSec * p.swayFreq + p.phase) * p.swayAmp;
+      p.x += (p.vx + sway * 0.45) * dt;
+      p.y += p.vy * dt;
+      p.rot += p.vrot * dt;
+
+      // Check landing on visible tile top edge (live rect every frame!)
+      let landed = false;
+      if (p.vy > 0) {
+        for (const tile of seasonTiles) {
+          const r = tile.r;
+          if (r.top < 8 || r.top > vh - 12) continue;
+          if (p.x >= r.left + 10 && p.x <= r.right - 10 && p.y >= r.top - 4 && p.y <= r.top + 8) {
+            const capW = r.width - 16;
+            const dep = getOrCreateDeposit(tile.el, capW);
+            const segW = capW / dep.heights.length;
+            const idx = Math.max(0, Math.min(dep.heights.length - 1, Math.floor((p.x - (r.left + 8)) / segW)));
+            const cap = season === 'winter' ? 18 : 11;
+            const add = season === 'winter' ? 2.1 : 1.5;
+            if (dep.heights[idx] < cap) {
+              dep.heights[idx] = Math.min(cap, dep.heights[idx] + add);
+              if (idx > 0 && dep.heights[idx - 1] < cap) dep.heights[idx - 1] = Math.min(cap, dep.heights[idx - 1] + add * 0.55);
+              if (idx < dep.heights.length - 1 && dep.heights[idx + 1] < cap) dep.heights[idx + 1] = Math.min(cap, dep.heights[idx + 1] + add * 0.55);
+              dep.dirty = true;
+            }
+            falling[i] = spawnFallingItem(season, false);
+            landed = true;
+            break;
+          }
+        }
+      }
+      if (landed) continue;
+
+      if (p.y > vh + 24 || p.x < -30 || p.x > vw + 30) {
+        falling[i] = spawnFallingItem(season, false);
+        continue;
+      }
+      sCtx.save();
+      sCtx.globalAlpha = p.alpha;
+      drawParticle(sCtx, p, season);
+      sCtx.restore();
+    }
+
+    // Only redraw per-tile cap canvases that are dirty (0.00ms GPU compositor scroll sync!)
+    for (const tile of seasonTiles) {
+      const dep = tileDeposits.get(tile.el);
+      if (dep) renderTileCap(dep, tile.r.width - 16, season);
+    }
+
+    // Update & draw scraped flying burst particles
+    const nextBurst = [];
+    for (const bp of burst) {
+      bp.age += dt;
+      if (bp.age >= bp.life) continue;
+      bp.vy += (season === 'winter' ? 280 : 190) * dt;
+      bp.vx *= 0.96;
+      bp.x += bp.vx * dt;
+      bp.y += bp.vy * dt;
+      bp.rot += bp.vrot * dt;
+      const al = Math.max(0, 1 - bp.age / bp.life);
+      sCtx.save();
+      sCtx.globalAlpha = al;
+      drawParticle(sCtx, bp, season);
+      sCtx.restore();
+      nextBurst.push(bp);
+    }
+    burst = nextBurst;
+  }
+
+  // Initialize everything cleanly
+  renderSeasonBars();
+  resetSeasonParticles(false);
+  checkAchievements(true);
+  renderProgressTab();
+  requestAnimationFrame(tickSeason);
+})();
 </script>
 </body>
 </html>

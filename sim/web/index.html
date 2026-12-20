@@ -5572,6 +5572,11 @@ function createJsFallbackPip() {
     retroSt.lastRank = rankIdx >= 0 && rankIdx < 5 ? rankIdx + 1 : 0;
     retroBoard = next.slice(0, 5);
     retroSaveBoard();
+    try {
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'pip-game-event', game: 'retroarc', score: sc, isHi: retroSt.isNewHi, wave: Math.max(1, Math.round(wave || 1)) }, '*');
+      }
+    } catch (_) {}
   }
 
   function retroReset(targetState = 'ready') {
@@ -5739,6 +5744,220 @@ function createJsFallbackPip() {
 
   function retroHitBtn(x, y) {
     for (const b of retroGetBtns()) {
+      if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) return b;
+    }
+    return null;
+  }
+
+  // ===== Круговая змейка ('ringsnake') — Circular Retro CRT Arcade + TOP-5 Leaderboard =====
+  const RSN_ARENA_R = 204;
+  const RSN_STEP_SEG = 5.4;
+  let rsnHi = 0;
+  let rsnBoard = [];
+  try {
+    rsnHi = Math.max(0, +(localStorage.getItem('keypet.ringsnakeHi') || 0) || 0);
+    const rawRsn = JSON.parse(localStorage.getItem('keypet.ringsnakeBoard') || '[]');
+    if (Array.isArray(rawRsn)) {
+      rsnBoard = rawRsn
+        .filter(e => e && Number.isFinite(+e.score) && +e.score > 0)
+        .map(e => ({
+          score: Math.round(+e.score),
+          len: Math.max(3, Math.round(+e.len || 3)),
+          date: String(e.date || '').slice(0, 8),
+        }))
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 5);
+      if (rsnBoard.length && rsnBoard[0].score > rsnHi) rsnHi = rsnBoard[0].score;
+    }
+  } catch {}
+
+  const rsnSt = {
+    state: 'ready', // 'ready' | 'playing' | 'over' | 'board'
+    prevState: 'ready',
+    x: 240,
+    y: 240,
+    angle: 0,
+    targetAngle: null,
+    steerDir: 0,
+    speed: 112,
+    targetLen: 16,
+    trail: [],
+    food: null,
+    bonus: null,
+    bonusTimer: 9,
+    glowT: 0,
+    score: 0,
+    apples: 0,
+    shakeT: 0,
+    hitFlash: 0,
+    activeDrag: false,
+    isNewHi: false,
+    lastRank: 0,
+    clearConfirm: 0,
+    pressedBtn: null,
+    parts: [],
+    popups: [],
+  };
+
+  function rsnSaveBoard() {
+    try {
+      localStorage.setItem('keypet.ringsnakeHi', String(rsnHi));
+      localStorage.setItem('keypet.ringsnakeBoard', JSON.stringify(rsnBoard.slice(0, 5)));
+    } catch {}
+  }
+
+  function rsnRecordScore(score, apples) {
+    const sc = Math.max(0, Math.round(score));
+    if (sc <= 0) {
+      rsnSt.isNewHi = false;
+      rsnSt.lastRank = 0;
+      return;
+    }
+    rsnSt.isNewHi = sc > rsnHi;
+    if (rsnSt.isNewHi) rsnHi = sc;
+    const lenVal = Math.max(3, 3 + apples);
+    const entry = { score: sc, len: lenVal, date: retroDateStamp() };
+    const next = [...rsnBoard, entry].sort((a, b) => b.score - a.score);
+    const rankIdx = next.indexOf(entry);
+    rsnSt.lastRank = rankIdx >= 0 && rankIdx < 5 ? rankIdx + 1 : 0;
+    rsnBoard = next.slice(0, 5);
+    rsnSaveBoard();
+    try {
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'pip-game-event', game: 'ringsnake', score: sc, isHi: rsnSt.isNewHi, len: lenVal }, '*');
+      }
+    } catch (_) {}
+  }
+
+  function rsnSpawnPoint(minDist = 36) {
+    const cx = S / 2, cy = S / 2;
+    for (let k = 0; k < 28; k++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = 24 + Math.random() * (RSN_ARENA_R - 54);
+      const px = cx + Math.cos(a) * r;
+      const py = cy + Math.sin(a) * r;
+      if (Math.hypot(px - rsnSt.x, py - rsnSt.y) < minDist) continue;
+      let hitBody = false;
+      for (let i = 0; i < rsnSt.trail.length; i += 2) {
+        const pt = rsnSt.trail[i];
+        if (Math.hypot(px - pt.x, py - pt.y) < 18) { hitBody = true; break; }
+      }
+      if (!hitBody) return { x: px, y: py };
+    }
+    return { x: cx + (Math.random() - 0.5) * 140, y: cy + (Math.random() - 0.5) * 140 };
+  }
+
+  function rsnSpawnFood() {
+    const p = rsnSpawnPoint(44);
+    rsnSt.food = { x: p.x, y: p.y, phase: Math.random() * Math.PI * 2 };
+  }
+
+  function rsnSpawnBurst(x, y, col, count = 8) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 36 + Math.random() * 110;
+      rsnSt.parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, age: 0, life: 0.28 + Math.random() * 0.24, col, sz: Math.random() < 0.4 ? 4 : 3 });
+    }
+  }
+
+  function rsnSpawnPopup(x, y, text, col) {
+    rsnSt.popups.push({ x, y, text, col, age: 0, life: 0.65 });
+  }
+
+  function rsnReset(targetState = 'ready') {
+    const cx = S / 2, cy = S / 2;
+    rsnSt.state = targetState;
+    rsnSt.prevState = 'ready';
+    rsnSt.angle = -Math.PI / 2;
+    rsnSt.targetAngle = null;
+    rsnSt.steerDir = 0;
+    rsnSt.speed = 112;
+    rsnSt.targetLen = 14;
+    rsnSt.x = cx;
+    rsnSt.y = cy + 36;
+    rsnSt.trail = [];
+    for (let i = 0; i < 14; i++) {
+      rsnSt.trail.push({ x: rsnSt.x, y: rsnSt.y + i * RSN_STEP_SEG });
+    }
+    rsnSt.food = null;
+    rsnSt.bonus = null;
+    rsnSt.bonusTimer = 8;
+    rsnSt.glowT = 0;
+    rsnSt.score = 0;
+    rsnSt.apples = 0;
+    rsnSt.shakeT = 0;
+    rsnSt.hitFlash = 0;
+    rsnSt.activeDrag = false;
+    rsnSt.isNewHi = false;
+    rsnSt.lastRank = 0;
+    rsnSt.clearConfirm = 0;
+    rsnSt.pressedBtn = null;
+    rsnSt.parts = [];
+    rsnSt.popups = [];
+    rsnSpawnFood();
+  }
+
+  function rsnStart() {
+    rsnReset('playing');
+    M._sim_say(0);
+    triggerHaptic('SOFT_PURR', 0.14);
+  }
+
+  function rsnOpenBoard() {
+    if (rsnSt.state === 'board') return;
+    rsnSt.prevState = rsnSt.state === 'over' ? 'over' : 'ready';
+    rsnSt.state = 'board';
+    rsnSt.clearConfirm = 0;
+    M._sim_say(0);
+  }
+
+  function rsnCloseBoard() {
+    rsnSt.state = rsnSt.prevState || 'ready';
+    rsnSt.clearConfirm = 0;
+    M._sim_say(0);
+  }
+
+  function rsnClearBoard() {
+    if (rsnSt.clearConfirm > 0) {
+      rsnBoard = [];
+      rsnHi = 0;
+      rsnSt.clearConfirm = 0;
+      rsnSt.lastRank = 0;
+      rsnSt.isNewHi = false;
+      rsnSaveBoard();
+      M._sim_say(0);
+      triggerHaptic('SOFT_PURR', 0.12);
+    } else {
+      rsnSt.clearConfirm = 3.0;
+      M._sim_say(0);
+    }
+  }
+
+  function rsnGetBtns() {
+    const cx = S / 2;
+    if (rsnSt.state === 'ready') {
+      return [
+        { id: 'start', x: cx - 78, y: 270, w: 156, h: 40 },
+        { id: 'board', x: cx - 64, y: 320, w: 128, h: 32 },
+      ];
+    }
+    if (rsnSt.state === 'board') {
+      return [
+        { id: 'clearBoard', x: cx - 104, y: 338, w: 96, h: 34 },
+        { id: 'closeBoard', x: cx + 8, y: 338, w: 96, h: 34 },
+      ];
+    }
+    if (rsnSt.state === 'over') {
+      return [
+        { id: 'restart', x: cx - 110, y: 338, w: 106, h: 34 },
+        { id: 'board', x: cx + 6, y: 338, w: 104, h: 34 },
+      ];
+    }
+    return [];
+  }
+
+  function rsnHitBtn(x, y) {
+    for (const b of rsnGetBtns()) {
       if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) return b;
     }
     return null;
@@ -7391,6 +7610,7 @@ function createJsFallbackPip() {
   }
   function refreshCareMood(forceCycle = false) {
     if (!st.auto || st.asleep || tSec < wokeSleepyUntil) return;
+    if (forceCycle && st.screen !== 'pip') return;
     const urgents = getCareStatus();
     if (urgents.length > 0) {
       const needPool = urgents.flatMap(u => u.moods);
@@ -7449,11 +7669,12 @@ function createJsFallbackPip() {
     { id: 'noise', label: 'Шумомер', sub: 'Уровень вокруг', badge: '#ff5a1f', icon: 'noise' },
     { id: 'torch', label: 'Фонарик', sub: 'Яркий белый свет', badge: '#ff5a1f', icon: 'torch' },
     { id: 'qr', label: 'Quick QR', sub: 'Код и визитка', badge: '#ff5a1f', icon: 'qr' },
-    { id: 'games', label: 'Игры', sub: 'Динозаврик и ещё 13', badge: '#ff5a1f', icon: 'games' },
+    { id: 'games', label: 'Игры', sub: 'Динозаврик и ещё 14', badge: '#ff5a1f', icon: 'games' },
     { id: 'settings', label: 'Настройки', sub: 'Экран, глаза, сон и др.', badge: '#ff5a1f', icon: 'settings' }
   ];
   const GAME_ITEMS = [
     { id: 'retroarc', label: 'Звёздный стрелок', sub: 'Ретро-аркада · ТОП-5', badge: '#ff5a1f', icon: 'retroarc' },
+    { id: 'ringsnake', label: 'Круговая змейка', sub: 'Ретро-аркада · ТОП-5', badge: '#38e89e', icon: 'ringsnake' },
     { id: 'arrows', label: 'Стрелки', sub: 'Arrow Puzzle', badge: '#ff5a1f', icon: 'arrows' },
     { id: 'blocks', label: 'Блок Бласт', sub: 'Фигуры на поле 8×8', badge: '#ff5a1f', icon: 'blocks' },
     { id: 'orbit', label: 'Orbit Арканоид', sub: 'Круговой арканоид', badge: '#ff5a1f', icon: 'orbit' },
@@ -7851,6 +8072,19 @@ function createJsFallbackPip() {
       c.fillRect(-1.0, -12.6, 2.0, 2.4);
       c.beginPath(); c.arc(-7.6, -5.8, 1.3, 0, Math.PI * 2); c.fill();
       c.beginPath(); c.arc(7.8, -4.6, 1.1, 0, Math.PI * 2); c.fill();
+    } else if (icon === 'ringsnake') {
+      // Circular retro snake arc + apple dot
+      c.lineWidth = 3.2;
+      c.lineCap = 'round';
+      c.beginPath();
+      c.arc(0, 0, 7.6, -Math.PI * 0.25, Math.PI * 1.15);
+      c.stroke();
+      c.beginPath();
+      c.arc(5.4, -5.4, 2.3, 0, Math.PI * 2);
+      c.fill();
+      c.beginPath();
+      c.arc(-7.4, 3.2, 2.2, 0, Math.PI * 2);
+      c.fill();
     } else if (icon === 'blocks') {
       c.beginPath();
       c.roundRect(-8.5, -8.5, 7, 7, 1.8);
@@ -7900,6 +8134,7 @@ function createJsFallbackPip() {
     else if (item.id === 'blocks') blkReset();
     else if (item.id === 'orbit') orbitReset(true);
     else if (item.id === 'retroarc') retroReset('ready');
+    else if (item.id === 'ringsnake') rsnReset('ready');
     else if (item.id === 'flappy') flappyReset(false);
     else if (item.id === 'g2048') g2048Reset();
     else if (item.id === 'xo') xoReset();
@@ -9026,9 +9261,9 @@ function createJsFallbackPip() {
       }
       const osBrightCfg = typeof getOsSettings === 'function' ? getOsSettings() : { bright: 80 };
       const brightValAll = Math.max(10, Math.min(100, osBrightCfg.bright || 80));
-      const isToycodePipAll = scr === 'pip' && !st.aod && typeof getToycode === 'function' && getToycode() !== 'none';
-      if (brightValAll < 100 && scr !== 'torch' && scr !== 'qr_view' && !(isToycodePipAll && brightValAll >= 80)) {
-        const dimAlpha = isToycodePipAll ? ((80 - brightValAll) / 70) * 0.62 : ((1 - brightValAll / 100) * 0.72);
+      const isPipFaceAll = scr === 'pip' && !st.aod;
+      if (brightValAll < 100 && scr !== 'torch' && scr !== 'qr_view' && !(isPipFaceAll && brightValAll >= 80)) {
+        const dimAlpha = isPipFaceAll ? ((80 - brightValAll) / 70) * 0.62 : ((1 - brightValAll / 100) * 0.58);
         destCtx.save();
         destCtx.fillStyle = `rgba(0,0,0,${dimAlpha.toFixed(3)})`;
         destCtx.fillRect(0, 0, S, S);
@@ -9489,7 +9724,7 @@ function createJsFallbackPip() {
     }
     if (st.screen !== 'pip') {
       const meta = MENU_ITEMS.find(x => x.id === st.screen) || GAME_ITEMS.find(x => x.id === st.screen);
-      if (st.screen !== 'arrows' && st.screen !== 'blocks' && st.screen !== 'retroarc' && st.screen !== 'orbit' && st.screen !== 'dino' && st.screen !== 'flappy' && st.screen !== 'g2048' && st.screen !== 'calc' && st.screen !== 'qr_view' && st.screen !== 'ball' && st.screen !== 'eight' && st.screen !== 'xo' && st.screen !== 'mines' && st.screen !== 'coin' && st.screen !== 'dice' && st.screen !== 'timer' && !isSettingsScreen(st.screen)) {
+      if (st.screen !== 'arrows' && st.screen !== 'blocks' && st.screen !== 'retroarc' && st.screen !== 'ringsnake' && st.screen !== 'orbit' && st.screen !== 'dino' && st.screen !== 'flappy' && st.screen !== 'g2048' && st.screen !== 'calc' && st.screen !== 'qr_view' && st.screen !== 'ball' && st.screen !== 'eight' && st.screen !== 'xo' && st.screen !== 'mines' && st.screen !== 'coin' && st.screen !== 'dice' && st.screen !== 'timer' && !isSettingsScreen(st.screen)) {
         const hdrLabel = meta ? meta.label.toUpperCase() : st.screen.toUpperCase();
         ctx.save();
         ctx.font = `700 13.5px ${font}`;
@@ -11092,6 +11327,332 @@ function createJsFallbackPip() {
 
         ctx.restore();
         ctx.textBaseline = 'alphabetic';
+      } else if (st.screen === 'ringsnake') {
+        const cx = S / 2, cy = S / 2;
+        const isNothingS = st.theme === 4;
+        const cardFill = isNothingS ? '#050506' : '#080c0d';
+        const shakeAmt = rsnSt.shakeT > 0 ? Math.sin(tSec * 82) * 5 * (rsnSt.shakeT / 0.24) : 0;
+        const shakeY = rsnSt.shakeT > 0 ? Math.cos(tSec * 68) * 3.5 * (rsnSt.shakeT / 0.24) : 0;
+        const snCol = rsnSt.glowT > 0 ? '#ffd84a' : '#38e89e';
+
+        ctx.save();
+        ctx.beginPath(); ctx.arc(cx, cy, S / 2, 0, Math.PI * 2); ctx.clip();
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, S, S);
+        if (rsnSt.hitFlash > 0) {
+          ctx.fillStyle = `rgba(255,48,68,${(rsnSt.hitFlash * 0.34).toFixed(3)})`;
+          ctx.fillRect(0, 0, S, S);
+        }
+
+        ctx.save();
+        ctx.translate(shakeAmt, shakeY);
+
+        // Subtle CRT radial grid rings
+        ctx.strokeStyle = 'rgba(56,232,158,0.09)';
+        ctx.lineWidth = 1;
+        for (const rr of [68, 128, 168]) {
+          ctx.beginPath(); ctx.arc(cx, cy, rr, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.strokeStyle = rsnSt.glowT > 0 ? 'rgba(255,216,74,0.58)' : 'rgba(56,232,158,0.44)';
+        ctx.lineWidth = 2.0;
+        if (isNothingS) ctx.setLineDash([2, 4]);
+        ctx.beginPath(); ctx.arc(cx, cy, RSN_ARENA_R, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Glowing apple food
+        if (rsnSt.food) {
+          const fp = 1 + Math.sin(tSec * 7 + rsnSt.food.phase) * 0.14;
+          ctx.save();
+          ctx.translate(rsnSt.food.x, rsnSt.food.y);
+          ctx.scale(fp, fp);
+          ctx.fillStyle = 'rgba(255,74,104,0.22)';
+          ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#ff4a68';
+          ctx.beginPath(); ctx.arc(0, 1, 7.5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#7effb0';
+          ctx.fillRect(-1, -9.5, 3, 4);
+          ctx.fillStyle = '#ffd5dd';
+          ctx.beginPath(); ctx.arc(-2.5, -1.5, 2, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+
+        // Golden bonus star
+        if (rsnSt.bonus) {
+          ctx.save();
+          ctx.translate(rsnSt.bonus.x, rsnSt.bonus.y);
+          ctx.rotate(tSec * 2.5);
+          const bp = 1 + Math.sin(tSec * 12) * 0.14;
+          ctx.scale(bp, bp);
+          ctx.fillStyle = 'rgba(255,216,74,0.20)';
+          ctx.beginPath(); ctx.arc(0, 0, 16, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#ffe04a';
+          ctx.beginPath();
+          for (let i = 0; i < 10; i++) {
+            const aa = -Math.PI / 2 + (i * Math.PI) / 5;
+            const rr = i % 2 === 0 ? 10.5 : 4.5;
+            if (i === 0) ctx.moveTo(Math.cos(aa) * rr, Math.sin(aa) * rr);
+            else ctx.lineTo(Math.cos(aa) * rr, Math.sin(aa) * rr);
+          }
+          ctx.closePath(); ctx.fill();
+          ctx.restore();
+        }
+
+        // Snake body trail
+        for (let i = rsnSt.trail.length - 1; i >= 1; i--) {
+          const pt = rsnSt.trail[i];
+          const tNorm = i / Math.max(1, rsnSt.trail.length - 1);
+          const rad = 7.4 - tNorm * 3.1;
+          if (rsnSt.glowT > 0) {
+            ctx.fillStyle = i % 4 < 2 ? '#ffe04a' : '#38e89e';
+          } else {
+            const gVal = Math.round(232 - tNorm * 95);
+            const bVal = Math.round(158 - tNorm * 40);
+            ctx.fillStyle = `rgb(56,${gVal},${bVal})`;
+          }
+          ctx.beginPath(); ctx.arc(pt.x, pt.y, rad, 0, Math.PI * 2); ctx.fill();
+        }
+
+        // Snake head with cute eyes
+        ctx.save();
+        ctx.translate(rsnSt.x, rsnSt.y);
+        ctx.rotate(rsnSt.angle);
+        ctx.fillStyle = rsnSt.glowT > 0 ? '#fff08a' : '#7efcc4';
+        ctx.beginPath(); ctx.arc(0, 0, 8.8, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#071410';
+        ctx.beginPath(); ctx.arc(3.5, -3.2, 2.0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(3.5, 3.2, 2.0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(4.2, -3.6, 0.8, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(4.2, 2.8, 0.8, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+
+        // Particles
+        for (const p of rsnSt.parts) {
+          const al = Math.max(0, 1 - p.age / p.life);
+          ctx.save(); ctx.globalAlpha = al; ctx.fillStyle = p.col;
+          ctx.fillRect(p.x - p.sz / 2, p.y - p.sz / 2, p.sz, p.sz);
+          ctx.restore();
+        }
+
+        // Floating score popups
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        for (const pop of rsnSt.popups) {
+          const p = pop.age / pop.life;
+          ctx.save(); ctx.globalAlpha = Math.max(0, 1 - p);
+          ctx.fillStyle = pop.col;
+          ctx.font = `700 13px ${font}`;
+          ctx.fillText(pop.text, pop.x, pop.y - p * 22);
+          ctx.restore();
+        }
+
+        // Live HUD
+        if (rsnSt.state === 'playing') {
+          const hudW = 190, hudH = 30, hudX = cx - hudW / 2, hudY = 26;
+          ctx.fillStyle = 'rgba(0,0,0,0.72)';
+          ctx.strokeStyle = rsnSt.glowT > 0 ? 'rgba(255,216,74,0.52)' : 'rgba(56,232,158,0.40)';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.roundRect(hudX, hudY, hudW, hudH, 15); ctx.fill(); ctx.stroke();
+
+          ctx.textAlign = 'left';
+          ctx.fillStyle = '#ffffff';
+          ctx.font = `700 14px ${font}`;
+          ctx.fillText(String(rsnSt.score), hudX + 14, hudY + hudH / 2 + 0.5);
+
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#8ee6be';
+          ctx.font = `600 11px ${font}`;
+          ctx.fillText(`Д${3 + rsnSt.apples}`, cx + 4, hudY + hudH / 2 + 0.5);
+
+          ctx.textAlign = 'right';
+          ctx.fillStyle = '#38e89e';
+          ctx.font = `600 11px ${font}`;
+          ctx.fillText(`★${rsnHi}`, hudX + hudW - 14, hudY + hudH / 2 + 0.5);
+
+          if (rsnSt.glowT > 0) {
+            const bw = 76;
+            ctx.fillStyle = 'rgba(255,216,74,0.22)';
+            ctx.beginPath(); ctx.roundRect(cx - bw / 2, S - 42, bw, 6, 3); ctx.fill();
+            ctx.fillStyle = '#ffd84a';
+            ctx.beginPath(); ctx.roundRect(cx - bw / 2, S - 42, bw * Math.min(1, rsnSt.glowT / 5.0), 6, 3); ctx.fill();
+          }
+        }
+
+        // Authentic CRT scanlines
+        ctx.fillStyle = 'rgba(0,0,0,0.16)';
+        for (let sy = 0; sy < S; sy += 4) ctx.fillRect(0, sy, S, 1);
+
+        ctx.restore(); // end shake
+
+        if (rsnSt.state === 'ready') {
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = '#f4f7fc';
+          ctx.font = `700 22px ${font}`;
+          ctx.fillText('КРУГОВАЯ ЗМЕЙКА', cx, 128);
+          ctx.fillStyle = snCol;
+          ctx.font = `600 12px ${font}`;
+          ctx.fillText(`РЕКОРД: ${rsnHi}`, cx, 158);
+
+          ctx.fillStyle = 'rgba(255,255,255,0.06)';
+          ctx.beginPath(); ctx.roundRect(cx - 104, 366, 208, 24, 12); ctx.fill();
+          ctx.fillStyle = '#a0a4ad';
+          ctx.font = `500 11px ${font}`;
+          ctx.fillText('Веди · ← → · не врежься', cx, 378.5);
+
+          const sb = rsnGetBtns()[0];
+          const sPr = rsnSt.pressedBtn === 'start';
+          ctx.fillStyle = sPr ? '#ffffff' : snCol;
+          ctx.beginPath(); ctx.roundRect(sb.x, sb.y, sb.w, sb.h, 20); ctx.fill();
+          ctx.fillStyle = '#04140e';
+          ctx.font = `700 15px ${font}`;
+          ctx.fillText('Старт', cx, sb.y + sb.h / 2 + 0.5);
+
+          const bb = rsnGetBtns()[1];
+          const bPr = rsnSt.pressedBtn === 'board';
+          ctx.fillStyle = bPr ? 'rgba(255,255,255,0.22)' : cardFill;
+          ctx.strokeStyle = 'rgba(56,232,158,0.58)';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath(); ctx.roundRect(bb.x, bb.y, bb.w, bb.h, 16); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#f2f2f5';
+          ctx.font = `600 13px ${font}`;
+          ctx.fillText('ТОП-5 рекордов', cx, bb.y + bb.h / 2 + 0.5);
+        } else if (rsnSt.state === 'board') {
+          ctx.fillStyle = 'rgba(0,0,0,0.82)';
+          ctx.fillRect(0, 0, S, S);
+          const gx = 88, gy = 78, gw = 304, gh = 314;
+          ctx.fillStyle = cardFill;
+          ctx.strokeStyle = snCol;
+          ctx.lineWidth = 1.5;
+          if (isNothingS) ctx.setLineDash([2, 4]);
+          ctx.beginPath(); ctx.roundRect(gx, gy, gw, gh, 30); ctx.fill(); ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = '#ffd84a';
+          ctx.font = `700 17px ${font}`;
+          ctx.fillText('ТОП-5 ЗМЕЙКА', cx, gy + 30);
+
+          if (!rsnBoard.length) {
+            ctx.fillStyle = '#8e8e93';
+            ctx.font = `500 13.5px ${font}`;
+            ctx.fillText('Пока пусто — сыграй!', cx, gy + 148);
+          } else {
+            const rankCols = ['#ffd84a', '#dce4f0', '#f09a56', '#8e8e93', '#7a7e88'];
+            for (let i = 0; i < 5; i++) {
+              const e = rsnBoard[i];
+              const ry = gy + 58 + i * 38;
+              ctx.fillStyle = i === 0 ? 'rgba(255,216,74,0.10)' : 'rgba(255,255,255,0.045)';
+              ctx.beginPath(); ctx.roundRect(gx + 18, ry, gw - 36, 31, 10); ctx.fill();
+              ctx.textAlign = 'left';
+              ctx.fillStyle = rankCols[i];
+              ctx.font = `700 13px ${font}`;
+              ctx.fillText(`#${i + 1}`, gx + 30, ry + 16);
+              if (e) {
+                ctx.fillStyle = '#f4f7fc';
+                ctx.font = `700 14.5px ${font}`;
+                ctx.fillText(String(e.score), gx + 68, ry + 16);
+                ctx.textAlign = 'right';
+                ctx.fillStyle = '#9aa0aa';
+                ctx.font = `500 11.5px ${font}`;
+                ctx.fillText(`Д${e.len}  ·  ${e.date || '—'}`, gx + gw - 30, ry + 16);
+              } else {
+                ctx.fillStyle = 'rgba(255,255,255,0.22)';
+                ctx.font = `500 13px ${font}`;
+                ctx.fillText('—', gx + 68, ry + 16);
+              }
+            }
+          }
+
+          const [clrB, backB] = rsnGetBtns();
+          ctx.fillStyle = rsnSt.clearConfirm > 0 ? 'rgba(255,69,58,0.26)' : 'rgba(255,255,255,0.08)';
+          ctx.strokeStyle = rsnSt.clearConfirm > 0 ? '#ff453a' : 'rgba(255,255,255,0.18)';
+          ctx.lineWidth = 1.3;
+          ctx.beginPath(); ctx.roundRect(clrB.x, clrB.y, clrB.w, clrB.h, 17); ctx.fill(); ctx.stroke();
+          ctx.textAlign = 'center';
+          ctx.fillStyle = rsnSt.clearConfirm > 0 ? '#ff8b84' : '#c6cbd4';
+          ctx.font = `600 12.5px ${font}`;
+          ctx.fillText(rsnSt.clearConfirm > 0 ? 'Точно?' : 'Сброс', clrB.x + clrB.w / 2, clrB.y + clrB.h / 2 + 0.5);
+
+          ctx.fillStyle = snCol;
+          ctx.beginPath(); ctx.roundRect(backB.x, backB.y, backB.w, backB.h, 17); ctx.fill();
+          ctx.fillStyle = '#04140e';
+          ctx.font = `600 13px ${font}`;
+          ctx.fillText('Назад', backB.x + backB.w / 2, backB.y + backB.h / 2 + 0.5);
+        } else if (rsnSt.state === 'over') {
+          ctx.fillStyle = 'rgba(0,0,0,0.80)';
+          ctx.fillRect(0, 0, S, S);
+          const gx = 84, gy = 78, gw = 312, gh = 314;
+          ctx.fillStyle = cardFill;
+          ctx.strokeStyle = rsnSt.isNewHi ? '#ffd84a' : snCol;
+          ctx.lineWidth = 1.5;
+          if (isNothingS) ctx.setLineDash([2, 4]);
+          ctx.beginPath(); ctx.roundRect(gx, gy, gw, gh, 30); ctx.fill(); ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = rsnSt.isNewHi ? '#ffd84a' : snCol;
+          ctx.font = `700 13px ${font}`;
+          ctx.fillText(rsnSt.isNewHi ? '★ НОВЫЙ РЕКОРД ★' : 'ИГРА ОКОНЧЕНА', cx, gy + 30);
+
+          ctx.fillStyle = '#ffffff';
+          ctx.font = `700 32px ${font}`;
+          ctx.fillText(String(rsnSt.score), cx, gy + 66);
+
+          ctx.fillStyle = '#9aa0aa';
+          ctx.font = `500 12.5px ${font}`;
+          const rkTxt = rsnSt.lastRank > 0 ? `  ·  #${rsnSt.lastRank} в ТОП-5` : '';
+          ctx.fillText(`Длина ${3 + rsnSt.apples}  ·  Рекорд: ${rsnHi}${rkTxt}`, cx, gy + 96);
+
+          const rankCols = ['#ffd84a', '#dce4f0', '#f09a56'];
+          for (let i = 0; i < 3; i++) {
+            const e = rsnBoard[i];
+            const ry = gy + 120 + i * 38;
+            const isCur = e && rsnSt.lastRank === i + 1 && e.score === rsnSt.score;
+            ctx.fillStyle = isCur ? 'rgba(56,232,158,0.18)' : 'rgba(255,255,255,0.045)';
+            ctx.strokeStyle = isCur ? snCol : 'transparent';
+            ctx.lineWidth = 1.1;
+            ctx.beginPath(); ctx.roundRect(gx + 22, ry, gw - 44, 31, 10); ctx.fill(); if (isCur) ctx.stroke();
+            ctx.textAlign = 'left';
+            ctx.fillStyle = rankCols[i];
+            ctx.font = `700 12.5px ${font}`;
+            ctx.fillText(`#${i + 1}`, gx + 34, ry + 16);
+            if (e) {
+              ctx.fillStyle = '#f4f7fc';
+              ctx.font = `700 14px ${font}`;
+              ctx.fillText(String(e.score), gx + 70, ry + 16);
+              ctx.textAlign = 'right';
+              ctx.fillStyle = '#8e8e93';
+              ctx.font = `500 11px ${font}`;
+              ctx.fillText(`Д${e.len} · ${e.date || '—'}`, gx + gw - 34, ry + 16);
+            } else {
+              ctx.fillStyle = 'rgba(255,255,255,0.22)';
+              ctx.font = `500 12.5px ${font}`;
+              ctx.fillText('—', gx + 70, ry + 16);
+            }
+          }
+
+          const [reB, bdB] = rsnGetBtns();
+          ctx.fillStyle = snCol;
+          ctx.beginPath(); ctx.roundRect(reB.x, reB.y, reB.w, reB.h, 17); ctx.fill();
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#04140e';
+          ctx.font = `700 13.5px ${font}`;
+          ctx.fillText('Ещё раз', reB.x + reB.w / 2, reB.y + reB.h / 2 + 0.5);
+
+          ctx.fillStyle = cardFill;
+          ctx.strokeStyle = 'rgba(56,232,158,0.56)';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath(); ctx.roundRect(bdB.x, bdB.y, bdB.w, bdB.h, 17); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#f2f2f5';
+          ctx.font = `600 13px ${font}`;
+          ctx.fillText('ТОП-5', bdB.x + bdB.w / 2, bdB.y + bdB.h / 2 + 0.5);
+        }
+
+        ctx.restore();
+        ctx.textBaseline = 'alphabetic';
       } else if (st.screen === 'arrows') {
         const cx = S / 2, cy = S / 2;
         const isNothingA = st.theme === 4;
@@ -12211,8 +12772,14 @@ function createJsFallbackPip() {
 
     const breathWave = osCfg.eco ? 0 : Math.sin(tSec * 1.45);
     const breathSway = osCfg.eco ? 0 : Math.sin(tSec * 0.72 + 0.8);
-    const emoDx = breathSway * 2.4 * lookRelax;
-    const emoDy = breathWave * (4.2 * (1 - sleepClose * 0.57)) + (-Math.abs(Math.sin(tSec * 2.8)) * 5.2 * emoBuoy * lookRelax) + emoHeavyY * lookRelax + moodHopY * lookRelax + 26 * sleepClose;
+    const _beatAgeMs = typeof simBeatLevelAt === 'number' ? Math.max(0, performance.now() - simBeatLevelAt) : 9999;
+    const _pulseAgeMs = typeof simBeatPulseAt === 'number' ? Math.max(0, performance.now() - simBeatPulseAt) : 9999;
+    const beatNow = (typeof simBeatLevel === 'number' && !isSleepState && _beatAgeMs < 600) ? simBeatLevel * Math.exp(-_beatAgeMs / 240) : 0;
+    const beatPulse = (typeof simBeatPulse === 'number' && !isSleepState && _pulseAgeMs < 550) ? simBeatPulse * Math.exp(-_pulseAgeMs / 155) : 0;
+    const beatBounceY = -beatPulse * 13 - beatNow * 5;
+    const beatTilt = Math.sin(tSec * 7.5) * beatNow * 0.095 + (typeof simBeatDir === 'number' ? simBeatDir : 1) * beatPulse * 0.06;
+    const emoDx = breathSway * 2.4 * lookRelax + Math.sin(tSec * 3.8) * beatNow * 5;
+    const emoDy = breathWave * (4.2 * (1 - sleepClose * 0.57)) + (-Math.abs(Math.sin(tSec * 2.8)) * 5.2 * emoBuoy * lookRelax) + emoHeavyY * lookRelax + moodHopY * lookRelax + beatBounceY * lookRelax + 26 * sleepClose;
     const R_FACE = 198;
     const EYE_HALF_ANG = 0.60 + eyeSpread * lookRelax;
     const thetaL = -EYE_HALF_ANG + faceYaw;
@@ -12241,11 +12808,11 @@ function createJsFallbackPip() {
       ctx.fillRect(0, 0, S, S);
       ctx.save();
       ctx.translate(S / 2, S / 2);
-      ctx.rotate(headRoll * 0.55);
-      const brScale = 1.24 * (1 + breathWave * 0.014);
+      ctx.rotate(headRoll * 0.55 + beatTilt);
+      const brScale = 1.24 * (1 + breathWave * 0.014 + beatPulse * 0.065 + beatNow * 0.025);
       ctx.scale(brScale, brScale);
       const shiftX = faceX * 18 + nx * 8 + (tcMoodOn ? emoDx * 0.50 : 0);
-      const shiftY = faceY * 14 + ny * 8 + (tcMoodOn ? emoDy * 0.42 : 0);
+      const shiftY = faceY * 14 + ny * 8 + (tcMoodOn ? emoDy * 0.42 : beatBounceY * 0.45);
       ctx.translate(shiftX, shiftY);
       const tcBlinkRaw = (!isSleepState && blinkLeft > 0) ? (1 - blinkLeft / Math.max(0.18, blinkDur)) : -1;
       const tcBlink = tcBlinkRaw >= 0 ? computeToycodeBlinkFromPhase(tcBlinkRaw) : 0;
@@ -13423,13 +13990,6 @@ function createJsFallbackPip() {
         ctx.restore();
       }
     }
-    const brightFace = Math.max(10, Math.min(100, osCfg.bright || 80));
-    const isToycodeFace = typeof getToycode === 'function' && getToycode() !== 'none';
-    if (brightFace < 100 && !isSleepState && !(isToycodeFace && brightFace >= 80)) {
-      const dimAlphaF = isToycodeFace ? ((80 - brightFace) / 70) * 0.62 : (1 - brightFace / 100) * 0.72;
-      ctx.fillStyle = `rgba(0,0,0,${dimAlphaF.toFixed(3)})`;
-      ctx.fillRect(0, 0, S, S);
-    }
   }
   const M = {
     _isJsFallback: true,
@@ -13555,6 +14115,10 @@ function createJsFallbackPip() {
           if (retroSt.state === 'board') retroCloseBoard();
           else if (retroSt.state === 'playing') retroFire(true);
           else retroStart();
+        } else if (st.screen === 'ringsnake') {
+          if (rsnSt.state === 'board') rsnCloseBoard();
+          else if (rsnSt.state === 'playing') rsnSt.angle += 0.45;
+          else rsnStart();
         } else if (st.screen === 'badge') {
           badgeLook = (badgeLook + 1) % 3;
         } else if (GAME_IDS.has(st.screen)) {
@@ -13599,6 +14163,11 @@ function createJsFallbackPip() {
     _sim_wheel: deltaY => {
       if (st.screen === 'retroarc') {
         retroSt.angle += Math.max(-0.48, Math.min(0.48, deltaY * 0.0046));
+        return true;
+      }
+      if (st.screen === 'ringsnake') {
+        rsnSt.targetAngle = null;
+        rsnSt.angle += Math.max(-0.5, Math.min(0.5, deltaY * 0.005));
         return true;
       }
       if (st.screen === 'orbit') {
@@ -13699,6 +14268,15 @@ function createJsFallbackPip() {
             retroSt.activeDrag = true;
             retroSt.angle = Math.atan2(y - S / 2, x - S / 2);
             retroFire(true);
+          }
+        } else if (st.screen === 'ringsnake') {
+          const b = rsnHitBtn(x, y);
+          rsnSt.pressedBtn = b ? b.id : null;
+          if (!b && rsnSt.state === 'playing') {
+            rsnSt.activeDrag = true;
+            if (Math.hypot(x - rsnSt.x, y - rsnSt.y) > 8) {
+              rsnSt.targetAngle = Math.atan2(y - rsnSt.y, x - rsnSt.x);
+            }
           }
         } else if (st.screen === 'orbit') {
           if (orbitSt.state === 'playing' || orbitSt.state === 'ready') {
@@ -13842,6 +14420,10 @@ function createJsFallbackPip() {
         } else if (st.screen === 'retroarc') {
           if (retroSt.state === 'playing') {
             retroSt.angle = Math.atan2(y - S / 2, x - S / 2);
+          }
+        } else if (st.screen === 'ringsnake') {
+          if (rsnSt.state === 'playing' && Math.hypot(x - rsnSt.x, y - rsnSt.y) > 8) {
+            rsnSt.targetAngle = Math.atan2(y - rsnSt.y, x - rsnSt.x);
           }
         } else if (st.screen === 'orbit') {
           orbitSt.paddle = Math.atan2(y - S / 2, x - S / 2);
@@ -14281,6 +14863,20 @@ function createJsFallbackPip() {
                 retroSt.angle = Math.atan2(touchLast[1] - S / 2, touchLast[0] - S / 2);
                 retroFire(true);
               }
+            } else if (st.screen === 'ringsnake') {
+              rsnSt.activeDrag = false;
+              const b = rsnHitBtn(touchLast[0], touchLast[1]);
+              rsnSt.pressedBtn = null;
+              if (b) {
+                if (b.id === 'start' || b.id === 'restart') rsnStart();
+                else if (b.id === 'board') rsnOpenBoard();
+                else if (b.id === 'closeBoard') rsnCloseBoard();
+                else if (b.id === 'clearBoard') rsnClearBoard();
+              } else if (rsnSt.state === 'playing' && Math.hypot(dx, dy) < 16) {
+                if (Math.hypot(touchLast[0] - rsnSt.x, touchLast[1] - rsnSt.y) > 8) {
+                  rsnSt.targetAngle = Math.atan2(touchLast[1] - rsnSt.y, touchLast[0] - rsnSt.x);
+                }
+              }
             } else if (st.screen === 'orbit') {
               orbitSt.activeDrag = false;
               if (Math.hypot(dx, dy) < 16) orbitLaunch();
@@ -14424,6 +15020,20 @@ function createJsFallbackPip() {
           else if (retroSt.state !== 'playing') retroOpenBoard();
         } else if (code === 82 || code === 114 || code === 1082 || code === 1050) {
           retroStart();
+        }
+      } else if (st.screen === 'ringsnake') {
+        if (code === 37 || code === 65 || code === 97 || code === 1092 || code === 1060) {
+          rsnSt.targetAngle = null; rsnSt.angle -= 0.42;
+        } else if (code === 39 || code === 68 || code === 100 || code === 1074 || code === 1042) {
+          rsnSt.targetAngle = null; rsnSt.angle += 0.42;
+        } else if (code === 32 || code === 13) {
+          if (rsnSt.state === 'board') rsnCloseBoard();
+          else if (rsnSt.state !== 'playing') rsnStart();
+        } else if (code === 76 || code === 108 || code === 1076 || code === 1044 || code === 9) {
+          if (rsnSt.state === 'board') rsnCloseBoard();
+          else if (rsnSt.state !== 'playing') rsnOpenBoard();
+        } else if (code === 82 || code === 114 || code === 1082 || code === 1050) {
+          rsnStart();
         }
       } else if (st.screen === 'orbit') {
         if (code === 37 || code === 65 || code === 97 || code === 1092 || code === 1060) orbitSt.paddle += 0.24;
@@ -15015,6 +15625,106 @@ function createJsFallbackPip() {
             }
             if (retroSt.state === 'playing') retroSt.enemies = aliveEnemies;
           }
+        } else if (st.screen === 'ringsnake') {
+          const cx = S / 2, cy = S / 2;
+          const rdt = Math.min(0.05, Math.max(0, dt));
+          if (rsnSt.shakeT > 0) rsnSt.shakeT = Math.max(0, rsnSt.shakeT - rdt);
+          if (rsnSt.hitFlash > 0) rsnSt.hitFlash = Math.max(0, rsnSt.hitFlash - rdt * 2.8);
+          if (rsnSt.clearConfirm > 0) rsnSt.clearConfirm = Math.max(0, rsnSt.clearConfirm - rdt);
+          if (rsnSt.glowT > 0) rsnSt.glowT = Math.max(0, rsnSt.glowT - rdt);
+
+          for (const p of rsnSt.parts) { p.x += p.vx * rdt; p.y += p.vy * rdt; p.vx *= 0.93; p.vy *= 0.93; p.age += rdt; }
+          rsnSt.parts = rsnSt.parts.filter(p => p.age < p.life);
+          for (const pop of rsnSt.popups) pop.age += rdt;
+          rsnSt.popups = rsnSt.popups.filter(pop => pop.age < pop.life);
+
+          if (rsnSt.state === 'playing') {
+            if (rsnSt.targetAngle !== null) {
+              let diff = rsnSt.targetAngle - rsnSt.angle;
+              while (diff > Math.PI) diff -= Math.PI * 2;
+              while (diff < -Math.PI) diff += Math.PI * 2;
+              const maxTurn = 6.2 * rdt;
+              if (Math.abs(diff) <= maxTurn) { rsnSt.angle = rsnSt.targetAngle; rsnSt.targetAngle = null; }
+              else rsnSt.angle += Math.sign(diff) * maxTurn;
+            } else if (!rsnSt.activeDrag && Math.abs(st.tilt[0]) > 0.08) {
+              rsnSt.angle += st.tilt[0] * 3.1 * rdt;
+            }
+
+            const curSpd = rsnSt.speed * (rsnSt.glowT > 0 ? 1.18 : 1.0);
+            rsnSt.x += Math.cos(rsnSt.angle) * curSpd * rdt;
+            rsnSt.y += Math.sin(rsnSt.angle) * curSpd * rdt;
+
+            // Keep smooth fixed-spacing body trail
+            if (!rsnSt.trail.length || Math.hypot(rsnSt.x - rsnSt.trail[0].x, rsnSt.y - rsnSt.trail[0].y) >= RSN_STEP_SEG) {
+              rsnSt.trail.unshift({ x: rsnSt.x, y: rsnSt.y });
+              while (rsnSt.trail.length > rsnSt.targetLen) rsnSt.trail.pop();
+            } else {
+              rsnSt.trail[0].x = rsnSt.x;
+              rsnSt.trail[0].y = rsnSt.y;
+            }
+
+            // Bonus golden star spawner
+            if (!rsnSt.bonus) {
+              rsnSt.bonusTimer -= rdt;
+              if (rsnSt.bonusTimer <= 0) {
+                const bp = rsnSpawnPoint(52);
+                rsnSt.bonus = { x: bp.x, y: bp.y, ttl: 8.5 };
+                rsnSt.bonusTimer = 11 + Math.random() * 5;
+              }
+            } else {
+              rsnSt.bonus.ttl -= rdt;
+              if (rsnSt.bonus.ttl <= 0) rsnSt.bonus = null;
+            }
+
+            // Eat apple
+            if (rsnSt.food && Math.hypot(rsnSt.x - rsnSt.food.x, rsnSt.y - rsnSt.food.y) < 17) {
+              const fx = rsnSt.food.x, fy = rsnSt.food.y;
+              rsnSt.apples++;
+              const pts = rsnSt.glowT > 0 ? 20 : 10;
+              rsnSt.score += pts;
+              rsnSt.targetLen += 4;
+              rsnSt.speed = Math.min(205, 112 + rsnSt.apples * 2.8);
+              rsnSpawnBurst(fx, fy, '#ff4a68', 10);
+              rsnSpawnPopup(fx, fy, `+${pts}`, rsnSt.glowT > 0 ? '#ffe04a' : '#7efcc4');
+              rsnSpawnFood();
+              M._sim_say(0);
+              triggerHaptic('SOFT_PURR', 0.12);
+            }
+
+            // Eat golden star
+            if (rsnSt.bonus && Math.hypot(rsnSt.x - rsnSt.bonus.x, rsnSt.y - rsnSt.bonus.y) < 19) {
+              const bx = rsnSt.bonus.x, by = rsnSt.bonus.y;
+              rsnSt.score += 40;
+              rsnSt.glowT = 5.0;
+              rsnSt.targetLen += 2;
+              rsnSpawnBurst(bx, by, '#ffe04a', 14);
+              rsnSpawnPopup(bx, by, '+40 ×2', '#ffe04a');
+              rsnSt.bonus = null;
+              M._sim_say(1);
+              triggerHaptic('SOFT_PURR', 0.18);
+            }
+
+            // Collision: outer rim or own tail
+            let crashed = Math.hypot(rsnSt.x - cx, rsnSt.y - cy) >= RSN_ARENA_R - 8;
+            if (!crashed && rsnSt.trail.length > 12) {
+              for (let i = 10; i < rsnSt.trail.length; i++) {
+                const seg = rsnSt.trail[i];
+                if (Math.hypot(rsnSt.x - seg.x, rsnSt.y - seg.y) < 8.5) {
+                  crashed = true;
+                  break;
+                }
+              }
+            }
+            if (crashed) {
+              rsnSt.shakeT = 0.24;
+              rsnSt.hitFlash = 1.0;
+              rsnSpawnBurst(rsnSt.x, rsnSt.y, '#ff453a', 16);
+              rsnRecordScore(rsnSt.score, rsnSt.apples);
+              rsnSt.state = 'over';
+              M._sim_say(2);
+              triggerHaptic('SOFT_PURR', 0.30);
+            }
+          }
         } else if (st.screen === 'mines') {
           if (touchDown && !minesSt.holdFired && minesSt.holdCell >= 0 && swipeBack.gestureLock === 'none' && tSec - minesSt.holdAt >= 0.36) {
             minesToggleFlag(minesSt.holdCell);
@@ -15106,7 +15816,7 @@ function createJsFallbackPip() {
       // Smooth natural blinking with mood-aware cadence and occasional cute double-blinks
       const activeMoodNow = st.reaction || (carryActive ? 'focused' : st.mood);
       const chargingBlinkBlocked = activeMoodNow === 'charging' && (getChargePhase().stage !== 'bolts' || getChargePhase().elapsed < 1.1 || getChargePhase().elapsed >= 2.85);
-      const noBlinkNow = !!(st.asleep || st.aod || BLINK_DISABLED_MOODS.has(activeMoodNow) || chargingBlinkBlocked);
+      const noBlinkNow = !!(st.screen !== 'pip' || st.asleep || st.aod || BLINK_DISABLED_MOODS.has(activeMoodNow) || chargingBlinkBlocked);
       const slowBlinkMood = activeMoodNow === 'sleepy' || activeMoodNow === 'bored' || activeMoodNow === 'dreamy' || activeMoodNow === 'sad' || activeMoodNow === 'content';
       const fastBlinkMood = activeMoodNow === 'curious' || activeMoodNow === 'surprised' || activeMoodNow === 'nervous' || activeMoodNow === 'playful' || activeMoodNow === 'focused';
       if (noBlinkNow) {
@@ -15382,7 +16092,7 @@ function createJsFallbackPip() {
       const emoPupOn = typeof isEmotionPupilStyle === 'function' && isEmotionPupilStyle();
       if (activeMoodNow !== prevMoodForPupil) {
         prevMoodForPupil = activeMoodNow;
-        if (emoPupOn && autoPupOn && !st.asleep && !st.aod && activeMoodNow !== 'charging') {
+        if (emoPupOn && autoPupOn && st.screen === 'pip' && !st.asleep && !st.aod && activeMoodNow !== 'charging') {
           const emoP = getEmotionPupilStyle(activeMoodNow);
           if (typeof setPupilStyle === 'function' && emoP !== curEyeStyleNow.pupilStyle) {
             setPupilStyle(emoP, false, true);
@@ -15606,7 +16316,7 @@ function createJsFallbackPip() {
       const moodBaseSec = typeof getMoodIntervalSec === 'function' ? getMoodIntervalSec() : 5;
       const moodIsFree = typeof isMoodRandom === 'function' && isMoodRandom();
       const moodEverySec = moodIsFree ? moodFreeSec : (moodBaseSec * moodRand);
-      if (st.auto && !st.asleep && !st.reaction && !carryActive) {
+      if (st.auto && !st.asleep && !st.reaction && !carryActive && st.screen === 'pip') {
         if ((tSec - lastMoodAt) >= moodEverySec) {
           refreshCareMood(true);
           moodRand = 0.80 + Math.random() * 0.45;
@@ -15624,8 +16334,10 @@ function createJsFallbackPip() {
           }
           lastMoodAt = tSec;
         }
+      } else if (st.screen !== 'pip') {
+        lastMoodAt = tSec;
       }
-      if (typeof isAutoPupilStyle === 'function' && isAutoPupilStyle() && !st.asleep && !st.aod && displayOn && !idleBlanked && activeMoodNow !== 'charging') {
+      if (typeof isAutoPupilStyle === 'function' && isAutoPupilStyle() && st.screen === 'pip' && !st.asleep && !st.aod && displayOn && !idleBlanked && activeMoodNow !== 'charging') {
         if (tSec >= nextAutoPupilAt) {
           if (typeof pickNextAutoPupilStyle === 'function') {
             pickNextAutoPupilStyle(activeMoodNow);
@@ -15635,6 +16347,8 @@ function createJsFallbackPip() {
           const pDelay = pIsRandom ? (2.5 + Math.random() * 11.5) : pBaseSec;
           nextAutoPupilAt = tSec + pDelay;
         }
+      } else if (st.screen !== 'pip') {
+        nextAutoPupilAt = Math.max(nextAutoPupilAt, tSec + 0.8);
       }
 
       const scrollLerp = 1 - Math.exp(-dt * 15);
@@ -16136,6 +16850,11 @@ function readOsSettingsFromStorage() {
   };
 }
 let osSettings = readOsSettingsFromStorage();
+let simBeatLevel = 0;
+let simBeatPulse = 0;
+let simBeatDir = 1;
+let simBeatLevelAt = 0;
+let simBeatPulseAt = 0;
 function getOsSettings() { return osSettings; }
 function getUiColor() { return osSettings.uiColor || '#ff5a1f'; }
 function notifyParentSync(payload) {
@@ -16716,6 +17435,16 @@ addEventListener('message', e => {
     const bgVal = e.data.bg !== undefined ? e.data.bg : e.data.toycodeBg;
     setToycodeBg(bgVal === 'black' || bgVal === true ? 'black' : 'white', false);
   }
+  if (e.data && e.data.type === 'pip-beat') {
+    const lv = Math.max(0, Math.min(1, Number(e.data.level) || 0));
+    simBeatLevel = lv;
+    simBeatLevelAt = performance.now();
+    if (e.data.beat) {
+      simBeatPulse = Math.max(0.75, 0.85 + lv * 0.15);
+      simBeatPulseAt = performance.now();
+      simBeatDir = -simBeatDir;
+    }
+  }
   if (e.data && e.data.type === 'pip-badge') {
     badgeData = {
       first: e.data.first || 'Твоё',
@@ -16803,7 +17532,7 @@ const SCREENS = { pair: 'сопряжение', call: 'звонок', banner: '�
   settings_display: 'экран и питание', settings_clock: 'часы и дата', settings_board: 'инфо о плате', settings_eyes: 'глаза и вид', settings_toycodes: 'тойкоды', settings_sensors: 'датчики и звук',
   pip: 'n1x', menu: 'меню', stopwatch: 'секундомер', calc: 'калькулятор', badge: 'бейдж', clock: 'часы', care: 'n1x: забота', qr: 'Quick QR', qr_view: 'Quick QR · Код', timer: 'таймер',
   torch: 'фонарик', ball: 'шарик', notify: 'уведомления', camera: 'камера', remote: 'пульт', maze: 'лабиринт',
-  games: 'игры', retroarc: 'Звёздный стрелок', orbit: 'Orbit Арканоид', dino: 'Динозаврик', flappy: 'Flappy Bird', g2048: '2048', xo: 'крестики-нолики', mines: 'сапёр', eight: 'шар-восьмёрка', coin: 'монетка', dice: 'кубик', noise: 'шумомер' };
+  games: 'игры', retroarc: 'Звёздный стрелок', ringsnake: 'Круговая змейка', orbit: 'Orbit Арканоид', dino: 'Динозаврик', flappy: 'Flappy Bird', g2048: '2048', xo: 'крестики-нолики', mines: 'сапёр', eight: 'шар-восьмёрка', coin: 'монетка', dice: 'кубик', noise: 'шумомер' };
 const NEEDS = [['food', 'Еда'], ['energy', 'Энергия'], ['vigor', 'Бодрость'], ['fun', 'Веселье'], ['love', 'Внимание'], ['walk', 'Прогулки'], ['dayMood', 'Настроение дня']];
 const needsEl = document.getElementById('needs');
 needsEl.innerHTML = NEEDS.map(([k, t]) => `<div class="need"><span>${t}</span><div class="bar" id="bar-${k}"><i></i></div><span class="val" id="val-${k}"></span></div>`).join('');
