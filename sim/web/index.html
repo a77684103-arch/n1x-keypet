@@ -81,6 +81,34 @@
   .toycode-tile .tc-none { background: #141519; display: grid; place-items: center; font-size: 14px; color: var(--dim); }
   .toycode-tile.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
   .toycode-tile.on canvas, .toycode-tile.on .tc-none { border-color: var(--accent-fg); }
+  .preset-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+  .preset-item { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 9px; background: var(--btn); border: 1px solid #353844; transition: border-color .12s, background .12s; }
+  .preset-item:hover { background: var(--btn-hover); border-color: var(--accent-soft); }
+  .preset-item.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .preset-apply { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; background: transparent; border: 0; padding: 0; text-align: left; color: inherit; cursor: pointer; }
+  .preset-apply:hover { background: transparent; border-color: transparent; }
+  .preset-swatch { position: relative; width: 28px; height: 22px; border-radius: 11px; flex: none; display: grid; place-items: center; box-shadow: 0 0 0 2px #000, 0 0 0 3.5px var(--p-ui, #ff5a1f); }
+  .preset-swatch i { display: block; width: 9px; height: 12px; border-radius: 50%; }
+  .preset-info { min-width: 0; flex: 1; }
+  .preset-name { display: block; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .preset-meta { display: block; font-size: 10.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .preset-act { flex: none; width: 26px; height: 26px; padding: 0; display: grid; place-items: center; font-size: 12px; border-radius: 6px; background: #141519; border: 1px solid #353844; color: var(--dim); }
+  .preset-act:hover { color: var(--text); border-color: var(--accent-soft); }
+  .preset-act.del:hover { color: #ff6961; border-color: rgba(255, 69, 58, 0.55); }
+  .preset-form { display: none; flex-direction: column; gap: 8px; margin-top: 8px; padding: 10px; border-radius: 10px; background: #101114; border: 1px solid #353844; }
+  .preset-form.open { display: flex; }
+  .preset-form input[type=text], .preset-form select { width: 100%; padding: 6px 8px; border-radius: 7px; border: 1px solid #353844; background: #18191e; color: var(--text); font: inherit; font-size: 12px; }
+  .preset-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .preset-form-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .preset-field { min-width: 0; }
+  .preset-field label { display: block; font-size: 10.5px; color: var(--dim); margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .preset-color-wrap { display: flex; flex-direction: column; align-items: stretch; gap: 3px; background: #18191e; border: 1px solid #353844; border-radius: 7px; padding: 3px 4px 4px; overflow: hidden; min-width: 0; }
+  .preset-color-wrap input[type=color] { width: 100%; height: 22px; padding: 0; border: 0; border-radius: 4px; background: transparent; cursor: pointer; display: block; }
+  .preset-color-wrap span { font-size: 10px; line-height: 1.1; color: var(--dim); font-family: ui-monospace, monospace; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .preset-empty { font-size: 12px; color: var(--dim); padding: 8px 10px; border-radius: 8px; background: #101114; border: 1px dashed #353844; text-align: center; }
+  .sim-group { background: #101114; border: 1px solid #24262d; border-radius: 10px; padding: 10px; margin-top: 8px; }
+  .sim-group-title { font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); margin: 0 0 8px; }
+  .preset-sep { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); border-top: 1px solid #24262d; padding-top: 6px; margin-top: 2px; }
 </style>
 <title>n1x — часы и симулятор</title>
 </head>
@@ -113,6 +141,144 @@
   </div>
   <div class="note">Точка — куда опущен край брелока. Глаза «скатываются» под наклон и через пару секунд привыкают к новому положению руки.</div>
 
+  <h2>Пресеты</h2>
+  <div class="row" style="gap:6px">
+    <button id="presetNewBtn" type="button" style="flex:1">+ Создать</button>
+    <button id="presetRandomBtn" type="button" style="flex:1">🎲 Рандом</button>
+  </div>
+  <div class="preset-form" id="presetForm">
+    <div class="preset-field">
+      <label for="presetNameInput">Название пресета</label>
+      <input type="text" id="presetNameInput" maxlength="32" placeholder="Например: Неоновый кот">
+    </div>
+    <div class="preset-sep">Форма и размер</div>
+    <div class="preset-form-grid">
+      <div class="preset-field">
+        <label for="presetEyeShape">Форма глаз</label>
+        <select id="presetEyeShape"></select>
+      </div>
+      <div class="preset-field">
+        <label for="presetTheme">Интерфейс</label>
+        <select id="presetTheme"></select>
+      </div>
+    </div>
+    <div class="slider-row" style="margin-top:0">
+      <label for="presetEyeSizeRange" style="min-width:92px">Размер глаз</label>
+      <input type="range" id="presetEyeSizeRange" min="0.7" max="1.3" step="0.05" value="1">
+      <output id="presetEyeSizeOut">100%</output>
+    </div>
+    <div class="slider-row" style="margin-top:0">
+      <label for="presetEyeGapRange" style="min-width:92px">Расстояние</label>
+      <input type="range" id="presetEyeGapRange" min="0.7" max="1.35" step="0.05" value="1">
+      <output id="presetEyeGapOut">100%</output>
+    </div>
+    <div class="slider-row" style="margin-top:0">
+      <label for="presetPupilScaleRange" style="min-width:92px">Размер зрачка</label>
+      <input type="range" id="presetPupilScaleRange" min="0.55" max="1.5" step="0.05" value="1">
+      <output id="presetPupilScaleOut">100%</output>
+    </div>
+
+    <div class="preset-sep">Цвета и гетерохромия</div>
+    <div class="preset-form-grid three">
+      <div class="preset-field">
+        <label for="presetEyeColor">Цвет глаз</label>
+        <div class="preset-color-wrap"><input type="color" id="presetEyeColor" value="#ffffff"><span id="presetEyeColorHex">#ffffff</span></div>
+      </div>
+      <div class="preset-field">
+        <label for="presetPupilColor">Зрачок</label>
+        <div class="preset-color-wrap"><input type="color" id="presetPupilColor" value="#050609"><span id="presetPupilColorHex">#050609</span></div>
+      </div>
+      <div class="preset-field">
+        <label for="presetUiColor">Интерфейс</label>
+        <div class="preset-color-wrap"><input type="color" id="presetUiColor" value="#ff5a1f"><span id="presetUiColorHex">#ff5a1f</span></div>
+      </div>
+    </div>
+    <div class="row" style="margin-top:0">
+      <button id="presetHeteroBtn" type="button" style="flex:1">Гетерохромия: выкл</button>
+    </div>
+    <div class="preset-form-grid" id="presetHeteroColors" style="display:none">
+      <div class="preset-field">
+        <label for="presetEyeColorRight">Глаз (прав.)</label>
+        <div class="preset-color-wrap"><input type="color" id="presetEyeColorRight" value="#6ee7d2"><span class="preset-color-hex" id="presetEyeColorRightHex">#6ee7d2</span></div>
+      </div>
+      <div class="preset-field">
+        <label for="presetPupilColorRight">Зрачок (прав.)</label>
+        <div class="preset-color-wrap"><input type="color" id="presetPupilColorRight" value="#050609"><span class="preset-color-hex" id="presetPupilColorRightHex">#050609</span></div>
+      </div>
+    </div>
+
+    <div class="preset-sep">Зрачки и блики</div>
+    <div class="preset-form-grid">
+      <div class="preset-field">
+        <label for="presetPupilStyle">Стиль зрачков</label>
+        <select id="presetPupilStyle"></select>
+      </div>
+      <div class="preset-field">
+        <label for="presetEyeHighlight">Блики в глазах</label>
+        <select id="presetEyeHighlight">
+          <option value="none">Выкл</option>
+          <option value="classic">Классика</option>
+          <option value="anime">Аниме (двойной)</option>
+          <option value="star">Звёздочка</option>
+        </select>
+      </div>
+    </div>
+    <div class="preset-field" style="display:flex;flex-direction:column;gap:5px">
+      <button id="presetEmotionPupilBtn" type="button" style="width:100%">Зрачки от эмоции: выкл</button>
+      <button id="presetAutoPupilBtn" type="button" style="width:100%">Сам меняет зрачки: выкл</button>
+      <button id="presetEyeGlowBtn" type="button" class="on" style="width:100%">Неоновое свечение: вкл</button>
+    </div>
+
+    <div class="preset-sep">Моргание и тайминги</div>
+    <div class="slider-row" style="margin-top:0">
+      <label for="presetBlinkIntervalRange" style="min-width:92px">Моргание</label>
+      <input type="range" id="presetBlinkIntervalRange" min="1" max="15" step="0.5" value="4">
+      <output id="presetBlinkIntervalOut">4 сек.</output>
+    </div>
+    <div class="slider-row" style="margin-top:0">
+      <label for="presetBlinkSpeedRange" style="min-width:92px">Скорость морг.</label>
+      <input type="range" id="presetBlinkSpeedRange" min="0.5" max="2" step="0.1" value="1">
+      <output id="presetBlinkSpeedOut">1.0x</output>
+    </div>
+    <div class="slider-row" style="margin-top:0">
+      <label for="presetPupilIntervalRange" style="min-width:92px">Смена зрачков</label>
+      <input type="range" id="presetPupilIntervalRange" min="1" max="30" step="1" value="8">
+      <output id="presetPupilIntervalOut">8 сек.</output>
+      <button id="presetPupilRandomBtn" type="button">Рандом</button>
+    </div>
+    <div class="slider-row" style="margin-top:0">
+      <label for="presetMoodIntervalRange" style="min-width:92px">Смена эмоции</label>
+      <input type="range" id="presetMoodIntervalRange" min="1" max="30" step="1" value="5">
+      <output id="presetMoodIntervalOut">5 сек.</output>
+      <button id="presetMoodRandomBtn" type="button">Рандом</button>
+    </div>
+    <div class="slider-row" style="margin-top:0">
+      <label for="presetLookIntervalRange" style="min-width:92px">Смена взгляда</label>
+      <input type="range" id="presetLookIntervalRange" min="1" max="30" step="1" value="2">
+      <output id="presetLookIntervalOut">2 сек.</output>
+      <button id="presetLookRandomBtn" type="button">Рандом</button>
+    </div>
+    <div class="row" style="gap:6px;margin-top:4px">
+      <button id="presetSaveBtn" type="button" class="on" style="flex:1">Сохранить</button>
+      <button id="presetCancelBtn" type="button" style="flex:1">Отмена</button>
+    </div>
+  </div>
+  <div class="preset-list" id="presetList"></div>
+  <div class="row" style="margin-top:8px">
+    <button id="dayNightAutoBtn" type="button" style="flex:1">Автосмена день/ночь: выкл</button>
+  </div>
+  <div class="preset-form-grid" id="dayNightPickers" style="margin-top:6px">
+    <div class="preset-field">
+      <label for="dayPresetSelect">День (07–21)</label>
+      <select id="dayPresetSelect"></select>
+    </div>
+    <div class="preset-field">
+      <label for="nightPresetSelect">Ночь (21–07)</label>
+      <select id="nightPresetSelect"></select>
+    </div>
+  </div>
+  <div class="note">Пресеты сохраняют стиль глаз, блики, моргание, зрачки, интерфейс, их цвета, свечение и тайминги смены зрачков, эмоций и взгляда.</div>
+
   <h2>Стиль</h2>
   <div class="grid two" id="themes"></div>
   <div class="note" style="margin-top:8px">Цвет интерфейса</div>
@@ -122,33 +288,115 @@
   <div class="note">Меняет меню и приложения (n1x остаётся прежним). На брелоке — приложение «Стиль» в меню.</div>
 
   <h2>Глаза n1x</h2>
-  <div class="grid" id="eyeShapes"></div>
-  <div class="note" style="margin-top:8px">Цвет глаз</div>
-  <div class="row" style="margin-top:4px;flex-wrap:wrap;gap:6px" id="eyeColors">
-    <input type="color" id="eyeColorPicker" value="#ffffff" title="Свой цвет глаз" style="width:36px;height:28px;padding:0;border:1px solid #353844;border-radius:6px;background:transparent;cursor:pointer;">
+
+  <div class="sim-group">
+    <div class="sim-group-title">Форма и размер</div>
+    <div class="grid" id="eyeShapes"></div>
+    <div class="slider-row">
+      <label for="eyeSizeRange" style="min-width:92px">Размер глаз</label>
+      <input type="range" id="eyeSizeRange" min="0.7" max="1.3" step="0.05" value="1">
+      <output id="eyeSizeOut">100%</output>
+    </div>
+    <div class="slider-row" style="margin-top:4px">
+      <label for="eyeGapRange" style="min-width:92px">Расстояние</label>
+      <input type="range" id="eyeGapRange" min="0.7" max="1.35" step="0.05" value="1">
+      <output id="eyeGapOut">100%</output>
+    </div>
+    <div class="slider-row" style="margin-top:4px">
+      <label for="pupilScaleRange" style="min-width:92px">Размер зрачка</label>
+      <input type="range" id="pupilScaleRange" min="0.55" max="1.5" step="0.05" value="1">
+      <output id="pupilScaleOut">100%</output>
+    </div>
+    <div id="absOptsBox" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.08)">
+      <div class="row" style="margin-bottom:6px">
+        <button id="absGlitchBtn" type="button" class="on" style="flex:1">Глитч-эффект: вкл</button>
+      </div>
+      <div class="slider-row">
+        <label for="absMiniCountRange" style="min-width:92px">Мини-глаза</label>
+        <input type="range" id="absMiniCountRange" min="0" max="28" step="1" value="18">
+        <output id="absMiniCountOut">18</output>
+      </div>
+      <div class="slider-row" style="margin-top:4px">
+        <label for="absBlinkSpeedRange" style="min-width:92px">Моргание мини</label>
+        <input type="range" id="absBlinkSpeedRange" min="0.3" max="3" step="0.1" value="1">
+        <output id="absBlinkSpeedOut">1.0x</output>
+      </div>
+    </div>
   </div>
-  <div class="note" style="margin-top:8px">Цвет зрачков</div>
-  <div class="row" style="margin-top:4px;flex-wrap:wrap;gap:6px" id="pupilColors">
-    <input type="color" id="pupilColorPicker" value="#050609" title="Свой цвет зрачков" style="width:36px;height:28px;padding:0;border:1px solid #353844;border-radius:6px;background:transparent;cursor:pointer;">
+
+  <div class="sim-group">
+    <div class="sim-group-title">Цвет и гетерохромия</div>
+    <div class="note" style="margin-top:0">Цвет глаз</div>
+    <div class="row" style="margin-top:4px;flex-wrap:wrap;gap:6px" id="eyeColors">
+      <input type="color" id="eyeColorPicker" value="#ffffff" title="Свой цвет глаз" style="width:36px;height:28px;padding:0;border:1px solid #353844;border-radius:6px;background:transparent;cursor:pointer;">
+    </div>
+    <div class="note" style="margin-top:8px">Цвет зрачков</div>
+    <div class="row" style="margin-top:4px;flex-wrap:wrap;gap:6px" id="pupilColors">
+      <input type="color" id="pupilColorPicker" value="#050609" title="Свой цвет зрачков" style="width:36px;height:28px;padding:0;border:1px solid #353844;border-radius:6px;background:transparent;cursor:pointer;">
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button id="heteroBtn" type="button" style="flex:1">Гетерохромия: выкл</button>
+    </div>
+    <div class="preset-form-grid" id="heteroColorsBox" style="display:none;margin-top:6px">
+      <div class="preset-field">
+        <label for="eyeColorRightPicker">Правый глаз</label>
+        <div class="preset-color-wrap"><input type="color" id="eyeColorRightPicker" value="#6ee7d2"><span class="preset-color-hex" id="eyeColorRightHex">#6ee7d2</span></div>
+      </div>
+      <div class="preset-field">
+        <label for="pupilColorRightPicker">Правый зрачок</label>
+        <div class="preset-color-wrap"><input type="color" id="pupilColorRightPicker" value="#050609"><span class="preset-color-hex" id="pupilColorRightHex">#050609</span></div>
+      </div>
+    </div>
   </div>
-  <div class="note" style="margin-top:8px">Стиль зрачков</div>
-  <div class="grid" id="pupilStyles"></div>
-  <div class="row" style="margin-top:8px">
-    <button id="emotionPupilBtn" type="button" class="on" style="flex:1">Зрачки от эмоции: вкл</button>
+
+  <div class="sim-group">
+    <div class="sim-group-title">Зрачки</div>
+    <div class="grid" id="pupilStyles"></div>
+    <div class="row" style="margin-top:8px;gap:6px">
+      <button id="emotionPupilBtn" type="button" class="on" style="flex:1">Зрачки от эмоции: вкл</button>
+      <button id="autoPupilBtn" type="button" style="flex:1">Сам меняет зрачки: выкл</button>
+    </div>
+    <div class="slider-row">
+      <label for="pupilIntervalRange" style="min-width:92px">Смена зрачков</label>
+      <input type="range" id="pupilIntervalRange" min="1" max="30" step="1" value="8">
+      <output id="pupilIntervalOut">8 сек.</output>
+      <button id="pupilRandomBtn" type="button" title="Отключить бегунок и менять стиль зрачков в случайное время">Рандом</button>
+    </div>
   </div>
-  <div class="row" style="margin-top:6px">
-    <button id="autoPupilBtn" type="button" style="flex:1">Сам меняет зрачки: выкл</button>
+
+  <div class="sim-group">
+    <div class="sim-group-title">Блики, свечение и моргание</div>
+    <div class="grid" id="eyeHighlights"></div>
+    <div class="row" style="margin-top:8px">
+      <button id="eyeGlowBtn" type="button" class="on" style="flex:1">Неоновое свечение: вкл</button>
+    </div>
+    <div class="slider-row">
+      <label for="blinkIntervalRange" style="min-width:92px">Частота морг.</label>
+      <input type="range" id="blinkIntervalRange" min="1" max="15" step="0.5" value="4">
+      <output id="blinkIntervalOut">4 сек.</output>
+    </div>
+    <div class="slider-row" style="margin-top:4px">
+      <label for="blinkSpeedRange" style="min-width:92px">Скорость морг.</label>
+      <input type="range" id="blinkSpeedRange" min="0.5" max="2" step="0.1" value="1">
+      <output id="blinkSpeedOut">1.0x</output>
+    </div>
   </div>
-  <div class="slider-row">
-    <label for="pupilIntervalRange">Смена зрачков</label>
-    <input type="range" id="pupilIntervalRange" min="1" max="30" step="1" value="8">
-    <output id="pupilIntervalOut">8 сек.</output>
-    <button id="pupilRandomBtn" type="button" title="Отключить бегунок и менять стиль зрачков в случайное время">Рандом</button>
+
+  <div class="sim-group">
+    <div class="sim-group-title">Поведение и реакции</div>
+    <div class="row" style="gap:6px">
+      <button id="nightSquintBtn" type="button" class="on" style="flex:1">Прищур ночью: вкл</button>
+      <button id="lowBatReactBtn" type="button" class="on" style="flex:1">Реакция на заряд: вкл</button>
+    </div>
+    <div class="row" style="margin-top:6px;gap:6px">
+      <button id="wakeGreetBtn" type="button" class="on" style="flex:1">Реакция на утро: вкл</button>
+      <button id="shakeReactBtn" type="button" class="on" style="flex:1">Головокружение: вкл</button>
+    </div>
+    <div class="row" style="margin-top:6px">
+      <button id="shakeTestBtn" type="button" style="flex:1">Покружить n1x</button>
+    </div>
   </div>
-  <div class="row" style="margin-top:8px">
-    <button id="eyeGlowBtn" type="button" class="on" style="flex:1">Неоновое свечение: вкл</button>
-  </div>
-  <div class="note">Форма, стиль зрачков и цвета сохраняются и синхронизируются с вкладкой «Настройки».</div>
+  <div class="note">Все параметры синхронизируются с вкладкой «Настройки».</div>
 
   <h2>Тойкоды</h2>
   <div class="toycode-grid" id="toycodeGrid"></div>
@@ -4399,11 +4647,11 @@ function drawToycodeVectorFace(c, id, opts = {}) {
   if (petActive) {
     petHeartsT = petElapsed >= 90 ? 99 : (petElapsed - PET_HOLD_END);
     if (petElapsed < PET_HOLD_END) {
-      petLid = tcSm01(petElapsed / 0.24) * 0.58;
+      petLid = tcSm01(petElapsed / 0.24);
       petDown = tcSm01(petElapsed / 0.48);
     } else if (petElapsed < 1.28) {
       const after = petElapsed - PET_HOLD_END;
-      petLid = (1 - tcSm01(after / 0.20)) * 0.58;
+      petLid = 1 - tcSm01(after / 0.22);
       const liftU = Math.min(1, after / 0.30);
       petDown = 1 - (1 - Math.pow(1 - liftU, 4));
       petSnapLift = Math.sin(Math.min(1, after / 0.40) * Math.PI) * (1 - Math.min(1, after / 0.40) * 0.25);
@@ -4639,6 +4887,10 @@ function drawToycodeVectorFace(c, id, opts = {}) {
         c.quadraticCurveTo(ex, midY, ex - rx - 4, lidY);
         c.closePath();
         c.fill();
+        if (b > 0.78) {
+          c.globalAlpha = Math.min(1, (b - 0.78) / 0.14);
+          c.fillRect(ex - rx - 4, ey - ry - 4, (rx + 4) * 2, (ry + 4) * 2);
+        }
         c.restore();
         // Smooth curved lash edge sliding down gracefully with the eyelid (tilted outward left/right while lowered in pet mood)
         const lw = Math.max(3.0, Math.min(4.6, spec.rx * 0.22));
@@ -5371,7 +5623,7 @@ function createJsFallbackPip() {
     }
     return uiAcc;
   };
-  const drawNeonEyeBackGlow = (targetCtx, gx, gy, rxGlow, ryGlow, rgb, alpha) => {
+  const drawNeonEyeBackGlow = (targetCtx, gx, gy, rxGlow, ryGlow, rgb, alpha, rot = 0) => {
     if (!targetCtx || typeof targetCtx.createRadialGradient !== 'function') return;
     const rxG = Math.max(12, rxGlow);
     const ryG = Math.max(10, ryGlow);
@@ -5381,6 +5633,7 @@ function createJsFallbackPip() {
     targetCtx.save();
     targetCtx.globalCompositeOperation = 'screen';
     targetCtx.translate(gx, gy);
+    if (rot) targetCtx.rotate(rot);
     targetCtx.scale(1, ryG / rxG);
     const grad = targetCtx.createRadialGradient(0, 0, 0, 0, 0, rxG);
     grad.addColorStop(0, `rgba(${r},${g},${b},${(a * 0.92).toFixed(3)})`);
@@ -5922,11 +6175,12 @@ function createJsFallbackPip() {
 
   function rsnSpawnPoint(minDist = 36) {
     const cx = S / 2, cy = S / 2;
-    for (let k = 0; k < 28; k++) {
+    for (let k = 0; k < 36; k++) {
       const a = Math.random() * Math.PI * 2;
-      const r = 24 + Math.random() * (RSN_ARENA_R - 54);
+      const r = 24 + Math.random() * (RSN_ARENA_R - 62);
       const px = cx + Math.cos(a) * r;
       const py = cy + Math.sin(a) * r;
+      if (Math.abs(px - cx) < 108 && py < 82) continue;
       if (Math.hypot(px - rsnSt.x, py - rsnSt.y) < minDist) continue;
       let hitBody = false;
       for (let i = 0; i < rsnSt.trail.length; i += 2) {
@@ -5935,7 +6189,7 @@ function createJsFallbackPip() {
       }
       if (!hitBody) return { x: px, y: py };
     }
-    return { x: cx + (Math.random() - 0.5) * 140, y: cy + (Math.random() - 0.5) * 140 };
+    return { x: cx + (Math.random() - 0.5) * 120, y: cy + 28 + (Math.random() - 0.5) * 90 };
   }
 
   function rsnSpawnFood() {
@@ -7333,6 +7587,7 @@ function createJsFallbackPip() {
   let saccadePop = 0, saccadePopV = 0;
   let pupilLive = [1, 1], pupilLiveVel = [0, 0];
   let headRoll = 0, headRollVel = 0, idleRollTarget = 0, blinkDur = 0.21;
+  let nextHeadTurnAt = 2.6;
   let hoverGazeUntil = 0, lastHoverPos = [-1, -1];
   let lookAtUserUntil = 2.6, pupilCenterMix = 0, pupilCenterMixVel = 0, pupilCenterTarget = 0;
   let camView = [0, 0.16, 0.98];
@@ -7372,6 +7627,120 @@ function createJsFallbackPip() {
   let eyeStyleSeeded = false;
   let prevMoodForPupil = 'curious';
   let dispEyeShape = 'default';
+  let absMiniEyes = [];
+  let absMiniWasActive = false;
+  let absMiniLastCount = -1;
+  function getAbsGlitchState(t, seed = 0) {
+    const win = Math.floor(t * 0.42 + seed * 1.37);
+    const h = Math.sin(win * 127.1 + seed * 311.7) * 43758.5453;
+    const frac = h - Math.floor(h);
+    if (frac > 0.36) return null;
+    const inWin = (t * 0.42 + seed * 1.37) - win;
+    const start = 0.08 + ((Math.sin(win * 73.3 + seed * 19.1) * 43758.5453) % 1 + 1) % 1 * 0.72;
+    const dur = 0.055 + ((Math.sin(win * 41.9 + seed * 53.7) * 43758.5453) % 1 + 1) % 1 * 0.045;
+    if (inWin < start || inWin > start + dur) return null;
+    const step = Math.floor(t * 30 + seed * 7.3);
+    const jx = Math.sin(step * 91.7 + seed * 17.3);
+    const jy = Math.cos(step * 113.1 + seed * 29.7);
+    const amp = 0.55 + 0.45 * Math.abs(Math.sin(step * 43.3));
+    return { jx, jy, amp, step };
+  }
+  let absMiniSpecks = [];
+  const ABS_EYE_PALETTES = [
+    { glow: '#ff28b8', base: '#a200ff', rings: ['#ff1898', '#ff70e2', '#ffffff', '#ff22b5', '#b517ff', '#ffffff', '#ff4bc6', '#ffffff'] },
+    { glow: '#9b30ff', base: '#5a00e0', rings: ['#8a2bff', '#be52ff', '#ffffff', '#6c2eff', '#d866ff', '#ffffff', '#4a70ff', '#ffffff'] },
+    { glow: '#ffe600', base: '#3eff2e', rings: ['#4dff38', '#ffe600', '#ffffff', '#ffd900', '#fff480', '#ffffff', '#ffbe00', '#c89600'] },
+    { glow: '#18ffba', base: '#00c8ff', rings: ['#ff2fb2', '#ffe600', '#38ff5a', '#00e5ff', '#ffffff', '#52ff92', '#c8ff66', '#ffffff'] },
+    { glow: '#00c8ff', base: '#2c4dff', rings: ['#7b2fff', '#2260ff', '#00ccff', '#ffffff', '#2f9bff', '#ffffff', '#00eaff', '#68b4ff'] },
+    { glow: '#ff7b00', base: '#ff1898', rings: ['#ff1898', '#ff6a00', '#ffffff', '#ffc400', '#ff4da6', '#ffffff', '#ffe040', '#ff9900'] }
+  ];
+  function traceAbsAlmondPath(c, rx, ry) {
+    const cy = ry * 1.33;
+    c.beginPath();
+    c.moveTo(-rx, 0);
+    c.bezierCurveTo(-rx * 0.42, -cy, rx * 0.42, -cy, rx, 0);
+    c.bezierCurveTo(rx * 0.42, cy, -rx * 0.42, cy, -rx, 0);
+    c.closePath();
+  }
+  function generateAbsMiniSpecks(count = 28) {
+    const cols = ['#ff42c6', '#00e5ff', '#ffe600', '#9d4bff', '#58ff6a', '#ff8c24', '#ffffff'];
+    const out = [];
+    for (let a = 0; a < 500 && out.length < count; a++) {
+      const ang = Math.random() * Math.PI * 2;
+      const rad = 58 + Math.random() * 156;
+      const ox = Math.cos(ang) * rad;
+      const oy = Math.sin(ang) * rad;
+      if (Math.hypot(ox, oy) > 214) continue;
+      const dxL = (ox + 106) / 108, dyL = oy / 122;
+      const dxR = (ox - 106) / 108, dyR = oy / 122;
+      if (dxL * dxL + dyL * dyL < 1 || dxR * dxR + dyR * dyR < 1) continue;
+      out.push({
+        ox, oy,
+        r: 0.9 + Math.random() * 1.7,
+        col: cols[Math.floor(Math.random() * cols.length)],
+        ph: Math.random() * Math.PI * 2,
+        rt: 0.8 + Math.random() * 2.1
+      });
+    }
+    return out;
+  }
+  function generateAbsMiniEyes(count = 18) {
+    const out = [];
+    for (let attempt = 0; attempt < 2200 && out.length < count; attempt++) {
+      const ang = Math.random() * Math.PI * 2;
+      const isTiny = Math.random() < 0.45;
+      const rx = isTiny ? (8.5 + Math.random() * 3.8) : (12.8 + Math.random() * 6.2);
+      const ry = rx * (0.48 + Math.random() * 0.14);
+      const maxR = rx;
+      const rad = 58 + Math.random() * (218 - maxR - 58);
+      const ox = Math.cos(ang) * rad;
+      const oy = Math.sin(ang) * rad;
+      // Stay cleanly inside the circular bezel
+      if (Math.hypot(ox, oy) + maxR > 218) continue;
+      // Keep generous clearance around the two real big alien eyes
+      const dxL = (ox + 106) / (104 + maxR), dyL = oy / (118 + maxR);
+      const dxR = (ox - 106) / (104 + maxR), dyR = oy / (118 + maxR);
+      if (dxL * dxL + dyL * dyL < 1 || dxR * dxR + dyR * dyR < 1) continue;
+      // Natural cluster spacing matching almond silhouette
+      const pad = 5 + Math.random() * 10;
+      let hit = false;
+      for (const o of out) {
+        if (Math.hypot(ox - o.ox, oy - o.oy) < (maxR + o.rx) * 0.84 + pad) {
+          hit = true;
+          break;
+        }
+      }
+      if (hit) continue;
+      const pal = ABS_EYE_PALETTES[Math.floor(Math.random() * ABS_EYE_PALETTES.length)];
+      const isSpiral = Math.random() < 0.30;
+      const shift = Math.floor(Math.random() * 3);
+      const ringCount = 5 + Math.floor(Math.random() * 3);
+      const rings = [];
+      for (let r = 0; r < ringCount; r++) {
+        rings.push(pal.rings[(r + shift) % pal.rings.length]);
+      }
+      // Guarantee sharp white contrast bands inside the rings
+      if (rings.indexOf('#ffffff') === -1 && rings.length > 3) rings[2] = '#ffffff';
+      out.push({
+        ox, oy, rx, ry,
+        tilt: (Math.random() - 0.5) * 1.15,
+        squint: Math.random() < 0.25 ? (0.78 + Math.random() * 0.16) : 1,
+        gazeX: (Math.random() - 0.5) * rx * 0.18,
+        gazeY: (Math.random() - 0.5) * ry * 0.18,
+        phase: Math.random() * Math.PI * 2,
+        rate: 0.16 + Math.random() * 0.22,
+        driftAmp: 1.4 + Math.random() * 2.4,
+        glow: pal.glow,
+        base: pal.base,
+        rings,
+        isSpiral,
+        spDir: Math.random() < 0.5 ? 1 : -1,
+        spCol: pal.rings[0],
+        scleraColor: pal.base
+      });
+    }
+    return out;
+  }
   let prevEyeShape = 'default';
   let targetEyeShape = 'default';
   let eyeShapeMorph = 1;
@@ -7389,6 +7758,12 @@ function createJsFallbackPip() {
   };
   let pupilRgb = [5, 6, 9];
   let pupilRgbV = [0, 0, 0];
+  let rightEyeRgb = [110, 231, 210];
+  let rightEyeRgbV = [0, 0, 0];
+  let rightPupilRgb = [5, 6, 9];
+  let rightPupilRgbV = [0, 0, 0];
+  let spinEnergy = 0;
+  let dizzyCooldownUntil = 0;
   const moodParticles = [];
   let sleepAnim = 0, wakeAodAlpha = 0, preSleepMood = 'curious';
   window._pipOnPupilChange = nextStyle => {
@@ -7686,12 +8061,24 @@ function createJsFallbackPip() {
     const baseNow = currentSimNow != null ? currentSimNow : Date.now() / 1000;
     nextAutoNapSimAt = baseNow + 480 + Math.random() * 420;
     if (toMood) {
-      st.mood = toMood;
+      let wakeMood = toMood;
+      let wakeVoice = toMood === 'sleepy' ? 8 : 1;
+      let wakeHold = toMood === 'sleepy' ? 12 : 2;
+      if (typeof isWakeGreetEnabled === 'function' && isWakeGreetEnabled() && toMood !== 'facedown') {
+        const wNow = getClockTimePartsSim((currentSimNow != null ? currentSimNow : Date.now() / 1000) * 1000, typeof getClockCfg === 'function' ? getClockCfg() : { tz: 'auto', h24: true });
+        const wh = wNow.h24;
+        if (wh >= 6 && wh < 12) { wakeMood = 'joyful'; wakeVoice = 1; wakeHold = 2.8; triggerHaptic('HAPPY_CHIRP', 0.28); }
+        else if (wh >= 12 && wh < 18) { wakeMood = 'curious'; wakeVoice = 10; wakeHold = 2.4; triggerHaptic('SOFT_TICK', 0.18); }
+        else if (wh >= 18 && wh < 23) { wakeMood = 'content'; wakeVoice = 5; wakeHold = 2.8; triggerHaptic('SOFT_TICK', 0.22); }
+        else { wakeMood = 'sleepy'; wakeVoice = 8; wakeHold = 3.4; triggerHaptic('SOFT_TICK', 0.20); }
+      }
+      st.mood = wakeMood;
       st.reaction = '';
+      reactText = '';
       reactLeft = 0;
-      wokeSleepyUntil = toMood === 'sleepy' ? (tSec + 12) : (tSec + 2);
+      wokeSleepyUntil = tSec + wakeHold;
       lookAtUserUntil = tSec + 2.6;
-      M._sim_say(toMood === 'sleepy' ? 8 : 1);
+      M._sim_say(wakeVoice);
     }
     lastMoodAt = tSec;
   }
@@ -8456,7 +8843,7 @@ function createJsFallbackPip() {
     const e = Math.max(0, tSec - petStartAt);
     const HOLD_END = 0.82;
     if (e < HOLD_END) {
-      const lid = sm01(e / 0.24) * 0.58;
+      const lid = sm01(e / 0.24);
       const down = sm01(e / 0.48);
       return {
         stage: 'down',
@@ -8470,7 +8857,7 @@ function createJsFallbackPip() {
       };
     }
     const after = e - HOLD_END;
-    const lid = (1 - sm01(after / 0.20)) * 0.58;
+    const lid = 1 - sm01(after / 0.22);
     const liftU = Math.min(1, after / 0.30);
     const easeOut = 1 - Math.pow(1 - liftU, 4);
     const overU = Math.min(1, after / 0.40);
@@ -8669,8 +9056,10 @@ function createJsFallbackPip() {
     stars: 'Звёздочки',
     starboy: 'Starboy',
     visor: 'Визор',
-    manga: 'Аниме',
-    almond: 'Миндаль'
+    manga: 'Пришелец',
+    abstract: 'Абстракция',
+    almond: 'Миндаль',
+    hex: 'Гексагон'
   };
   const PUPIL_STYLE_NAMES = { default: 'Обычные', slit: 'Кошачьи', star: 'Звёздочки', heart: 'Сердечки', spark: 'Искры' };
   const CLOCK_STYLE_NAMES = { digital: 'Цифровые', compact: 'Компакт', analog: 'Стрелки', minimal: 'Миним.' };
@@ -9273,7 +9662,7 @@ function createJsFallbackPip() {
     ctx.drawImage(nothingLatticeCanvas, 0, 0);
     for (let i = 0; i < lastEyeGlows.length; i++) {
       const g = lastEyeGlows[i];
-      drawNeonEyeBackGlow(ctx, g.x, g.y, g.rx, g.ry, g.rgb, aodDim ? g.alpha * 0.58 : g.alpha * 0.92);
+      drawNeonEyeBackGlow(ctx, g.x, g.y, g.rx, g.ry, g.rgb, aodDim ? g.alpha * 0.58 : g.alpha * 0.92, g.rot || 0);
     }
     nothingSampleCtx.clearRect(0, 0, NOTHING_G, NOTHING_G);
     nothingSampleCtx.imageSmoothingEnabled = true;
@@ -11707,7 +12096,9 @@ function createJsFallbackPip() {
           }
 
           const [clrB, backB] = rsnGetBtns();
-          ctx.fillStyle = rsnSt.clearConfirm > 0 ? 'rgba(255,69,58,0.26)' : 'rgba(255,255,255,0.08)';
+          const cPr = rsnSt.pressedBtn === 'clearBoard';
+          const bkPr = rsnSt.pressedBtn === 'closeBoard';
+          ctx.fillStyle = cPr ? 'rgba(255,255,255,0.22)' : (rsnSt.clearConfirm > 0 ? 'rgba(255,69,58,0.26)' : 'rgba(255,255,255,0.08)');
           ctx.strokeStyle = rsnSt.clearConfirm > 0 ? '#ff453a' : 'rgba(255,255,255,0.18)';
           ctx.lineWidth = 1.3;
           ctx.beginPath(); ctx.roundRect(clrB.x, clrB.y, clrB.w, clrB.h, 17); ctx.fill(); ctx.stroke();
@@ -11716,7 +12107,7 @@ function createJsFallbackPip() {
           ctx.font = `600 12.5px ${font}`;
           ctx.fillText(rsnSt.clearConfirm > 0 ? 'Точно?' : 'Сброс', clrB.x + clrB.w / 2, clrB.y + clrB.h / 2 + 0.5);
 
-          ctx.fillStyle = snCol;
+          ctx.fillStyle = bkPr ? '#ffffff' : snCol;
           ctx.beginPath(); ctx.roundRect(backB.x, backB.y, backB.w, backB.h, 17); ctx.fill();
           ctx.fillStyle = '#04140e';
           ctx.font = `600 13px ${font}`;
@@ -11776,14 +12167,16 @@ function createJsFallbackPip() {
           }
 
           const [reB, bdB] = rsnGetBtns();
-          ctx.fillStyle = snCol;
+          const rPr = rsnSt.pressedBtn === 'restart';
+          const bPr = rsnSt.pressedBtn === 'board';
+          ctx.fillStyle = rPr ? '#ffffff' : snCol;
           ctx.beginPath(); ctx.roundRect(reB.x, reB.y, reB.w, reB.h, 17); ctx.fill();
           ctx.textAlign = 'center';
           ctx.fillStyle = '#04140e';
           ctx.font = `700 13.5px ${font}`;
           ctx.fillText('Ещё раз', reB.x + reB.w / 2, reB.y + reB.h / 2 + 0.5);
 
-          ctx.fillStyle = cardFill;
+          ctx.fillStyle = bPr ? 'rgba(255,255,255,0.22)' : cardFill;
           ctx.strokeStyle = 'rgba(56,232,158,0.56)';
           ctx.lineWidth = 1.4;
           ctx.beginPath(); ctx.roundRect(bdB.x, bdB.y, bdB.w, bdB.h, 17); ctx.fill(); ctx.stroke();
@@ -12720,12 +13113,28 @@ function createJsFallbackPip() {
         try { window.parent.postMessage({ type: 'pip-sim-mood', mood: activeMood }, '*'); } catch (_) {}
       }
     }
-    const customEye = typeof getEyeStyle === 'function' ? getEyeStyle() : { shape: 'default', color: '#ffffff', pupilColor: '#050609', pupilStyle: 'default', autoPupil: false, glow: true };
+    const customEye = typeof getEyeStyle === 'function' ? getEyeStyle() : { shape: 'default', color: '#ffffff', pupilColor: '#050609', pupilStyle: 'default', autoPupil: false, glow: true, highlight: 'none', heterochromia: false, eyeColorRight: '#6ee7d2', pupilColorRight: '#050609', eyeSize: 1, eyeGap: 1, pupilScale: 1 };
     const customColor = customEye.color || '#ffffff';
     const customPupilColor = customEye.pupilColor || '#050609';
     const customPupilStyle = customEye.pupilStyle || 'default';
     const customShape = customEye.shape || 'default';
     const customGlow = customEye.glow !== false;
+    const customHighlight = customEye.highlight || 'none';
+    const heterochromiaActive = !!customEye.heterochromia;
+    const customEyeSize = typeof customEye.eyeSize === 'number' ? Math.max(0.7, Math.min(1.3, customEye.eyeSize)) : 1;
+    const customEyeGap = typeof customEye.eyeGap === 'number' ? Math.max(0.7, Math.min(1.35, customEye.eyeGap)) : 1;
+    const customPupilScale = typeof customEye.pupilScale === 'number' ? Math.max(0.55, Math.min(1.5, customEye.pupilScale)) : 1;
+    const customAbsGlitch = customEye.absGlitch !== false;
+    const customAbsMiniCount = typeof customEye.absMiniCount === 'number' ? Math.max(0, Math.min(28, Math.round(customEye.absMiniCount))) : 18;
+    const customAbsBlinkSpeed = typeof customEye.absBlinkSpeed === 'number' ? Math.max(0.3, Math.min(3.0, customEye.absBlinkSpeed)) : 1;
+    const smartNowParts = getClockTimePartsSim((currentSimNow != null ? currentSimNow : Date.now() / 1000) * 1000, typeof getClockCfg === 'function' ? getClockCfg() : { tz: 'auto', h24: true });
+    const isNightHourNow = smartNowParts.h24 >= 23 || smartNowParts.h24 < 7;
+    const nightSquintActive = (typeof isNightSquintEnabled === 'function' && isNightSquintEnabled()) && isNightHourNow && !st.asleep && !st.aod;
+    const batNowSmart = typeof getBatteryInfo === 'function' ? getBatteryInfo() : { level: 86, charging: false };
+    const lowBatReactOn = typeof isLowBatReactEnabled === 'function' && isLowBatReactEnabled();
+    const lowBatWarnActive = lowBatReactOn && !batNowSmart.charging && batNowSmart.level <= 20;
+    const lowBatTiredActive = lowBatReactOn && !batNowSmart.charging && batNowSmart.level <= 15;
+    const chargingAuraActive = lowBatReactOn && !!batNowSmart.charging;
     const isSleepState = !!(st.aod || st.asleep || activeMood === 'asleep');
     const smooth01 = t => { const u = Math.max(0, Math.min(1, t)); return u * u * (3 - 2 * u); };
     const sleepToycode = typeof getToycode === 'function' ? getToycode() : 'none';
@@ -12880,7 +13289,7 @@ function createJsFallbackPip() {
     const sleepDrowsy = sleepClose * sleepClose;
     const sleepCollapse = sleepClose > 0.76 ? smooth01((sleepClose - 0.76) / 0.24) : 0;
     const blinkAmt = (!isSleepState && blinkLeft > 0)
-      ? Math.max(0, Math.sin((1 - blinkLeft / Math.max(0.12, blinkDur)) * Math.PI))
+      ? Math.max(0, Math.sin((1 - blinkLeft / Math.max(0.08, blinkDur)) * Math.PI))
       : 0;
     const blink = blinkAmt >= 0.82;
     const wT = tSec + gazeDriftSeed;
@@ -12932,7 +13341,7 @@ function createJsFallbackPip() {
     const emoDx = breathSway * 2.4 * lookRelax + Math.sin(tSec * 3.8) * beatNow * 5;
     const emoDy = breathWave * (4.2 * (1 - sleepClose * 0.57)) + (-Math.abs(Math.sin(tSec * 2.8)) * 5.2 * emoBuoy * lookRelax) + emoHeavyY * lookRelax + moodHopY * lookRelax + beatBounceY * lookRelax + petShiftY * lookRelax + 26 * sleepClose;
     const R_FACE = 198;
-    const EYE_HALF_ANG = (0.60 + eyeSpread * lookRelax) * (petPhaseNow ? (1 - petPhaseNow.downAmt * 0.42) : 1);
+    const EYE_HALF_ANG = Math.max(0.38, Math.min(0.86, (0.60 + eyeSpread * lookRelax) * customEyeGap)) * (petPhaseNow ? (1 - petPhaseNow.downAmt * 0.42) : 1);
     const thetaL = -EYE_HALF_ANG + faceYaw;
     const thetaR = EYE_HALF_ANG + faceYaw;
     const pitchSquash = 1 - 0.14 * Math.abs(Math.sin(facePitch));
@@ -12951,10 +13360,15 @@ function createJsFallbackPip() {
     }
     const moodColor = `rgb(${Math.round(moodRgb[0])},${Math.round(moodRgb[1])},${Math.round(moodRgb[2])})`;
     const smoothCustomColor = `rgb(${Math.round(customEyeRgb[0])},${Math.round(customEyeRgb[1])},${Math.round(customEyeRgb[2])})`;
-    const color = activeMood === 'shake_happy'
+    const baseEyeColor = activeMood === 'shake_happy'
       ? moodColor
       : (customColor !== '#ffffff' ? smoothCustomColor : moodColor);
-    const eyeGlowRgb = parseCssRgb(color);
+    const baseEyeGlowRgb = parseCssRgb(baseEyeColor);
+    const pupilRgbBase = pupilRgb;
+    const rightEyeCss = `rgb(${Math.round(rightEyeRgb[0])},${Math.round(rightEyeRgb[1])},${Math.round(rightEyeRgb[2])})`;
+    const rightEyeGlowRgb = [Math.round(rightEyeRgb[0]), Math.round(rightEyeRgb[1]), Math.round(rightEyeRgb[2])];
+    const color = baseEyeColor;
+    const eyeGlowRgb = baseEyeGlowRgb;
     ctx.fillStyle = color;
     ctx.strokeStyle = color;
 
@@ -12967,7 +13381,7 @@ function createJsFallbackPip() {
       ctx.fillRect(0, 0, S, S);
       ctx.save();
       ctx.translate(S / 2, S / 2);
-      ctx.rotate(headRoll * 0.55 + beatTilt);
+      ctx.rotate(headRoll + beatTilt);
       const brScale = 1.24 * (1 + breathWave * 0.014 + beatPulse * 0.065 + beatNow * 0.025);
       ctx.scale(brScale, brScale);
       const shiftX = faceX * 18 + nx * 8 + (tcMoodOn ? emoDx * 0.50 : 0);
@@ -13255,34 +13669,100 @@ function createJsFallbackPip() {
       }
     };
 
-    const drawLidCutPts = (ex, ey, w, h, prof, pt) => {
-      if (prof.lidTop > 0 || prof.lidTilt !== 0) {
-        const cutY = -h / 2 + h * prof.lidTop;
-        const ca = Math.cos(prof.lidTilt), sa = Math.sin(prof.lidTilt);
-        const rot = (x, y) => [ex + x * ca - y * sa, ey + x * sa + y * ca];
-        const str = Math.min(1, prof.lidTop * 1.9 + Math.abs(prof.lidTilt) * 1.4);
-        const bow = (3.4 + 2.0 * str) * (h / 106);
-        const topEdge = [];
-        for (let i = 0; i <= 16; i++) {
-          const u = 1 - 2 * (i / 16);
-          const lx = u * w;
-          const ly = (cutY - bow * 0.22) + bow * (1 - u * u);
-          topEdge.push(rot(lx, ly));
+    // Clip any eye polygon (starboy/visor/manga/almond/hearts) cleanly in lid-local unwarped space
+    // so eyelids never leave diagonal cuts, floating slivers, or black overpaint over glow/bezel.
+    const clipPolyToLidLocal = (poly, cx0, cy0, rxLid, ryLid, prof) => {
+      const lidTop = prof.lidTop || 0;
+      const lidBottom = prof.lidBottom || 0;
+      const lidTilt = prof.lidTilt || 0;
+      const hasTop = lidTop > 0.015 || Math.abs(lidTilt) > 0.015;
+      const hasBot = lidBottom > 0.015;
+      if ((!hasTop && !hasBot) || poly.length < 3) return poly;
+      const cosT = Math.cos(lidTilt), sinT = Math.sin(lidTilt);
+      const topY = -ryLid + 2 * ryLid * lidTop;
+      const botY = Math.max(topY + 10, ryLid - 2 * ryLid * lidBottom);
+      const isHappySquint = hasBot && lidBottom > 0.16 && Math.abs(lidTilt) < 0.12 && lidTop < 0.42;
+      const topStr = Math.min(1, lidTop * 1.9 + Math.abs(lidTilt) * 1.4);
+      const bowTop = (isHappySquint ? -4.5 : (3.6 + 2.2 * topStr)) * (ryLid / 60);
+      const tiltS = Math.abs(lidTilt) > 0.04 ? Math.sign(lidTilt) : 0;
+      const sWaveAmp = tiltS * (1.25 * topStr) * (ryLid / 60);
+      const botStr = Math.min(1, lidBottom * 2.2);
+      const bowBot = (3.4 + 1.9 * botStr) * (ryLid / 60);
+      const evalTop = lx => {
+        if (!hasTop) return -ryLid * 4;
+        const u = Math.max(-1, Math.min(1, lx / Math.max(1, rxLid)));
+        const base = isHappySquint ? topY : (topY - bowTop * 0.22);
+        return base + bowTop * (1 - u * u) + sWaveAmp * u * (1 - u * u);
+      };
+      const evalBot = lx => {
+        if (!hasBot) return ryLid * 4;
+        const u = Math.max(-1, Math.min(1, lx / Math.max(1, rxLid)));
+        return botY + bowBot * 0.22 - bowBot * (1 - u * u);
+      };
+      const clipByFn = (pts, fn) => {
+        if (pts.length < 3) return [];
+        const out = [];
+        const bisect = (a, b, fa) => {
+          let lo = 0, hi = 1;
+          for (let k = 0; k < 7; k++) {
+            const mid = (lo + hi) * 0.5;
+            const fm = fn(a[0] + (b[0] - a[0]) * mid, a[1] + (b[1] - a[1]) * mid);
+            if ((fa >= 0) === (fm >= 0)) lo = mid; else hi = mid;
+          }
+          const t = (lo + hi) * 0.5;
+          return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+        };
+        let prev = pts[pts.length - 1];
+        let fPrev = fn(prev[0], prev[1]);
+        for (let i = 0; i < pts.length; i++) {
+          const cur = pts[i];
+          const fCur = fn(cur[0], cur[1]);
+          if (fCur >= 0) {
+            if (fPrev < 0) out.push(bisect(prev, cur, fPrev));
+            out.push(cur);
+          } else if (fPrev >= 0) {
+            out.push(bisect(prev, cur, fPrev));
+          }
+          prev = cur;
+          fPrev = fCur;
         }
-        ctx.fillStyle = '#000';
-        fillPts([rot(-w, -h), rot(w, -h), ...topEdge], pt);
-      }
-      if (prof.lidBottom > 0) {
-        const cutY = h / 2 - h * prof.lidBottom;
-        const bow = (3.2 + 1.8 * Math.min(1, prof.lidBottom * 2)) * (h / 106);
-        const botEdge = [];
-        for (let i = 0; i <= 16; i++) {
-          const u = -1 + 2 * (i / 16);
-          botEdge.push([ex + u * w, ey + cutY + bow * 0.22 - bow * (1 - u * u)]);
+        return out;
+      };
+      const refineEdge = (pts, evalFn) => {
+        if (pts.length < 2) return pts;
+        const out = [];
+        for (let i = 0; i < pts.length; i++) {
+          const a = pts[i], b = pts[(i + 1) % pts.length];
+          out.push(a);
+          const dist = Math.hypot(b[0] - a[0], b[1] - a[1]);
+          if (dist > 8 && Math.abs(a[1] - evalFn(a[0])) < 0.8 && Math.abs(b[1] - evalFn(b[0])) < 0.8) {
+            const steps = Math.min(12, Math.ceil(dist / 8));
+            for (let k = 1; k < steps; k++) {
+              const mx = a[0] + (b[0] - a[0]) * (k / steps);
+              out.push([mx, evalFn(mx)]);
+            }
+          }
         }
-        ctx.fillStyle = '#000';
-        fillPts([...botEdge, [ex + w, ey + h], [ex - w, ey + h]], pt);
+        return out;
+      };
+      const local = [];
+      for (let i = 0; i < poly.length; i++) {
+        const dx = poly[i][0] - cx0, dy = poly[i][1] - cy0;
+        const lp = [dx * cosT + dy * sinT, -dx * sinT + dy * cosT];
+        const prev = local[local.length - 1];
+        if (!prev || Math.hypot(lp[0] - prev[0], lp[1] - prev[1]) > 0.5) local.push(lp);
       }
+      if (local.length > 2 && Math.hypot(local[0][0] - local[local.length - 1][0], local[0][1] - local[local.length - 1][1]) <= 0.5) {
+        local.pop();
+      }
+      let clipped = local;
+      if (hasTop) {
+        clipped = refineEdge(clipByFn(clipped, (lx, ly) => ly - evalTop(lx)), evalTop);
+      }
+      if (hasBot) {
+        clipped = refineEdge(clipByFn(clipped, (lx, ly) => evalBot(lx) - ly), evalBot);
+      }
+      return clipped.map(([lx, ly]) => [cx0 + lx * cosT - ly * sinT, cy0 + lx * sinT + ly * cosT]);
     };
 
     const drawRoundedLiddedEllipse = (cx0, cy0, rx0, ry0, lidTop, lidBottom, lidTilt, ptFn) => {
@@ -13367,9 +13847,22 @@ function createJsFallbackPip() {
     };
 
     const drawEye = (ex, isRight, pt) => {
+      const color = (isRight && heterochromiaActive && activeMood !== 'shake_happy') ? rightEyeCss : baseEyeColor;
+      const eyeGlowRgb = (isRight && heterochromiaActive && activeMood !== 'shake_happy') ? rightEyeGlowRgb : baseEyeGlowRgb;
+      const pupilRgb = (isRight && heterochromiaActive) ? rightPupilRgb : pupilRgbBase;
       const ey = cy;
       const prof = getEmotionProfile(activeMood, isRight);
       const isEyeClosed = prof.closedEyes || prof.kind === 'arcs_up' || prof.kind === 'arcs_down' || prof.kind === 'droop_line' || prof.kind === 'wince';
+      if (!isEyeClosed && !blink && !(petPhaseNow && petPhaseNow.lid > 0.05)) {
+        const skipSquintMood = activeMood === 'surprised' || activeMood === 'shocked' || activeMood === 'angry' || activeMood === 'furious' || activeMood === 'charging' || activeMood === 'love' || activeMood === 'pet' || activeMood === 'playful' || activeMood === 'glitch' || activeMood === 'wince';
+        if (nightSquintActive && !skipSquintMood) {
+          prof.lidTop = Math.max(prof.lidTop, 0.26);
+          prof.lidBottom = Math.max(prof.lidBottom, 0.06);
+        }
+        if (lowBatTiredActive && !skipSquintMood) {
+          prof.lidTop = Math.max(prof.lidTop, 0.18);
+        }
+      }
       const popAmt = (!isEyeClosed && !blink) ? saccadePop : 0;
       prof.sx *= (1 + popAmt * 0.045);
       prof.sy *= (1 - popAmt * 0.035);
@@ -13380,8 +13873,9 @@ function createJsFallbackPip() {
         if (petPhaseNow.lid >= 0.78) {
           // Drawn right after ptMorph below
         } else if (petPhaseNow.lid > 0.02) {
-          prof.sy *= Math.max(0.08, 1 - petPhaseNow.lid * 0.94);
-          prof.sx *= 1 + petPhaseNow.lid * 0.09;
+          const closeU = Math.min(1, petPhaseNow.lid / 0.78);
+          prof.sy *= Math.max(0.14, 1 - closeU * 0.86);
+          prof.sx *= 1 + closeU * 0.09;
         } else if (petPhaseNow.openPop > 1.001) {
           prof.sy *= petPhaseNow.openPop;
           prof.sx *= 1 - (petPhaseNow.openPop - 1) * 0.25;
@@ -13574,23 +14068,41 @@ function createJsFallbackPip() {
       }
       if (prof.kind === 'spiral') {
         drawBlush(ex, ey, isRight, prof, pt, 48);
+        const dir = isRight ? -1 : 1;
+        const rot = dir * tSec * 7.4;
+        const orbX = Math.cos(tSec * 7.5 + (isRight ? Math.PI : 0)) * 3.4;
+        const orbY = Math.sin(tSec * 7.5 + (isRight ? Math.PI : 0)) * 3.0;
+        const spScale = 0.92 + 0.16 * Math.min(1.25, customEyeSize);
         const spPts = [];
-        const rot = tSec * 6;
-        for (let a = 0; a < Math.PI * 5.2; a += 0.22) {
-          const r = a * 3.2;
-          spPts.push([ex + Math.cos(a + rot) * r, ey + Math.sin(a + rot) * r]);
+        for (let a = 0; a < Math.PI * 5.6; a += 0.2) {
+          const r = a * 3.1 * spScale;
+          spPts.push([ex + orbX + Math.cos(a + rot) * r, ey + orbY + Math.sin(a + rot) * r]);
         }
-        drawNeonStrokeGlow(spPts, ptMorph, 8.5, 'round', 'round', null, 0.75);
+        drawNeonStrokeGlow(spPts, ptMorph, 8.8, 'round', 'round', null, 0.8);
         ctx.strokeStyle = color;
-        strokePts(spPts, ptMorph, 8.5, 'round', 'round');
+        strokePts(spPts, ptMorph, 8.8, 'round', 'round');
+        const spInner = [];
+        for (let a = 0; a < Math.PI * 3.4; a += 0.24) {
+          const r = a * 1.9 * spScale;
+          spInner.push([ex + orbX + Math.cos(a + rot + Math.PI) * r, ey + orbY + Math.sin(a + rot + Math.PI) * r]);
+        }
+        ctx.save();
+        ctx.globalAlpha *= 0.42;
+        ctx.strokeStyle = '#ffffff';
+        strokePts(spInner, ptMorph, 3.2, 'round', 'round');
+        ctx.restore();
         drawDecorations(ex, ey, isRight, prof, pt, 48);
         return;
       }
       if (prof.kind === 'hearts') {
         drawBlush(ex, ey, isRight, prof, pt, 52 * prof.sx);
         ctx.fillStyle = color;
-        fillPts(sampleHeartPts(ex, ey + 4, 1.52 * prof.sx), ptMorph);
-        drawLidCutPts(ex, ey, 78, 106, prof, ptMorph);
+        const hSize = 1.52 * prof.sx;
+        const hPts = clipPolyToLidLocal(
+          sampleHeartPts(ex, ey + 4, hSize),
+          ex, ey + 4, 34 * hSize, 29 * hSize, prof
+        );
+        if (hPts.length >= 3) fillPts(hPts, ptMorph);
         drawDecorations(ex, ey, isRight, prof, pt, 52 * prof.sx);
         return;
       }
@@ -13643,7 +14155,22 @@ function createJsFallbackPip() {
         return;
       }
 
-      const isStarboyShape = shapeMode === 'starboy' || shapeMode === 'visor' || shapeMode === 'manga' || shapeMode === 'almond';
+      const isStarboyShape = shapeMode === 'starboy' || shapeMode === 'visor' || shapeMode === 'manga' || shapeMode === 'abstract' || shapeMode === 'almond' || shapeMode === 'hex';
+      const buildRoundedPolyPts = (verts, rFrac = 0.22, segs = 6) => {
+        const out = [];
+        const n = verts.length;
+        for (let i = 0; i < n; i++) {
+          const pPrev = verts[(i - 1 + n) % n];
+          const pCur = verts[i];
+          const pNext = verts[(i + 1) % n];
+          const ax = pCur[0] + (pPrev[0] - pCur[0]) * rFrac;
+          const ay = pCur[1] + (pPrev[1] - pCur[1]) * rFrac;
+          const bx = pCur[0] + (pNext[0] - pCur[0]) * rFrac;
+          const by = pCur[1] + (pNext[1] - pCur[1]) * rFrac;
+          out.push(...sampleQuadPts(ax, ay, pCur[0], pCur[1], bx, by, segs));
+        }
+        return out;
+      };
       const buildStarboyEyePts = (kind, cx0, cy0, rx0, ry0, isR) => {
         const s = isR ? 1 : -1;
         if (kind === 'starboy') {
@@ -13665,18 +14192,31 @@ function createJsFallbackPip() {
           const w = rx0 * 2.34, h = ry0 * 1.54, rr = Math.min(w * 0.34, h * 0.40);
           return sampleRoundRectPts(cx0 - w / 2, cy0 - h / 2, w, h, rr, rr, rr, rr);
         }
-        if (kind === 'manga') {
-          const m = (lx, ly) => [cx0 + s * lx, cy0 + ly];
-          const p0 = m(-rx0 * 0.94, -ry0 * 0.42);
-          const p1 = m(rx0 * 1.14, -ry0 * 0.56);
-          const p2 = m(rx0 * 0.92, ry0 * 0.62);
-          const p3 = m(-rx0 * 0.88, ry0 * 0.66);
-          return [
-            ...sampleCubicPts(p0[0], p0[1], ...m(-rx0 * 0.56, -ry0 * 1.16), ...m(rx0 * 0.72, -ry0 * 1.22), p1[0], p1[1], 16),
-            ...sampleCubicPts(p1[0], p1[1], ...m(rx0 * 1.18, -ry0 * 0.08), ...m(rx0 * 1.08, ry0 * 0.36), p2[0], p2[1], 14),
-            ...sampleCubicPts(p2[0], p2[1], ...m(rx0 * 0.56, ry0 * 1.10), ...m(-rx0 * 0.52, ry0 * 1.12), p3[0], p3[1], 16),
-            ...sampleCubicPts(p3[0], p3[1], ...m(-rx0 * 1.08, ry0 * 0.28), ...m(-rx0 * 1.10, -ry0 * 0.10), p0[0], p0[1], 14)
-          ];
+        if (kind === 'manga' || kind === 'abstract') {
+          const out = [];
+          const baseRy = rx0 * (60 / 52);
+          const squashY = Math.max(0.06, ry0 / Math.max(1, baseRy));
+          const w = rx0 * 1.06, h = baseRy * 1.04;
+          // Reduce tilt slightly only during the very last stage of a blink so it meets the horizontal eyelid cleanly
+          const tilt = s * 0.38 * Math.min(1, squashY * 1.35);
+          const ct = Math.cos(tilt), st = Math.sin(tilt);
+          for (let i = 0; i < 64; i++) {
+            const a = (i / 64) * Math.PI * 2;
+            const lx = Math.cos(a) * w;
+            const ly = Math.sin(a) * h;
+            const rxRot = lx * ct - ly * st;
+            const ryRot = lx * st + ly * ct;
+            out.push([cx0 + rxRot, cy0 + ryRot * squashY]);
+          }
+          return out;
+        }
+        if (kind === 'hex') {
+          const verts = [];
+          for (let i = 0; i < 6; i++) {
+            const a = -Math.PI / 2 + (i * Math.PI) / 3;
+            verts.push([cx0 + Math.cos(a) * rx0 * 1.14, cy0 + Math.sin(a) * ry0 * 1.04]);
+          }
+          return buildRoundedPolyPts(verts, 0.22, 5);
         }
         // almond
         const m = (lx, ly) => [cx0 + s * lx, cy0 + ly];
@@ -13693,7 +14233,6 @@ function createJsFallbackPip() {
       drawBlush(ex, ey, isRight, prof, ptShape, ry * (1 - prof.lidBottom));
 
       ctx.fillStyle = color;
-      let clipPtsForLid = null;
       if (prof.kind === 'd_shape') {
         const botRad = Math.round(rx * 0.52);
         fillPts(sampleRoundRectPts(ex - rx, ey - ry * 0.85, rx * 2, ry * 1.45, rx, rx, botRad, botRad), ptShape);
@@ -13713,19 +14252,30 @@ function createJsFallbackPip() {
         }
         ctx.closePath();
       } else if (isStarboyShape) {
-        const sbPts = buildStarboyEyePts(shapeMode, ex, ey, rx, ry, isRight);
-        fillPts(sbPts, ptShape);
-        if (shapeMode === 'almond' || shapeMode === 'manga') {
-          ctx.strokeStyle = color;
-          strokePts([...sbPts, sbPts[0]], ptShape, 5, 'round', 'round');
+        const sbRaw = buildStarboyEyePts(shapeMode, ex, ey, rx, ry, isRight);
+        const lidBounds = {
+          visor: [rx * 1.17, ry * 0.77],
+          almond: [rx * 1.16, ry * 0.80],
+          manga: [rx * 1.06, ry * 1.04],
+          abstract: [rx * 1.06, ry * 1.04],
+          starboy: [rx * 1.12, ry * 0.96],
+          hex: [rx * 1.02, ry * 0.98]
+        };
+        const [rxLid, ryLid] = lidBounds[shapeMode] || [rx * 1.12, ry * 0.96];
+        const sbPts = clipPolyToLidLocal(sbRaw, ex, ey, rxLid, ryLid, prof);
+        if (sbPts.length < 3) {
+          drawDecorations(ex, ey, isRight, prof, ptShape, ry * (1 - prof.lidBottom));
+          return;
         }
+        ctx.fillStyle = color;
+        fillPts(sbPts, ptShape);
+        // Clip path matches exact filled contour (no unclipped outer stroke that leaves a white hairline across the pupil)
         ctx.beginPath();
         for (let i = 0; i < sbPts.length; i++) {
           const [sx0, sy0] = ptShape(sbPts[i][0], sbPts[i][1]);
           if (i === 0) ctx.moveTo(sx0, sy0); else ctx.lineTo(sx0, sy0);
         }
         ctx.closePath();
-        clipPtsForLid = (prof.lidTop > 0.015 || prof.lidBottom > 0.015 || Math.abs(prof.lidTilt) > 0.015);
       } else if (prof.lidTop > 0 || prof.lidBottom > 0 || prof.lidTilt !== 0) {
         drawRoundedLiddedEllipse(ex, ey, rx, ry, prof.lidTop, prof.lidBottom, prof.lidTilt, ptShape);
       } else {
@@ -13740,25 +14290,35 @@ function createJsFallbackPip() {
       // Stylized pupil with smooth 64-point vector contour morphing & smooth color transition
       ctx.save();
       ctx.clip();
+      const ryPupilRef = ry;
       const pupilBreath = osCfg.eco ? 1 : (1 + Math.sin(tSec * 1.2 + (isRight ? 0.3 : 0)) * 0.025);
-      const effPupil = Math.max(0.50, Math.min(1.40, pupilLive[isRight ? 1 : 0] * pupilBreath * pupilAnim.scale));
+      const shapePupilScale = shapeMode === 'hex' ? 0.88 : 1;
+      const effPupil = Math.max(0.32, Math.min(1.65, pupilLive[isRight ? 1 : 0] * pupilBreath * pupilAnim.scale * shapePupilScale * customPupilScale));
       const dilateRound = effPupil > 1 ? 1 + (effPupil - 1) * 0.22 : 1 - (1 - effPupil) * 0.16;
       const camPt = camLookTarget();
-      const pBaseY = prof.kind === 'd_shape' ? ey - ry * 0.12 : ey;
+      const shapeBaseYOff = prof.kind === 'd_shape' ? -ry * 0.12 : 0;
+      const lidTopFrac = Math.max(0, Math.min(0.65, prof.lidTop || 0));
+      const lidBotFrac = Math.max(0, Math.min(0.65, prof.lidBottom || 0));
+      const visTop = ey - ryPupilRef + 2 * ryPupilRef * lidTopFrac;
+      const visBot = ey + ryPupilRef - 2 * ryPupilRef * lidBotFrac;
+      const visMidY = (visTop + visBot) * 0.5;
+      const lidOpenH = Math.max(8, visBot - visTop);
+      const pBaseY = ey + shapeBaseYOff + (visMidY - ey) * 0.68;
       const relGazeX = Math.max(-1, Math.min(1, lookX - faceX * 0.36));
       const relGazeY = Math.max(-1, Math.min(1, lookY - faceY * 0.34));
-      const pWorldX = ex + relGazeX * 16 + lookX * 7;
-      const pWorldY = pBaseY + relGazeY * 18 + lookY * 9;
-      const pCenterX = ex - faceX * 26 - lookX * 8 + camPt[0] * 12;
-      const pCenterY = pBaseY - faceY * 14 + camPt[1] * 10;
-      const pXRaw = pWorldX + (pCenterX - pWorldX) * pupilCenterMix + prof.gazeX * 19;
-      const pYRaw = pWorldY + (pCenterY - pWorldY) * pupilCenterMix + prof.gazeY * 16;
+      const pWorldX = ex + relGazeX * 13 + lookX * 5;
+      const pWorldY = pBaseY + relGazeY * 10 + lookY * 5;
+      const pCenterX = ex - faceX * 20 - lookX * 6 + camPt[0] * 10;
+      const pCenterY = pBaseY - faceY * 8 + camPt[1] * 6;
+      const pXRaw = pWorldX + (pCenterX - pWorldX) * pupilCenterMix + prof.gazeX * 15;
+      const pYRaw = pWorldY + (pCenterY - pWorldY) * pupilCenterMix + prof.gazeY * 9;
       const pRxNorm = Math.min(rx * 0.84, 24 * effPupil * dilateRound);
-      const pRyNorm = Math.min(ry * 0.88, 35 * effPupil);
-      const maxDx = Math.max(4, rx - pRxNorm * 0.45);
-      const maxDy = Math.max(4, ry - pRyNorm * 0.42);
+      const pRyNorm = Math.min(ryPupilRef * 0.82, 35 * effPupil);
+      const maxDx = Math.max(4, Math.min(rx - pRxNorm * 0.58, rx * 0.50));
+      const maxUpRoll = Math.max(2, Math.min(ryPupilRef * 0.28, lidOpenH * 0.22));
+      const maxDnRoll = Math.max(2, Math.min(ryPupilRef * 0.32, lidOpenH * 0.26));
       const pX = ex + Math.max(-maxDx, Math.min(maxDx, pXRaw - ex));
-      const pY = pBaseY + Math.max(-maxDy, Math.min(maxDy, pYRaw - pBaseY));
+      const pY = pBaseY + Math.max(-maxUpRoll, Math.min(maxDnRoll, pYRaw - pBaseY));
 
       const resampleClosedPoly = (poly, N = 64) => {
         if (!poly.length) return [];
@@ -13784,14 +14344,14 @@ function createJsFallbackPip() {
         const N = 64;
         if (stName === 'slit') {
           const sRx = Math.min(rx * 0.84, 13.5 * effPupil * dilateRound);
-          const sRy = Math.min(ry * 0.88, Math.min(ry * 0.84, 44) * effPupil);
+          const sRy = Math.min(ryPupilRef * 0.78, Math.min(ryPupilRef * 0.74, 44) * effPupil);
           return [
             ...sampleQuadPts(pX, pY - sRy, pX + sRx * 1.35, pY, pX, pY + sRy, 32),
             ...sampleQuadPts(pX, pY + sRy, pX - sRx * 1.35, pY, pX, pY - sRy, 32)
           ];
         }
         if (stName === 'star') {
-          const rOut = Math.min(rx * 0.78, ry * 0.82, 29 * effPupil);
+          const rOut = Math.min(rx * 0.78, ryPupilRef * 0.78, 29 * effPupil);
           const verts = [];
           for (let i = 0; i < 10; i++) {
             const rad = i % 2 === 0 ? rOut : rOut * 0.44;
@@ -13801,7 +14361,7 @@ function createJsFallbackPip() {
           return resampleClosedPoly(verts, N);
         }
         if (stName === 'heart') {
-          const hSz = Math.min(rx * 0.0185, ry * 0.0195, 0.72 * effPupil);
+          const hSz = Math.min(rx * 0.0185, ryPupilRef * 0.0185, 0.72 * effPupil);
           const hy = pY + 2;
           const cwPoly = [
             ...sampleCubicPts(pX, hy - 14 * hSz, pX, hy - 14 * hSz, pX + 2 * hSz, hy - 30 * hSz, pX + 15 * hSz, hy - 30 * hSz, 8),
@@ -13813,7 +14373,7 @@ function createJsFallbackPip() {
         }
         if (stName === 'spark') {
           const sx0 = Math.min(rx * 0.82, 31 * effPupil);
-          const sy0 = Math.min(ry * 0.88, 37 * effPupil);
+          const sy0 = Math.min(ryPupilRef * 0.82, 37 * effPupil);
           const cxOff = sx0 * 0.29, cyOff = sy0 * 0.29;
           return [
             ...sampleQuadPts(pX, pY - sy0, pX + cxOff, pY - cyOff, pX + sx0, pY, 16),
@@ -13830,39 +14390,175 @@ function createJsFallbackPip() {
         return pts;
       };
 
-      const smoothPupilCol = `rgb(${Math.round(pupilRgb[0])},${Math.round(pupilRgb[1])},${Math.round(pupilRgb[2])})`;
-      ctx.fillStyle = smoothPupilCol;
-      ctx.strokeStyle = smoothPupilCol;
       const tgtStyleNow = pupilAnim.curStyle || customPupilStyle;
-      if (pupilAnim.morph < 0.999 && pupilAnim.prevStyle !== tgtStyleNow) {
-        const ptsA = samplePupilContour64(pupilAnim.prevStyle);
-        const ptsB = samplePupilContour64(tgtStyleNow);
-        const u = Math.max(0, Math.min(1, pupilAnim.morph));
-        const ease = 1 - Math.pow(1 - u, 3);
-        const mPts = [];
-        for (let i = 0; i < 64; i++) {
-          const a = ptsA[i], b = ptsB[i];
-          mPts.push([a[0] + (b[0] - a[0]) * ease, a[1] + (b[1] - a[1]) * ease]);
+      if (shapeMode === 'abstract') {
+        const pulse = osCfg.eco ? 0 : Math.sin(tSec * 2.3 + (isRight ? 1.9 : 0)) * 0.032;
+        const absRxBase = Math.min(rx * 0.88, Math.max(pRxNorm * 1.18, 22 * effPupil));
+        const absRyBase = Math.min(ryPupilRef * 0.86, Math.max(pRyNorm * 1.06, 29 * effPupil));
+        // Jax abstraction (TADC) concentric neon rings strictly inside the pupil
+        const absBands = isRight
+          ? [
+              { r: 1.00, f: 0.00, col: '#0b0716' },
+              { r: 0.92, f: 0.08, col: '#ffe000' },
+              { r: 0.78, f: 0.22, col: '#ff6a00' },
+              { r: 0.64, f: 0.36, col: '#ff1898' },
+              { r: 0.49, f: 0.50, col: '#00f0ff' },
+              { r: 0.35, f: 0.64, col: '#70ff38' },
+              { r: 0.22, f: 0.76, col: '#fff7a8' }
+            ]
+          : [
+              { r: 1.00, f: 0.00, col: '#0b0716' },
+              { r: 0.92, f: 0.08, col: '#ff1898' },
+              { r: 0.78, f: 0.22, col: '#9d2bff' },
+              { r: 0.64, f: 0.36, col: '#00f0ff' },
+              { r: 0.49, f: 0.50, col: '#fff024' },
+              { r: 0.35, f: 0.64, col: '#ff2f92' },
+              { r: 0.22, f: 0.76, col: '#e8ffff' }
+            ];
+        const baseTilt = (isRight ? 1 : -1) * 0.28;
+        const ctA = Math.cos(baseTilt), stA = Math.sin(baseTilt);
+        const shiftX = (pX - ex) * 0.26;
+        const shiftY = (pY - pBaseY) * 0.26;
+        const gSt = (!osCfg.eco && customAbsGlitch) ? getAbsGlitchState(tSec, isRight ? 2.1 : 0.7) : null;
+        const gDx = gSt ? gSt.jx * 7.5 * gSt.amp : 0;
+        const gDy = gSt ? gSt.jy * 4.2 * gSt.amp : 0;
+        for (let bi = 0; bi < absBands.length; bi++) {
+          const b = absBands[bi];
+          const bScale = bi === 0 ? 1 : Math.max(0.10, b.r + pulse * (bi % 2 === 0 ? 1 : -0.7));
+          const bRx = absRxBase * bScale * (gSt ? (1 + (bi % 2 === 0 ? 0.05 : -0.04) * gSt.amp) : 1);
+          const bRy = absRyBase * bScale * (gSt ? (1 + (bi % 2 === 0 ? -0.04 : 0.05) * gSt.amp) : 1);
+          const ringG = gSt ? ((bi % 2 === 0 ? 1 : -0.85) * (0.45 + bi * 0.14)) : 0;
+          const cxB = pX + shiftX * b.f + gDx * ringG;
+          const cyB = pY + shiftY * b.f + gDy * ringG;
+          const rPts = [];
+          for (let i = 0; i < 40; i++) {
+            const a = (i / 40) * Math.PI * 2;
+            const lx = Math.cos(a) * bRx;
+            const ly = Math.sin(a) * bRy;
+            rPts.push([cxB + lx * ctA - ly * stA, cyB + lx * stA + ly * ctA]);
+          }
+          ctx.fillStyle = (gSt && bi > 0 && bi < absBands.length - 1 && ((gSt.step + bi) % 7 === 0))
+            ? absBands[(bi % (absBands.length - 2)) + 1].col
+            : b.col;
+          fillPts(rPts, ptShape);
         }
-        fillPts(mPts, ptShape);
+        // Subtle hypnotic spiral inside the multicolored pupil
+        const swRot = (osCfg.eco ? 0 : tSec * (isRight ? -2.4 : 2.8)) + (gSt ? gSt.jx * 0.35 : 0);
+        const spPts = [];
+        const spMaxR = Math.min(absRxBase, absRyBase) * 0.62;
+        const spCx = pX + shiftX * 0.56 + gDx * 0.7;
+        const spCy = pY + shiftY * 0.56 + gDy * 0.7;
+        for (let i = 0; i <= 30; i++) {
+          const u = i / 30;
+          const ang = swRot + u * Math.PI * 3.0;
+          const rad = spMaxR * u;
+          spPts.push([spCx + Math.cos(ang) * rad, spCy + Math.sin(ang) * rad]);
+        }
+        ctx.strokeStyle = isRight ? 'rgba(255,255,255,0.48)' : 'rgba(255,240,36,0.58)';
+        strokePts(spPts, ptShape, Math.max(1.5, 2.4 * Math.min(1.2, effPupil)), 'round', 'round');
+        // Dark pupil core (tilted square on right eye, round dot on left eye)
+        const coreCx = pX + shiftX * 0.78 - gDx * 0.9;
+        const coreCy = pY + shiftY * 0.78 + gDy * 0.6;
+        if (isRight) {
+          const sqR = Math.min(absRxBase, absRyBase) * 0.22;
+          const sqRot = 0.24 + (osCfg.eco ? 0 : Math.sin(tSec * 1.4) * 0.06) + (gSt ? gSt.jy * 0.28 : 0);
+          const cs = Math.cos(sqRot), sn = Math.sin(sqRot);
+          const sqPts = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([qx, qy]) => [
+            coreCx + (qx * cs - qy * sn) * sqR,
+            coreCy + (qx * sn + qy * cs) * sqR
+          ]);
+          ctx.fillStyle = '#07050f';
+          fillPts(sqPts, ptShape);
+        } else {
+          const dotR = Math.min(absRxBase, absRyBase) * 0.20;
+          const dPts = [];
+          for (let i = 0; i < 20; i++) {
+            const a = (i / 20) * Math.PI * 2;
+            dPts.push([coreCx + Math.cos(a) * dotR, coreCy + Math.sin(a) * dotR]);
+          }
+          ctx.fillStyle = '#07050f';
+          fillPts(dPts, ptShape);
+        }
       } else {
-        fillPts(samplePupilContour64(tgtStyleNow), ptShape);
+        const smoothPupilCol = `rgb(${Math.round(pupilRgb[0])},${Math.round(pupilRgb[1])},${Math.round(pupilRgb[2])})`;
+        ctx.fillStyle = smoothPupilCol;
+        ctx.strokeStyle = smoothPupilCol;
+        if (pupilAnim.morph < 0.999 && pupilAnim.prevStyle !== tgtStyleNow) {
+          const ptsA = samplePupilContour64(pupilAnim.prevStyle);
+          const ptsB = samplePupilContour64(tgtStyleNow);
+          const u = Math.max(0, Math.min(1, pupilAnim.morph));
+          const ease = 1 - Math.pow(1 - u, 3);
+          const mPts = [];
+          for (let i = 0; i < 64; i++) {
+            const a = ptsA[i], b = ptsB[i];
+            mPts.push([a[0] + (b[0] - a[0]) * ease, a[1] + (b[1] - a[1]) * ease]);
+          }
+          fillPts(mPts, ptShape);
+        } else {
+          fillPts(samplePupilContour64(tgtStyleNow), ptShape);
+        }
+      }
+      if (customHighlight && customHighlight !== 'none' && prof.kind !== 'sparkle_eye' && shapeMode !== 'stars' && shapeMode !== 'abstract') {
+        const hlCol = (pupilRgb[0] * 0.299 + pupilRgb[1] * 0.587 + pupilRgb[2] * 0.114) > 210
+          ? 'rgba(15,23,42,0.58)'
+          : 'rgba(255,255,255,0.92)';
+        const hlIsSlit = tgtStyleNow === 'slit';
+        const effHlRx = hlIsSlit ? Math.min(rx * 0.84, 13.5 * effPupil * dilateRound) : pRxNorm;
+        const effHlRy = hlIsSlit ? Math.min(ryPupilRef * 0.78, Math.min(ryPupilRef * 0.74, 44) * effPupil) : pRyNorm;
+        const hlScale = Math.max(0.50, Math.min(1.18, effPupil * (hlIsSlit ? 0.62 : 1)));
+        const hlX = pX - effHlRx * (hlIsSlit ? 0.16 : 0.30);
+        const hlY = pY - effHlRy * 0.34;
+        ctx.fillStyle = hlCol;
+        if (customHighlight === 'classic') {
+          const rDot = 7.8 * hlScale;
+          const hPts = [];
+          for (let i = 0; i < 18; i++) {
+            const a = (i / 18) * Math.PI * 2;
+            hPts.push([hlX + Math.cos(a) * rDot, hlY + Math.sin(a) * rDot]);
+          }
+          fillPts(hPts, ptShape);
+        } else if (customHighlight === 'anime') {
+          const oRx = 8.4 * hlScale, oRy = 5.4 * hlScale;
+          const oRot = -0.35, co = Math.cos(oRot), so = Math.sin(oRot);
+          const hPts = [];
+          for (let i = 0; i < 20; i++) {
+            const a = (i / 20) * Math.PI * 2;
+            const lx = Math.cos(a) * oRx, ly = Math.sin(a) * oRy;
+            hPts.push([hlX + lx * co - ly * so, hlY + lx * so + ly * co]);
+          }
+          fillPts(hPts, ptShape);
+          const sx2 = pX + effHlRx * (hlIsSlit ? 0.14 : 0.28);
+          const sy2 = pY + effHlRy * 0.28;
+          const r2 = 3.2 * hlScale;
+          const hPts2 = [];
+          for (let i = 0; i < 14; i++) {
+            const a = (i / 14) * Math.PI * 2;
+            hPts2.push([sx2 + Math.cos(a) * r2, sy2 + Math.sin(a) * r2]);
+          }
+          fillPts(hPts2, ptShape);
+        } else if (customHighlight === 'star') {
+          const pulse = osCfg.eco ? 1 : (1 + Math.sin(tSec * 3.8 + (isRight ? 0.6 : 0)) * 0.14);
+          const sr = 10.2 * hlScale * pulse;
+          const inner = sr * 0.28;
+          const sPts = [];
+          for (let i = 0; i < 8; i++) {
+            const a = -Math.PI / 2 + (i * Math.PI) / 4;
+            const rr = i % 2 === 0 ? sr : inner;
+            sPts.push([hlX + Math.cos(a) * rr, hlY + Math.sin(a) * rr]);
+          }
+          fillPts(sPts, ptShape);
+        }
       }
       ctx.restore();
-      if (clipPtsForLid) {
-        ctx.save();
-        drawLidCutPts(ex, ey, rx * 1.45, ry * 2.15, prof, ptShape);
-        ctx.restore();
-      }
 
-      drawDecorations(ex, ey, isRight, prof, ptShape, ry * (1 - prof.lidBottom));
+      drawDecorations(ex, ey, isRight, prof, ptShape, ryPupilRef * (1 - prof.lidBottom));
     };
 
     const drawProjectedEye = (ex, eyBase, theta, isRight) => {
       const facing = Math.max(0.15, Math.cos(theta));
       const foreshortenX = Math.max(0.48, Math.pow(facing, 0.72));
       const depthScale = 0.90 + 0.14 * facing * Math.cos(facePitch * 0.6);
-      const EYE_SCALE = 1.78;
+      const EYE_SCALE = 1.78 * customEyeSize;
       const vStretchX = 1 - breathWave * 0.011;
       const vStretchY = 1 + breathWave * 0.019;
       const scaleX = foreshortenX * depthScale * EYE_SCALE * vStretchX;
@@ -13891,14 +14587,14 @@ function createJsFallbackPip() {
       const facing = Math.max(0.15, Math.cos(theta));
       const foreshortenX = Math.max(0.48, Math.pow(facing, 0.72));
       const depthScale = 0.90 + 0.14 * facing * Math.cos(facePitch * 0.6);
-      const EYE_SCALE = 1.78;
+      const EYE_SCALE = 1.78 * customEyeSize;
       const vStretchX = 1 - breathWave * 0.011;
       const vStretchY = 1 + breathWave * 0.019;
       const scaleX = foreshortenX * depthScale * EYE_SCALE * vStretchX;
       const scaleY = (0.94 + 0.08 * facing) * (1 - 0.12 * Math.abs(Math.sin(facePitch))) * depthScale * EYE_SCALE * vStretchY;
       const profG = getEmotionProfile(activeMood, isRight);
       const isEyeClosedG = profG.closedEyes || profG.kind === 'arcs_up' || profG.kind === 'arcs_down' || profG.kind === 'droop_line' || profG.kind === 'wince';
-      const closedNow = blink || isEyeClosedG;
+      const closedNow = blink || isEyeClosedG || !!(petPhaseNow && petPhaseNow.lid >= 0.78);
       let yOff = 0;
       let isStroke = closedNow || profG.kind === 'glitch_x' || profG.kind === 'spiral';
       if (profG.kind === 'arcs_up') {
@@ -13906,23 +14602,31 @@ function createJsFallbackPip() {
       } else if (profG.kind === 'arcs_down') {
         yOff = 18 * scaleY;
       }
-      const [gx, gy] = warpToBezel(ex, eyBase + yOff);
+      const hrG = headRoll;
+      const cosHG = Math.cos(hrG), sinHG = Math.sin(hrG);
+      const rotGlowPt = (px, py) => {
+        const hx = px - cx, hy = py - cy;
+        return warpToBezel(cx + (hx * cosHG - hy * sinHG), cy + (hx * sinHG + hy * cosHG));
+      };
+      const [gx, gy] = rotGlowPt(ex, eyBase + yOff);
       let openFactor = closedNow ? 0.24 : Math.max(0.28, (profG.sy * profG.springSy * (1 - profG.lidTop * 0.45 - profG.lidBottom * 0.35)) * (1 - blinkAmt * 0.72));
       let glowAlpha = (0.14 + 0.10 * Math.min(1, openFactor) + Math.max(0, moodGlowBoost) * 0.14) * (1 - sleepClose * 0.45);
+      const glowRgbNow = (isRight && heterochromiaActive && activeMood !== 'shake_happy') ? rightEyeGlowRgb : baseEyeGlowRgb;
       if (profG.kind === 'charging_bolts') {
         const chp = getChargePhase();
         if (chp.stage !== 'bolts') {
           isStroke = true;
           const build = chp.arcCurve || 0;
-          const [cgx, cgy] = warpToBezel(ex, eyBase + build * 8 * scaleY);
+          const [cgx, cgy] = rotGlowPt(ex, eyBase + build * 8 * scaleY);
           return {
             x: cgx,
             y: cgy,
             rx: 52 * profG.sx * profG.springSx * scaleX * 1.45,
             ry: 48 * scaleY,
-            rgb: eyeGlowRgb,
+            rgb: glowRgbNow,
             alpha: (0.14 + 0.09 * build + Math.max(0, moodGlowBoost) * 0.14) * (1 - sleepClose * 0.45),
-            isStroke: true
+            isStroke: true,
+            rot: hrG
           };
         } else {
           isStroke = false;
@@ -13935,20 +14639,195 @@ function createJsFallbackPip() {
         y: gy,
         rx: 52 * profG.sx * profG.springSx * scaleX * (isStroke ? 1.42 : 1.62),
         ry: isStroke ? (48 * scaleY) : (60 * scaleY * (0.48 + 1.08 * openFactor)),
-        rgb: eyeGlowRgb,
+        rgb: glowRgbNow,
         alpha: glowAlpha,
-        isStroke
+        isStroke,
+        rot: hrG
       };
     };
     if (eyeGlowMix > 0.01) {
       const glowL = getProjectedGlowSpec(exL, eyL, thetaL, false);
       const glowR = getProjectedGlowSpec(exR, eyR, thetaR, true);
+      if (chargingAuraActive && activeMood !== 'charging') {
+        const chPulse = 0.5 + 0.5 * Math.sin(tSec * 2.8);
+        glowL.rgb = [52, 199, 89];
+        glowR.rgb = [52, 199, 89];
+        glowL.alpha = Math.max(glowL.alpha, 0.22 + chPulse * 0.18);
+        glowR.alpha = Math.max(glowR.alpha, 0.22 + chPulse * 0.18);
+      } else if (lowBatWarnActive) {
+        const lwPulse = 0.5 + 0.5 * Math.sin(tSec * 3.8);
+        glowL.rgb = [255, 94, 58];
+        glowR.rgb = [255, 94, 58];
+        glowL.alpha = Math.max(glowL.alpha, 0.20 + lwPulse * 0.16);
+        glowR.alpha = Math.max(glowR.alpha, 0.20 + lwPulse * 0.16);
+      }
       glowL.alpha *= eyeGlowMix;
       glowR.alpha *= eyeGlowMix;
       lastEyeGlows.push(glowL, glowR);
       if (!dotMatrixPass) {
-        if (!glowL.isStroke) drawNeonEyeBackGlow(ctx, glowL.x, glowL.y, glowL.rx, glowL.ry, glowL.rgb, glowL.alpha);
-        if (!glowR.isStroke) drawNeonEyeBackGlow(ctx, glowR.x, glowR.y, glowR.rx, glowR.ry, glowR.rgb, glowR.alpha);
+        if (!glowL.isStroke) drawNeonEyeBackGlow(ctx, glowL.x, glowL.y, glowL.rx, glowL.ry, glowL.rgb, glowL.alpha, glowL.rot || 0);
+        if (!glowR.isStroke) drawNeonEyeBackGlow(ctx, glowR.x, glowR.y, glowR.rx, glowR.ry, glowR.rgb, glowR.alpha, glowR.rot || 0);
+      }
+    }
+    // Ambient peeking mini hypnotic almond eyes (concentric neon+white rings & spirals) + dust specks
+    const absShapeNow = (dispEyeShape || customShape) === 'abstract';
+    if (absShapeNow && (!absMiniWasActive || absMiniLastCount !== customAbsMiniCount)) {
+      absMiniEyes = customAbsMiniCount > 0 ? generateAbsMiniEyes(customAbsMiniCount) : [];
+      absMiniSpecks = customAbsMiniCount > 0 ? generateAbsMiniSpecks(Math.min(36, 10 + customAbsMiniCount)) : [];
+      absMiniLastCount = customAbsMiniCount;
+    }
+    absMiniWasActive = absShapeNow;
+    if (absShapeNow && customAbsMiniCount > 0 && !isSleepState && !dotMatrixPass && sleepClose < 0.5) {
+      if (!absMiniEyes.length) absMiniEyes = generateAbsMiniEyes(customAbsMiniCount);
+      if (!absMiniSpecks.length) absMiniSpecks = generateAbsMiniSpecks(Math.min(36, 10 + customAbsMiniCount));
+      const miniSpecs = absMiniEyes;
+      const cosHM = Math.cos(headRoll), sinHM = Math.sin(headRoll);
+      const rotBigCenter = (bx, by) => {
+        const hx = bx - cx, hy = by - cy;
+        return warpToBezel(cx + (hx * cosHM - hy * sinHM), cy + (hx * sinHM + hy * cosHM));
+      };
+      const [bigLX, bigLY] = rotBigCenter(exL, eyL);
+      const [bigRX, bigRY] = rotBigCenter(exR, eyR);
+      const profBL = getEmotionProfile(activeMood, false);
+      const profBR = getEmotionProfile(activeMood, true);
+      const bigSc = 1.78 * customEyeSize;
+      const getBigRx = (th, p) => Math.max(48, 52 * 1.10 * bigSc * p.sx * p.springSx * Math.max(0.48, Math.pow(Math.max(0.15, Math.cos(th)), 0.72)));
+      const getBigRy = (th, p) => Math.max(52, 60 * 1.08 * bigSc * p.sy * p.springSy * (0.94 + 0.08 * Math.max(0.15, Math.cos(th))) * (1 - 0.12 * Math.abs(Math.sin(facePitch))));
+      const bigLRx = getBigRx(thetaL, profBL), bigLRy = getBigRy(thetaL, profBL);
+      const bigRRx = getBigRx(thetaR, profBR), bigRRy = getBigRy(thetaR, profBR);
+      const checkBigClear = (px, py, pad) => {
+        const dlx = (px - bigLX) * cosHM + (py - bigLY) * sinHM;
+        const dly = -(px - bigLX) * sinHM + (py - bigLY) * cosHM;
+        const drx = (px - bigRX) * cosHM + (py - bigRY) * sinHM;
+        const dry = -(px - bigRX) * sinHM + (py - bigRY) * cosHM;
+        return Math.min(
+          Math.hypot(dlx / (bigLRx + pad), dly / (bigLRy + pad)),
+          Math.hypot(drx / (bigRRx + pad), dry / (bigRRy + pad))
+        );
+      };
+      // Glowing dust specks scattered between mini eyes
+      for (const sp of absMiniSpecks) {
+        const sxW = S / 2 + (sp.ox * cosHM - sp.oy * sinHM);
+        const syW = S / 2 + (sp.ox * sinHM + sp.oy * cosHM);
+        const [sx, sy] = warpToBezel(sxW, syW, 214, 214);
+        const scClear = checkBigClear(sx, sy, sp.r + 10);
+        if (scClear < 1.0) continue;
+        const tw = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(tSec * sp.rt + sp.ph));
+        const spA = (1 - sleepClose * 2) * Math.min(1, (scClear - 1.0) / 0.2) * tw * 0.85;
+        if (spA < 0.04) continue;
+        ctx.save();
+        ctx.globalAlpha = spA * 0.32;
+        ctx.fillStyle = sp.col;
+        ctx.beginPath();
+        ctx.arc(sx, sy, sp.r * 2.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = spA;
+        ctx.fillStyle = sp.col;
+        ctx.beginPath();
+        ctx.arc(sx, sy, sp.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      for (const m of miniSpecs) {
+        const blinkWave = Math.sin(tSec * m.rate * customAbsBlinkSpeed * Math.PI * 2 + m.phase);
+        const blinkSquash = blinkWave > 0.90 ? Math.max(0.06, 1 - (blinkWave - 0.90) / 0.10) : 1;
+        const dAmp = m.driftAmp || 2.0;
+        const driftX = osCfg.eco ? 0 : Math.sin(tSec * (0.85 + m.rate) + m.phase) * dAmp;
+        const driftY = osCfg.eco ? 0 : Math.cos(tSec * (0.65 + m.rate) + m.phase) * dAmp;
+        const gM = (!osCfg.eco && customAbsGlitch) ? getAbsGlitchState(tSec, m.phase + 3.1) : null;
+        const gMx = gM ? gM.jx * 2.6 * gM.amp : 0;
+        const gMy = gM ? gM.jy * 1.6 * gM.amp : 0;
+        const hxM = m.ox + driftX + nx * 6 + gMx * 0.45;
+        const hyM = m.oy + driftY + ny * 6 + gMy * 0.45;
+        const wxM = S / 2 + (hxM * cosHM - hyM * sinHM);
+        const wyM = S / 2 + (hxM * sinHM + hyM * cosHM);
+        const [mx, my] = warpToBezel(wxM, wyM, 214, 214);
+        // Hide/fade out smoothly if a mini eye would ever end up behind either big eye
+        const minClear = checkBigClear(mx, my, m.rx + 12);
+        if (minClear < 1.0) continue;
+        const clearFade = Math.min(1, (minClear - 1.0) / 0.22);
+        const rAlpha = (1 - sleepClose * 2) * clearFade * (0.78 + 0.18 * Math.sin(tSec * 1.4 + m.phase));
+        if (rAlpha < 0.03) continue;
+        const gxM = (m.gazeX || 0) + nx * 2.2;
+        const gyM = (m.gazeY || 0) + ny * 1.8;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, Math.min(1, rAlpha));
+        ctx.translate(mx, my);
+        ctx.rotate(headRoll + m.tilt + (gM ? gM.jx * 0.09 : 0));
+        ctx.scale(1, (m.squint || 1) * blinkSquash);
+        // Soft neon outer aura behind the almond eye (fast, no shadowBlur)
+        ctx.save();
+        ctx.globalAlpha *= 0.20;
+        ctx.fillStyle = m.glow || m.base || '#ff28b8';
+        traceAbsAlmondPath(ctx, m.rx * 1.24, m.ry * 1.38);
+        ctx.fill();
+        ctx.globalAlpha *= 1.35;
+        traceAbsAlmondPath(ctx, m.rx * 1.11, m.ry * 1.18);
+        ctx.fill();
+        ctx.restore();
+        // Almond silhouette fill + clip
+        traceAbsAlmondPath(ctx, m.rx, m.ry);
+        ctx.fillStyle = m.base || '#9e00ff';
+        ctx.fill();
+        ctx.save();
+        ctx.clip();
+        if (m.isSpiral) {
+          // Hypnotic rotating white+neon spiral filling the almond eye
+          const spRot = (osCfg.eco ? 0 : tSec * (m.spDir || 1) * 2.2) + m.phase + (gM ? gM.jx * 0.35 : 0);
+          const maxSpR = m.rx * 0.98;
+          ctx.lineCap = 'round';
+          for (let arm = 0; arm < 2; arm++) {
+            ctx.beginPath();
+            const armOff = arm * Math.PI;
+            for (let s = 0; s <= 32; s++) {
+              const u = s / 32;
+              const a = spRot + armOff + u * Math.PI * 5.2;
+              const rad = maxSpR * u;
+              const pxS = gxM * 0.3 + Math.cos(a) * rad + gMx * (arm === 0 ? 0.5 : -0.5);
+              const pyS = gyM * 0.3 + Math.sin(a) * rad + gMy * (arm === 0 ? 0.5 : -0.5);
+              if (s === 0) ctx.moveTo(pxS, pyS); else ctx.lineTo(pxS, pyS);
+            }
+            ctx.strokeStyle = arm === 0 ? '#ffffff' : (m.spCol || '#ff1898');
+            ctx.lineWidth = Math.max(1.2, m.ry * 0.28);
+            ctx.stroke();
+          }
+          // Subtle inner pupil dot
+          ctx.fillStyle = '#0d061c';
+          ctx.beginPath();
+          ctx.arc(gxM * 0.3, gyM * 0.3, Math.max(1.3, m.ry * 0.16), 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          // Full-eye circular concentric neon + white target rings
+          const rings = m.rings || ['#ff1898', '#ffffff', '#b517ff', '#ffffff'];
+          const nR = rings.length;
+          for (let k = 0; k < nR; k++) {
+            const u = k / Math.max(1, nR);
+            const rRad = m.rx * (0.98 - u * 0.72);
+            const ringShift = gM ? (k % 2 === 0 ? 1 : -1) * (0.35 + u * 0.7) : 0;
+            const pxK = gxM * (0.25 + u * 0.55) + gMx * ringShift;
+            const pyK = gyM * (0.25 + u * 0.55) + gMy * ringShift;
+            ctx.fillStyle = (gM && ((gM.step + k) % 7 === 0))
+              ? rings[(k + 1) % nR]
+              : rings[k];
+            ctx.beginPath();
+            ctx.arc(pxK, pyK, Math.max(0.8, rRad), 0, Math.PI * 2);
+            ctx.fill();
+          }
+          // Glossy dark pupil core + tiny white highlight
+          const coreR = Math.max(1.5, m.ry * 0.26);
+          const cxP = gxM * 0.8 - (gM ? gMx * 0.4 : 0);
+          const cyP = gyM * 0.8 + (gM ? gMy * 0.3 : 0);
+          ctx.fillStyle = '#0c0618';
+          ctx.beginPath();
+          ctx.arc(cxP, cyP, coreR, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,0.88)';
+          ctx.beginPath();
+          ctx.arc(cxP - coreR * 0.32, cyP - coreR * 0.32, Math.max(0.6, coreR * 0.26), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+        ctx.restore();
       }
     }
     drawProjectedEye(exL, eyL, thetaL, false);
@@ -14579,7 +15458,7 @@ function createJsFallbackPip() {
           rsnSt.pressedBtn = b ? b.id : null;
           if (!b && rsnSt.state === 'playing') {
             rsnSt.activeDrag = true;
-            if (Math.hypot(x - rsnSt.x, y - rsnSt.y) > 8) {
+            if (Math.hypot(x - rsnSt.x, y - rsnSt.y) > 14) {
               rsnSt.targetAngle = Math.atan2(y - rsnSt.y, x - rsnSt.x);
             }
           }
@@ -14749,7 +15628,7 @@ function createJsFallbackPip() {
             retroSt.angle = Math.atan2(y - S / 2, x - S / 2);
           }
         } else if (st.screen === 'ringsnake') {
-          if (rsnSt.state === 'playing' && Math.hypot(x - rsnSt.x, y - rsnSt.y) > 8) {
+          if (rsnSt.state === 'playing' && Math.hypot(x - rsnSt.x, y - rsnSt.y) > 14) {
             rsnSt.targetAngle = Math.atan2(y - rsnSt.y, x - rsnSt.x);
           }
         } else if (st.screen === 'orbit') {
@@ -15202,7 +16081,7 @@ function createJsFallbackPip() {
                 else if (b.id === 'closeBoard') rsnCloseBoard();
                 else if (b.id === 'clearBoard') rsnClearBoard();
               } else if (rsnSt.state === 'playing' && Math.hypot(dx, dy) < 16) {
-                if (Math.hypot(touchLast[0] - rsnSt.x, touchLast[1] - rsnSt.y) > 8) {
+                if (Math.hypot(touchLast[0] - rsnSt.x, touchLast[1] - rsnSt.y) > 14) {
                   rsnSt.targetAngle = Math.atan2(touchLast[1] - rsnSt.y, touchLast[0] - rsnSt.x);
                 }
               }
@@ -15410,6 +16289,7 @@ function createJsFallbackPip() {
           : voicePlaying === 'happy' ? 0.28
           : voicePlaying === 'poke' ? 0.14
           : voicePlaying === 'oh' ? 0.18
+          : voicePlaying === 'dizzy' ? 0.46
           : 0.28;
         for (let i = 0; i < n; i++) {
           voicePhase += 1 / voiceSampleRate;
@@ -15528,8 +16408,18 @@ function createJsFallbackPip() {
         stillSec = 0;
         restingCozy = false;
         restSleepyAnnounced = false;
-        setReact('shake_happy', 1.85, 'ого!');
-        triggerHaptic('DOUBLE_TAP', 0.24);
+        if (typeof isShakeReactEnabled !== 'function' || isShakeReactEnabled()) {
+          if (tSec >= dizzyCooldownUntil) {
+            spinEnergy = 0;
+            dizzyCooldownUntil = tSec + 4.0;
+            setReact('dizzy', 3.2, '');
+            M._sim_say(9);
+            triggerHaptic('THUD', 0.34);
+          }
+        } else {
+          setReact('shake_happy', 1.85, 'ого!');
+          triggerHaptic('DOUBLE_TAP', 0.24);
+        }
       }
       if (Math.abs(ay - 1) > 0.25 && Math.random() < dt * 4) {
         st.steps += 1;
@@ -15537,7 +16427,38 @@ function createJsFallbackPip() {
         if (typeof notifyParentSync === 'function') notifyParentSync({ steps: st.steps });
       }
     },
-    _sim_gyro: () => {},
+    _sim_gyro: (gx, gy, gz, dt) => {
+      const spd = Math.hypot(gx || 0, gy || 0, gz || 0);
+      spinEnergy = Math.max(0, spinEnergy * Math.exp(-dt * 1.45) + (spd > 95 ? (spd / 220) * dt * 2.2 : 0));
+      if (typeof isShakeReactEnabled !== 'function' || !isShakeReactEnabled()) return;
+      if (st.asleep || st.aod || st.faceDown || st.screen !== 'pip' || tSec < dizzyCooldownUntil) return;
+      if (spinEnergy > 1.25) {
+        spinEnergy = 0;
+        dizzyCooldownUntil = tSec + 4.4;
+        idleBlanked = false; lastActivityAt = tSec;
+        stillSec = 0; restingCozy = false; restSleepyAnnounced = false;
+        setReact('dizzy', 3.2, '');
+        M._sim_say(9);
+        triggerHaptic('THUD', 0.34);
+      } else if (spd > 210 && !st.reaction) {
+        dizzyCooldownUntil = tSec + 2.0;
+        idleBlanked = false; lastActivityAt = tSec;
+        setReact('surprised', 1.35, '');
+        M._sim_say(4);
+        triggerHaptic('DOUBLE_TAP', 0.18);
+      }
+    },
+    _sim_trigger_dizzy: () => {
+      if (st.asleep || st.aod) wakePip('surprised');
+      st.screen = 'pip';
+      spinEnergy = 0;
+      dizzyCooldownUntil = tSec + 4.0;
+      idleBlanked = false; lastActivityAt = tSec;
+      stillSec = 0; restingCozy = false; restSleepyAnnounced = false;
+      setReact('dizzy', 3.2, '');
+      M._sim_say(9);
+      triggerHaptic('THUD', 0.36);
+    },
     _sim_frame: ms => {
       const dt = Math.min(0.05, ms / 1000);
       tSec += dt;
@@ -15968,28 +16889,44 @@ function createJsFallbackPip() {
           rsnSt.popups = rsnSt.popups.filter(pop => pop.age < pop.life);
 
           if (rsnSt.state === 'playing') {
+            const curSpd = rsnSt.speed * (rsnSt.glowT > 0 ? 1.18 : 1.0);
             if (rsnSt.targetAngle !== null) {
               let diff = rsnSt.targetAngle - rsnSt.angle;
               while (diff > Math.PI) diff -= Math.PI * 2;
               while (diff < -Math.PI) diff += Math.PI * 2;
-              const maxTurn = 6.2 * rdt;
+              const maxTurn = (6.2 + (curSpd - 112) * 0.018) * rdt;
               if (Math.abs(diff) <= maxTurn) { rsnSt.angle = rsnSt.targetAngle; rsnSt.targetAngle = null; }
               else rsnSt.angle += Math.sign(diff) * maxTurn;
             } else if (!rsnSt.activeDrag && Math.abs(st.tilt[0]) > 0.08) {
               rsnSt.angle += st.tilt[0] * 3.1 * rdt;
             }
 
-            const curSpd = rsnSt.speed * (rsnSt.glowT > 0 ? 1.18 : 1.0);
             rsnSt.x += Math.cos(rsnSt.angle) * curSpd * rdt;
             rsnSt.y += Math.sin(rsnSt.angle) * curSpd * rdt;
 
-            // Keep smooth fixed-spacing body trail
-            if (!rsnSt.trail.length || Math.hypot(rsnSt.x - rsnSt.trail[0].x, rsnSt.y - rsnSt.trail[0].y) >= RSN_STEP_SEG) {
-              rsnSt.trail.unshift({ x: rsnSt.x, y: rsnSt.y });
-              while (rsnSt.trail.length > rsnSt.targetLen) rsnSt.trail.pop();
+            // Keep smooth fixed-spacing body chain following the head
+            if (!rsnSt.trail.length) {
+              rsnSt.trail.push({ x: rsnSt.x, y: rsnSt.y });
             } else {
               rsnSt.trail[0].x = rsnSt.x;
               rsnSt.trail[0].y = rsnSt.y;
+            }
+            while (rsnSt.trail.length < rsnSt.targetLen) {
+              const tail = rsnSt.trail[rsnSt.trail.length - 1];
+              rsnSt.trail.push({ x: tail.x, y: tail.y });
+            }
+            if (rsnSt.trail.length > rsnSt.targetLen) rsnSt.trail.length = rsnSt.targetLen;
+            for (let i = 1; i < rsnSt.trail.length; i++) {
+              const prev = rsnSt.trail[i - 1];
+              const cur = rsnSt.trail[i];
+              const sdx = cur.x - prev.x;
+              const sdy = cur.y - prev.y;
+              const sd = Math.hypot(sdx, sdy);
+              if (sd > RSN_STEP_SEG) {
+                const inv = RSN_STEP_SEG / sd;
+                cur.x = prev.x + sdx * inv;
+                cur.y = prev.y + sdy * inv;
+              }
             }
 
             // Bonus golden star spawner
@@ -16035,10 +16972,10 @@ function createJsFallbackPip() {
 
             // Collision: outer rim or own tail
             let crashed = Math.hypot(rsnSt.x - cx, rsnSt.y - cy) >= RSN_ARENA_R - 8;
-            if (!crashed && rsnSt.trail.length > 12) {
-              for (let i = 10; i < rsnSt.trail.length; i++) {
+            if (!crashed && rsnSt.trail.length > 14) {
+              for (let i = 12; i < rsnSt.trail.length; i++) {
                 const seg = rsnSt.trail[i];
-                if (Math.hypot(rsnSt.x - seg.x, rsnSt.y - seg.y) < 8.5) {
+                if (Math.hypot(rsnSt.x - seg.x, rsnSt.y - seg.y) < 8.2) {
                   crashed = true;
                   break;
                 }
@@ -16162,13 +17099,19 @@ function createJsFallbackPip() {
         }
       } else if (tSec >= nextBlinkAt) {
         const tcOnNow = typeof getToycode === 'function' && getToycode() !== 'none';
-        blinkDur = tcOnNow ? (slowBlinkMood ? 0.46 : fastBlinkMood ? 0.28 : 0.36) : (slowBlinkMood ? 0.28 : fastBlinkMood ? 0.17 : 0.21);
+        const bSpd = typeof getBlinkSpeed === 'function' ? Math.max(0.5, Math.min(2.0, getBlinkSpeed())) : 1.0;
+        const bInt = typeof getBlinkIntervalSec === 'function' ? Math.max(1, Math.min(15, getBlinkIntervalSec())) : 4.0;
+        const nightPartsB = getClockTimePartsSim((currentSimNow != null ? currentSimNow : Date.now() / 1000) * 1000, typeof getClockCfg === 'function' ? getClockCfg() : { tz: 'auto', h24: true });
+        const nightCad = (typeof isNightSquintEnabled === 'function' && isNightSquintEnabled() && (nightPartsB.h24 >= 23 || nightPartsB.h24 < 7)) ? 1.28 : 1.0;
+        const baseDur = tcOnNow ? (slowBlinkMood ? 0.46 : fastBlinkMood ? 0.28 : 0.36) : (slowBlinkMood ? 0.28 : fastBlinkMood ? 0.17 : 0.21);
+        blinkDur = Math.max(0.09, baseDur / bSpd);
         blinkLeft = blinkDur;
-        if (Math.random() < 0.24) {
+        if (Math.random() < 0.22) {
           doubleBlinkPending = true;
         } else {
           doubleBlinkPending = false;
-          nextBlinkAt = tSec + (slowBlinkMood ? 2.4 : 1.7) + Math.random() * 2.8;
+          const moodCad = slowBlinkMood ? 1.22 : fastBlinkMood ? 0.82 : 1.0;
+          nextBlinkAt = tSec + (bInt * moodCad * nightCad) * (0.65 + Math.random() * 0.7);
         }
       }
 
@@ -16198,6 +17141,22 @@ function createJsFallbackPip() {
             }
           }
         }
+        const pickHeadTurnRad = (preferSide = 0, maxDeg = 30) => {
+          const side = preferSide || (Math.random() < 0.5 ? -1 : 1);
+          const cap = Math.min(30, maxDeg);
+          const deg = 8 + Math.random() * Math.max(4, cap - 8);
+          return Math.max(-Math.PI / 6, Math.min(Math.PI / 6, side * (deg * Math.PI / 180)));
+        };
+        const headTurnFree = typeof isHeadTurnRandom === 'function' && isHeadTurnRandom();
+        const headTurnBase = typeof getHeadTurnIntervalSec === 'function' ? getHeadTurnIntervalSec() : 5;
+        if (tSec >= nextHeadTurnAt && !hasClosedEye && st.screen === 'pip') {
+          if (activeMoodNow === 'pleading' || activeMoodNow === 'pet') {
+            idleRollTarget = Math.random() < 0.72 ? pickHeadTurnRad(0, 22) : 0;
+          } else {
+            idleRollTarget = Math.random() < 0.25 ? 0 : pickHeadTurnRad(Math.sign(lookTarget[0] || 0), 30);
+          }
+          nextHeadTurnAt = tSec + (headTurnFree ? (1.8 + Math.random() * 4.8) : Math.max(0.8, headTurnBase * (0.7 + Math.random() * 0.6)));
+        }
         if (tSec >= nextGazeAt) {
           let dwell = 2.0;
           if (gazeBeatPending) {
@@ -16220,7 +17179,7 @@ function createJsFallbackPip() {
             facePoseTarget = activeMoodNow === 'pet'
               ? [camPt[0] * 0.24, camPt[1] * 0.24]
               : [camPt[0] * 0.35, -0.06];
-            idleRollTarget = (Math.random() < 0.7 ? (Math.random() < 0.5 ? -1 : 1) * 0.14 : 0);
+            idleRollTarget = Math.random() < 0.72 ? pickHeadTurnRad(0, 22) : 0;
             lookAtUserUntil = tSec + 2.4;
             lookSmoothTime = 0.20;
             faceSmoothTime = 0.40;
@@ -16233,7 +17192,7 @@ function createJsFallbackPip() {
             const ty = (Math.random() - 0.5) * 0.32;
             lookTarget = [tx, ty];
             facePoseTarget = [tx * 0.85, ty * 0.75];
-            idleRollTarget = side * (0.12 + Math.random() * 0.10);
+            idleRollTarget = pickHeadTurnRad(side, 30);
             lookSmoothTime = 0.15;
             faceSmoothTime = 0.32;
             dwell = (0.9 + Math.random() * 1.4) * pacingScale;
@@ -16247,7 +17206,7 @@ function createJsFallbackPip() {
               lookAtUserUntil = tSec + 2.0 + Math.random() * 2.2;
               lookTarget = [camPt[0] * 0.5 + (Math.random() - 0.5) * 0.08, camPt[1] * 0.5 + (Math.random() - 0.5) * 0.06];
               facePoseTarget = [camPt[0] * 0.32, camPt[1] * 0.32];
-              idleRollTarget = Math.random() < 0.48 ? ((Math.random() < 0.5 ? -1 : 1) * (0.07 + Math.random() * 0.11)) : 0;
+              idleRollTarget = Math.random() < 0.55 ? pickHeadTurnRad(0, 24) : 0;
               lookSmoothTime = 0.18 + Math.random() * 0.14;
               faceSmoothTime = 0.40 + Math.random() * 0.22;
               dwell = (1.8 + Math.random() * 2.8) * pacingScale;
@@ -16261,7 +17220,7 @@ function createJsFallbackPip() {
               const fy = (Math.random() - 0.5) * 0.36;
               facePoseTarget = [fx, fy];
               lookTarget = [fx * 0.45, fy * 0.45];
-              idleRollTarget = side * (0.14 + Math.random() * 0.12);
+              idleRollTarget = pickHeadTurnRad(side, 30);
               lookSmoothTime = 0.18 + Math.random() * 0.12;
               faceSmoothTime = 0.36 + Math.random() * 0.20;
               dwell = (1.7 + Math.random() * 2.2) * pacingScale;
@@ -16306,7 +17265,7 @@ function createJsFallbackPip() {
               const slowDrift = Math.random() < 0.36;
               lookTarget = [Math.max(-0.96, Math.min(0.96, pick[0])), Math.max(-0.96, Math.min(0.90, pick[1]))];
               facePoseTarget = [lookTarget[0] * (0.76 + Math.random() * 0.22), lookTarget[1] * (0.74 + Math.random() * 0.22)];
-              idleRollTarget = (Math.random() < 0.70) ? (Math.sign(lookTarget[0] || 1) * (0.09 + Math.random() * 0.14)) : 0;
+              idleRollTarget = Math.random() < 0.78 ? pickHeadTurnRad(Math.sign(lookTarget[0] || 0), 30) : 0;
               lookSmoothTime = slowDrift ? (0.38 + Math.random() * 0.26) : (0.10 + Math.random() * 0.08);
               faceSmoothTime = slowDrift ? (0.52 + Math.random() * 0.24) : (0.28 + Math.random() * 0.14);
               dwell = (slowDrift ? (1.5 + Math.random() * 2.4) : (0.90 + Math.random() * 1.8)) * pacingScale;
@@ -16343,13 +17302,13 @@ function createJsFallbackPip() {
       [pupilCenterMix, pupilCenterMixVel] = smoothDamp(pupilCenterMix, pupilCenterMixVel, hasClosedEye ? 0 : pupilCenterTarget, 0.22, dt);
       [microOffset[0], microVel[0]] = smoothDamp(microOffset[0], microVel[0], microSaccadeTarget[0], 0.09, dt);
       [microOffset[1], microVel[1]] = smoothDamp(microOffset[1], microVel[1], microSaccadeTarget[1], 0.09, dt);
-      const moodRoll = activeMoodNow === 'curious' ? 0.12
-        : activeMoodNow === 'pleading' ? -0.10
-        : activeMoodNow === 'silly' ? 0.16
-        : activeMoodNow === 'thinking' || activeMoodNow === 'skeptical' ? -0.09
-        : activeMoodNow === 'dreamy' || activeMoodNow === 'shy' ? 0.08
+      const moodRoll = activeMoodNow === 'curious' ? 0.16
+        : activeMoodNow === 'pleading' ? -0.12
+        : activeMoodNow === 'silly' ? 0.20
+        : activeMoodNow === 'thinking' || activeMoodNow === 'skeptical' ? -0.12
+        : activeMoodNow === 'dreamy' || activeMoodNow === 'shy' ? 0.10
         : 0;
-      const targetHeadRoll = st.asleep ? 0 : (moodRoll + idleRollTarget + facePose[0] * -0.08);
+      const targetHeadRoll = st.asleep ? 0 : Math.max(-Math.PI / 6, Math.min(Math.PI / 6, moodRoll + idleRollTarget + facePose[0] * -0.08));
       [headRoll, headRollVel] = smoothDamp(headRoll, headRollVel, targetHeadRoll, 0.38, dt);
       const isSleepingFrame = !!(st.aod || st.asleep || activeMoodNow === 'asleep');
       if (isSleepingFrame) {
@@ -16389,9 +17348,13 @@ function createJsFallbackPip() {
         window._pipLivePupilStyle = initP;
         pupilRgb = parseCssRgb(curEyeStyleNow.pupilColor || '#050609');
         pupilRgbV = [0, 0, 0];
+        rightPupilRgb = parseCssRgb(curEyeStyleNow.pupilColorRight || '#050609');
+        rightPupilRgbV = [0, 0, 0];
         const initBaseCol = parseCssRgb(curEyeStyleNow.color || '#ffffff');
         customEyeRgb = initBaseCol.slice();
         customEyeRgbV = [0, 0, 0];
+        rightEyeRgb = parseCssRgb(curEyeStyleNow.eyeColorRight || '#6ee7d2');
+        rightEyeRgbV = [0, 0, 0];
         moodRgb = initBaseCol.slice();
         moodRgbV = [0, 0, 0];
       }
@@ -16456,16 +17419,23 @@ function createJsFallbackPip() {
       }
       [pupilAnim.scale, pupilAnim.scaleV] = springStep(pupilAnim.scale, pupilAnim.scaleV, 1, 5.4, 0.46, dt);
       const tgtPupilRgb = parseCssRgb(curEyeStyleNow.pupilColor || '#050609');
+      const tgtRightPupilRgb = parseCssRgb(curEyeStyleNow.pupilColorRight || '#050609');
       for (let c = 0; c < 3; c++) {
         [pupilRgb[c], pupilRgbV[c]] = smoothDamp(pupilRgb[c], pupilRgbV[c], tgtPupilRgb[c], 0.16, dt);
+        [rightPupilRgb[c], rightPupilRgbV[c]] = smoothDamp(rightPupilRgb[c], rightPupilRgbV[c], tgtRightPupilRgb[c], 0.16, dt);
       }
 
       const baseColHex = curEyeStyleNow.color || '#ffffff';
       const baseRgb = /^#[0-9a-f]{6}$/i.test(baseColHex) && baseColHex.toLowerCase() !== '#ffffff'
         ? [parseInt(baseColHex.slice(1, 3), 16), parseInt(baseColHex.slice(3, 5), 16), parseInt(baseColHex.slice(5, 7), 16)]
         : [255, 255, 255];
+      const rightColHex = curEyeStyleNow.eyeColorRight || '#6ee7d2';
+      const tgtRightEyeRgb = /^#[0-9a-f]{6}$/i.test(rightColHex)
+        ? [parseInt(rightColHex.slice(1, 3), 16), parseInt(rightColHex.slice(3, 5), 16), parseInt(rightColHex.slice(5, 7), 16)]
+        : [110, 231, 210];
       for (let c = 0; c < 3; c++) {
         [customEyeRgb[c], customEyeRgbV[c]] = smoothDamp(customEyeRgb[c], customEyeRgbV[c], baseRgb[c], 0.16, dt);
+        [rightEyeRgb[c], rightEyeRgbV[c]] = smoothDamp(rightEyeRgb[c], rightEyeRgbV[c], tgtRightEyeRgb[c], 0.16, dt);
       }
       let tgtRgb = baseRgb;
       if (animMood === 'charging') {
@@ -16487,6 +17457,15 @@ function createJsFallbackPip() {
         tgtRgb = [156, 240, 184];
       } else if (animMood === 'glitch') {
         tgtRgb = [216, 243, 255];
+      }
+      const batColNow = typeof getBatteryInfo === 'function' ? getBatteryInfo() : { level: 86, charging: false };
+      if ((typeof isLowBatReactEnabled === 'function' && isLowBatReactEnabled()) && !batColNow.charging && batColNow.level <= 20 && animMood !== 'charging' && animMood !== 'shake_happy' && animMood !== 'angry' && animMood !== 'furious') {
+        const lowT = 0.45 + 0.4 * Math.max(0, Math.min(1, (20 - batColNow.level) / 15));
+        tgtRgb = [
+          Math.round(tgtRgb[0] + (255 - tgtRgb[0]) * lowT),
+          Math.round(tgtRgb[1] + (108 - tgtRgb[1]) * lowT),
+          Math.round(tgtRgb[2] + (64 - tgtRgb[2]) * lowT)
+        ];
       }
       const rgbSmooth = (animMood === 'charging' || animMood === 'shake_happy') ? 0.10 : 0.20;
       for (let c = 0; c < 3; c++) {
@@ -17290,8 +18269,10 @@ const EYE_SHAPES = [
   ['default', 'Обычные'],
   ['starboy', 'Starboy'],
   ['visor', 'Визор'],
-  ['manga', 'Аниме'],
+  ['manga', 'Пришелец'],
+  ['abstract', 'Абстракция'],
   ['almond', 'Миндаль'],
+  ['hex', 'Гексагон'],
   ['retro', 'Точки'],
   ['stars', 'Звёздочки']
 ];
@@ -17315,6 +18296,61 @@ let emotionPupilStyle = store.get('keypet.emotionPupils') !== '0';
 let eyeColor = store.get('keypet.eyeColor') || '#ffffff';
 let pupilColor = /^#[0-9a-f]{6}$/i.test(store.get('keypet.pupilColor') || '') ? store.get('keypet.pupilColor') : '#050609';
 let eyeGlow = store.get('keypet.eyeGlow') !== '0';
+const EYE_HIGHLIGHTS = [
+  ['none', 'Выкл'],
+  ['classic', 'Классика'],
+  ['anime', 'Аниме'],
+  ['star', 'Звёздочка']
+];
+const VALID_EYE_HIGHLIGHTS = new Set(EYE_HIGHLIGHTS.map(x => x[0]));
+const normalizeEyeHighlight = h => VALID_EYE_HIGHLIGHTS.has(h) ? h : 'none';
+const clampBlinkInterval = v => {
+  const n = Math.round((Number(v) || 4) * 2) / 2;
+  return Number.isFinite(n) ? Math.max(1, Math.min(15, n)) : 4;
+};
+const clampBlinkSpeed = v => {
+  const n = Math.round((Number(v) || 1) * 10) / 10;
+  return Number.isFinite(n) ? Math.max(0.5, Math.min(2.0, n)) : 1.0;
+};
+let eyeHighlight = normalizeEyeHighlight(store.get('keypet.eyeHighlight') || 'none');
+let blinkIntervalSec = store.get('keypet.blinkIntervalSec') !== null ? clampBlinkInterval(store.get('keypet.blinkIntervalSec')) : 4;
+let blinkSpeed = store.get('keypet.blinkSpeed') !== null ? clampBlinkSpeed(store.get('keypet.blinkSpeed')) : 1.0;
+let nightSquint = store.get('keypet.nightSquint') !== '0';
+let lowBatReact = store.get('keypet.lowBatReact') !== '0';
+let wakeGreet = store.get('keypet.wakeGreet') !== '0';
+let shakeReact = store.get('keypet.shakeReact') !== '0';
+const clampEyeSize = v => {
+  const n = Math.round((Number(v) || 1) * 20) / 20;
+  return Number.isFinite(n) ? Math.max(0.7, Math.min(1.3, n)) : 1;
+};
+const clampEyeGap = v => {
+  const n = Math.round((Number(v) || 1) * 20) / 20;
+  return Number.isFinite(n) ? Math.max(0.7, Math.min(1.35, n)) : 1;
+};
+const clampPupilScale = v => {
+  const n = Math.round((Number(v) || 1) * 20) / 20;
+  return Number.isFinite(n) ? Math.max(0.55, Math.min(1.5, n)) : 1;
+};
+let heterochromia = store.get('keypet.heterochromia') === '1';
+let eyeColorRight = /^#[0-9a-f]{6}$/i.test(store.get('keypet.eyeColorRight') || '') ? store.get('keypet.eyeColorRight').toLowerCase() : '#6ee7d2';
+let pupilColorRight = /^#[0-9a-f]{6}$/i.test(store.get('keypet.pupilColorRight') || '') ? store.get('keypet.pupilColorRight').toLowerCase() : '#050609';
+let eyeSize = store.get('keypet.eyeSize') !== null ? clampEyeSize(store.get('keypet.eyeSize')) : 1;
+let eyeGap = store.get('keypet.eyeGap') !== null ? clampEyeGap(store.get('keypet.eyeGap')) : 1;
+let pupilScale = store.get('keypet.pupilScale') !== null ? clampPupilScale(store.get('keypet.pupilScale')) : 1;
+const clampAbsMiniCount = v => {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) ? Math.max(0, Math.min(28, n)) : 18;
+};
+const clampAbsBlinkSpeed = v => {
+  const n = Math.round((Number(v) || 1) * 10) / 10;
+  return Number.isFinite(n) ? Math.max(0.3, Math.min(3.0, n)) : 1;
+};
+let absGlitch = store.get('keypet.absGlitch') !== '0';
+let absMiniCount = store.get('keypet.absMiniCount') !== null ? clampAbsMiniCount(store.get('keypet.absMiniCount')) : 18;
+let absBlinkSpeed = store.get('keypet.absBlinkSpeed') !== null ? clampAbsBlinkSpeed(store.get('keypet.absBlinkSpeed')) : 1;
+let dayNightAuto = store.get('keypet.dayNightAuto') === '1';
+let dayPresetId = store.get('keypet.dayPresetId') || '';
+let nightPresetId = store.get('keypet.nightPresetId') || '';
 let toycode = normalizeToycode(store.get('keypet.toycode') || 'none');
 function getToycode() { return toycode; }
 let toycodeMoods = store.get('keypet.toycodeMoods') !== '0';
@@ -17389,11 +18425,21 @@ function applyClockCfgLocal(next) {
   };
 }
 
-function getEyeStyle() { return { shape: eyeShape, color: eyeColor, pupilColor, pupilStyle, autoPupil: autoPupilStyle, emotionPupils: emotionPupilStyle, glow: eyeGlow }; }
+function getEyeStyle() { return { shape: eyeShape, color: eyeColor, pupilColor, pupilStyle, autoPupil: autoPupilStyle, emotionPupils: emotionPupilStyle, glow: eyeGlow, highlight: eyeHighlight, heterochromia, eyeColorRight, pupilColorRight, eyeSize, eyeGap, pupilScale, absGlitch, absMiniCount, absBlinkSpeed }; }
+function getBlinkIntervalSec() { return blinkIntervalSec; }
+function getBlinkSpeed() { return blinkSpeed; }
+function isNightSquintEnabled() { return nightSquint; }
+function isLowBatReactEnabled() { return lowBatReact; }
+function isWakeGreetEnabled() { return wakeGreet; }
+function isShakeReactEnabled() { return shakeReact; }
 function isAutoPupilStyle() { return autoPupilStyle; }
 function isEmotionPupilStyle() { return emotionPupilStyle; }
 function getMoodIntervalSec() { return moodIntervalSec; }
 function getLookIntervalSec() { return lookIntervalSec; }
+let headTurnIntervalSec = Math.max(1, Math.min(30, Number(store.get('keypet.headTurnIntervalSec')) || 5));
+let headTurnRandom = store.get('keypet.headTurnRandom') === '1';
+function getHeadTurnIntervalSec() { return headTurnIntervalSec; }
+function isHeadTurnRandom() { return headTurnRandom; }
 function getPupilIntervalSec() { return pupilIntervalSec; }
 function isMoodRandom() { return moodRandom; }
 function isLookRandom() { return lookRandom; }
@@ -17411,6 +18457,37 @@ const pupilIntervalRange = document.getElementById('pupilIntervalRange');
 const pupilIntervalOut = document.getElementById('pupilIntervalOut');
 const pupilRandomBtn = document.getElementById('pupilRandomBtn');
 const eyeGlowBtn = document.getElementById('eyeGlowBtn');
+const eyeHighlightsEl = document.getElementById('eyeHighlights');
+const blinkIntervalRange = document.getElementById('blinkIntervalRange');
+const blinkIntervalOut = document.getElementById('blinkIntervalOut');
+const blinkSpeedRange = document.getElementById('blinkSpeedRange');
+const blinkSpeedOut = document.getElementById('blinkSpeedOut');
+const nightSquintBtn = document.getElementById('nightSquintBtn');
+const lowBatReactBtn = document.getElementById('lowBatReactBtn');
+const wakeGreetBtn = document.getElementById('wakeGreetBtn');
+const shakeReactBtn = document.getElementById('shakeReactBtn');
+const shakeTestBtn = document.getElementById('shakeTestBtn');
+const heteroBtn = document.getElementById('heteroBtn');
+const heteroColorsBox = document.getElementById('heteroColorsBox');
+const eyeColorRightPicker = document.getElementById('eyeColorRightPicker');
+const eyeColorRightHex = document.getElementById('eyeColorRightHex');
+const pupilColorRightPicker = document.getElementById('pupilColorRightPicker');
+const pupilColorRightHex = document.getElementById('pupilColorRightHex');
+const eyeSizeRange = document.getElementById('eyeSizeRange');
+const eyeSizeOut = document.getElementById('eyeSizeOut');
+const eyeGapRange = document.getElementById('eyeGapRange');
+const eyeGapOut = document.getElementById('eyeGapOut');
+const pupilScaleRange = document.getElementById('pupilScaleRange');
+const pupilScaleOut = document.getElementById('pupilScaleOut');
+const absOptsBox = document.getElementById('absOptsBox');
+const absGlitchBtn = document.getElementById('absGlitchBtn');
+const absMiniCountRange = document.getElementById('absMiniCountRange');
+const absMiniCountOut = document.getElementById('absMiniCountOut');
+const absBlinkSpeedRange = document.getElementById('absBlinkSpeedRange');
+const absBlinkSpeedOut = document.getElementById('absBlinkSpeedOut');
+const dayNightAutoBtn = document.getElementById('dayNightAutoBtn');
+const dayPresetSelect = document.getElementById('dayPresetSelect');
+const nightPresetSelect = document.getElementById('nightPresetSelect');
 const toycodeGridEl = document.getElementById('toycodeGrid');
 const toycodeMoodsBtn = document.getElementById('toycodeMoodsBtn');
 const toycodeBgBtn = document.getElementById('toycodeBgBtn');
@@ -17516,6 +18593,53 @@ function syncEyeUi() {
     eyeGlowBtn.classList.toggle('on', eyeGlow);
     eyeGlowBtn.textContent = eyeGlow ? 'Неоновое свечение: вкл' : 'Неоновое свечение: выкл';
   }
+  if (eyeHighlightsEl) {
+    [...eyeHighlightsEl.children].forEach(b => b.classList.toggle('on', b.dataset.highlight === eyeHighlight));
+  }
+  if (blinkIntervalRange) blinkIntervalRange.value = String(blinkIntervalSec);
+  if (blinkIntervalOut) blinkIntervalOut.textContent = `${blinkIntervalSec} сек.`;
+  if (blinkSpeedRange) blinkSpeedRange.value = String(blinkSpeed);
+  if (blinkSpeedOut) blinkSpeedOut.textContent = `${blinkSpeed.toFixed(1)}x`;
+  if (nightSquintBtn) {
+    nightSquintBtn.classList.toggle('on', nightSquint);
+    nightSquintBtn.textContent = nightSquint ? 'Прищур ночью: вкл' : 'Прищур ночью: выкл';
+  }
+  if (lowBatReactBtn) {
+    lowBatReactBtn.classList.toggle('on', lowBatReact);
+    lowBatReactBtn.textContent = lowBatReact ? 'Реакция на заряд: вкл' : 'Реакция на заряд: выкл';
+  }
+  if (wakeGreetBtn) {
+    wakeGreetBtn.classList.toggle('on', wakeGreet);
+    wakeGreetBtn.textContent = wakeGreet ? 'Реакция на утро: вкл' : 'Реакция на утро: выкл';
+  }
+  if (shakeReactBtn) {
+    shakeReactBtn.classList.toggle('on', shakeReact);
+    shakeReactBtn.textContent = shakeReact ? 'Головокружение: вкл' : 'Головокружение: выкл';
+  }
+  if (heteroBtn) {
+    heteroBtn.classList.toggle('on', heterochromia);
+    heteroBtn.textContent = heterochromia ? 'Гетерохромия: вкл' : 'Гетерохромия: выкл';
+  }
+  if (heteroColorsBox) heteroColorsBox.style.display = heterochromia ? '' : 'none';
+  if (eyeColorRightPicker) eyeColorRightPicker.value = eyeColorRight;
+  if (eyeColorRightHex) eyeColorRightHex.textContent = eyeColorRight;
+  if (pupilColorRightPicker) pupilColorRightPicker.value = pupilColorRight;
+  if (pupilColorRightHex) pupilColorRightHex.textContent = pupilColorRight;
+  if (eyeSizeRange) eyeSizeRange.value = String(eyeSize);
+  if (eyeSizeOut) eyeSizeOut.textContent = `${Math.round(eyeSize * 100)}%`;
+  if (eyeGapRange) eyeGapRange.value = String(eyeGap);
+  if (eyeGapOut) eyeGapOut.textContent = `${Math.round(eyeGap * 100)}%`;
+  if (pupilScaleRange) pupilScaleRange.value = String(pupilScale);
+  if (pupilScaleOut) pupilScaleOut.textContent = `${Math.round(pupilScale * 100)}%`;
+  if (absOptsBox) absOptsBox.style.display = (toycode === 'none' && eyeShape === 'abstract') ? '' : 'none';
+  if (absGlitchBtn) {
+    absGlitchBtn.classList.toggle('on', absGlitch);
+    absGlitchBtn.textContent = absGlitch ? 'Глитч-эффект: вкл' : 'Глитч-эффект: выкл';
+  }
+  if (absMiniCountRange) absMiniCountRange.value = String(absMiniCount);
+  if (absMiniCountOut) absMiniCountOut.textContent = String(absMiniCount);
+  if (absBlinkSpeedRange) absBlinkSpeedRange.value = String(absBlinkSpeed);
+  if (absBlinkSpeedOut) absBlinkSpeedOut.textContent = `${absBlinkSpeed.toFixed(1)}x`;
   syncToycodeUi();
 }
 function syncToycodeUi() {
@@ -17706,6 +18830,148 @@ if (pupilColorsEl && pupilPicker) {
     notifyParentSync({ pupilColor });
   };
 }
+if (eyeHighlightsEl) {
+  EYE_HIGHLIGHTS.forEach(([id, label]) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = label;
+    b.dataset.highlight = id;
+    b.onclick = () => {
+      eyeHighlight = id;
+      store.set('keypet.eyeHighlight', id);
+      syncEyeUi();
+      notifyParentSync({ eyeHighlight: id });
+    };
+    eyeHighlightsEl.append(b);
+  });
+}
+if (blinkIntervalRange) {
+  blinkIntervalRange.oninput = e => {
+    blinkIntervalSec = clampBlinkInterval(e.target.value);
+    store.set('keypet.blinkIntervalSec', String(blinkIntervalSec));
+    syncEyeUi();
+    notifyParentSync({ blinkIntervalSec });
+  };
+}
+if (blinkSpeedRange) {
+  blinkSpeedRange.oninput = e => {
+    blinkSpeed = clampBlinkSpeed(e.target.value);
+    store.set('keypet.blinkSpeed', String(blinkSpeed));
+    syncEyeUi();
+    notifyParentSync({ blinkSpeed });
+  };
+}
+if (nightSquintBtn) {
+  nightSquintBtn.onclick = () => {
+    nightSquint = !nightSquint;
+    store.set('keypet.nightSquint', nightSquint ? '1' : '0');
+    syncEyeUi();
+    notifyParentSync({ nightSquint });
+  };
+}
+if (lowBatReactBtn) {
+  lowBatReactBtn.onclick = () => {
+    lowBatReact = !lowBatReact;
+    store.set('keypet.lowBatReact', lowBatReact ? '1' : '0');
+    syncEyeUi();
+    notifyParentSync({ lowBatReact });
+  };
+}
+if (wakeGreetBtn) {
+  wakeGreetBtn.onclick = () => {
+    wakeGreet = !wakeGreet;
+    store.set('keypet.wakeGreet', wakeGreet ? '1' : '0');
+    syncEyeUi();
+    notifyParentSync({ wakeGreet });
+  };
+}
+if (shakeReactBtn) {
+  shakeReactBtn.onclick = () => {
+    shakeReact = !shakeReact;
+    store.set('keypet.shakeReact', shakeReact ? '1' : '0');
+    syncEyeUi();
+    notifyParentSync({ shakeReact });
+  };
+}
+if (shakeTestBtn) {
+  shakeTestBtn.onclick = () => {
+    shakeLeft = 0.65;
+    if (typeof ensureAudio === 'function') ensureAudio();
+    if (M._sim_trigger_dizzy) M._sim_trigger_dizzy();
+  };
+}
+if (heteroBtn) {
+  heteroBtn.onclick = () => {
+    heterochromia = !heterochromia;
+    store.set('keypet.heterochromia', heterochromia ? '1' : '0');
+    syncEyeUi();
+    notifyParentSync({ heterochromia, eyeColorRight, pupilColorRight });
+  };
+}
+if (eyeColorRightPicker) {
+  eyeColorRightPicker.oninput = e => {
+    eyeColorRight = validHex6(e.target.value, '#6ee7d2');
+    store.set('keypet.eyeColorRight', eyeColorRight);
+    syncEyeUi();
+    notifyParentSync({ eyeColorRight });
+  };
+}
+if (pupilColorRightPicker) {
+  pupilColorRightPicker.oninput = e => {
+    pupilColorRight = validHex6(e.target.value, '#050609');
+    store.set('keypet.pupilColorRight', pupilColorRight);
+    syncEyeUi();
+    notifyParentSync({ pupilColorRight });
+  };
+}
+if (eyeSizeRange) {
+  eyeSizeRange.oninput = e => {
+    eyeSize = clampEyeSize(e.target.value);
+    store.set('keypet.eyeSize', String(eyeSize));
+    syncEyeUi();
+    notifyParentSync({ eyeSize });
+  };
+}
+if (eyeGapRange) {
+  eyeGapRange.oninput = e => {
+    eyeGap = clampEyeGap(e.target.value);
+    store.set('keypet.eyeGap', String(eyeGap));
+    syncEyeUi();
+    notifyParentSync({ eyeGap });
+  };
+}
+if (pupilScaleRange) {
+  pupilScaleRange.oninput = e => {
+    pupilScale = clampPupilScale(e.target.value);
+    store.set('keypet.pupilScale', String(pupilScale));
+    syncEyeUi();
+    notifyParentSync({ pupilScale });
+  };
+}
+if (absGlitchBtn) {
+  absGlitchBtn.onclick = () => {
+    absGlitch = !absGlitch;
+    store.set('keypet.absGlitch', absGlitch ? '1' : '0');
+    syncEyeUi();
+    notifyParentSync({ absGlitch });
+  };
+}
+if (absMiniCountRange) {
+  absMiniCountRange.oninput = e => {
+    absMiniCount = clampAbsMiniCount(e.target.value);
+    store.set('keypet.absMiniCount', String(absMiniCount));
+    syncEyeUi();
+    notifyParentSync({ absMiniCount });
+  };
+}
+if (absBlinkSpeedRange) {
+  absBlinkSpeedRange.oninput = e => {
+    absBlinkSpeed = clampAbsBlinkSpeed(e.target.value);
+    store.set('keypet.absBlinkSpeed', String(absBlinkSpeed));
+    syncEyeUi();
+    notifyParentSync({ absBlinkSpeed });
+  };
+}
 if (eyeGlowBtn) {
   eyeGlowBtn.onclick = () => {
     eyeGlow = !eyeGlow;
@@ -17722,6 +18988,660 @@ if (toycodeBgBtn) {
   toycodeBgBtn.onclick = () => setToycodeBg(toycodeBg === 'black' ? 'white' : 'black', true);
 }
 
+/* ---------- Style presets (CRUD + random generator) ---------- */
+const STYLE_PRESETS_KEY = 'keypet.stylePresets';
+const ACTIVE_STYLE_PRESET_KEY = 'keypet.activeStylePreset';
+const DEFAULT_STYLE_PRESETS = [
+  { id: 'preset_classic', name: 'Классика n1x', eyeShape: 'default', eyeColor: '#ffffff', pupilStyle: 'default', pupilColor: '#050609', theme: 1, uiColor: '#ff5a1f', emotionPupils: true, autoPupilStyle: false, pupilIntervalSec: 8, pupilRandom: false, eyeGlow: true, eyeHighlight: 'classic', blinkIntervalSec: 4, blinkSpeed: 1.0, moodIntervalSec: 5, moodRandom: false, lookIntervalSec: 2, lookRandom: false },
+  { id: 'preset_cyber', name: 'Кибер-неон', eyeShape: 'visor', eyeColor: '#6ee7d2', pupilStyle: 'slit', pupilColor: '#050609', theme: 3, uiColor: '#38bdf8', emotionPupils: false, autoPupilStyle: false, pupilIntervalSec: 6, pupilRandom: false, eyeGlow: true, eyeHighlight: 'none', blinkIntervalSec: 3.5, blinkSpeed: 1.3, moodIntervalSec: 4, moodRandom: true, lookIntervalSec: 2, lookRandom: true },
+  { id: 'preset_nothing', name: 'Nothing Котик', eyeShape: 'starboy', eyeColor: '#ffffff', pupilStyle: 'star', pupilColor: '#ff5a1f', theme: 4, uiColor: '#bf5af2', emotionPupils: false, autoPupilStyle: true, pupilIntervalSec: 10, pupilRandom: true, eyeGlow: true, eyeHighlight: 'star', blinkIntervalSec: 5, blinkSpeed: 0.9, moodIntervalSec: 6, moodRandom: false, lookIntervalSec: 3, lookRandom: false }
+];
+const PRESET_EYE_POOL = ['#ffffff', '#6ee7d2', '#ff5a1f', '#ff5f87', '#ffd60a', '#34c759', '#bf5af2', '#38bdf8', '#a3e635', '#f472b6', '#ff9f0a'];
+const PRESET_PUPIL_POOL = ['#050609', '#1e293b', '#ff5a1f', '#34c759', '#38bdf8', '#bf5af2', '#ff375f', '#ffd60a', '#ffffff', '#0f172a', '#7c2d12'];
+const PRESET_UI_POOL = ['#ff5a1f', '#38bdf8', '#34c759', '#bf5af2', '#ff375f', '#ffd60a', '#ffffff', '#6ee7d2', '#f472b6', '#ff9f0a'];
+const validHex6 = (h, fb) => /^#[0-9a-f]{6}$/i.test(String(h || '')) ? String(h).toLowerCase() : fb;
+const clampInt = (v, min, max, fb) => {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fb;
+};
+const hexLum = h => {
+  const c = validHex6(h, '#000000');
+  return 0.299 * parseInt(c.slice(1, 3), 16) + 0.587 * parseInt(c.slice(3, 5), 16) + 0.114 * parseInt(c.slice(5, 7), 16);
+};
+function normalizeStylePreset(p, idx = 0) {
+  if (!p || typeof p !== 'object') return null;
+  const themeNum = Number(p.theme);
+  return {
+    id: typeof p.id === 'string' && p.id.trim() ? p.id.trim().slice(0, 64) : `p_${Date.now()}_${idx}`,
+    name: typeof p.name === 'string' && p.name.trim() ? p.name.trim().slice(0, 32) : `Пресет ${idx + 1}`,
+    eyeShape: normalizeEyeShape(p.eyeShape),
+    eyeColor: validHex6(p.eyeColor, '#ffffff'),
+    pupilStyle: normalizePupilStyle(p.pupilStyle),
+    pupilColor: validHex6(p.pupilColor, '#050609'),
+    theme: [1, 3, 4].includes(themeNum) ? themeNum : 1,
+    uiColor: validHex6(p.uiColor, '#ff5a1f'),
+    emotionPupils: p.emotionPupils !== undefined ? !!p.emotionPupils : false,
+    autoPupilStyle: !!p.autoPupilStyle,
+    pupilIntervalSec: clampInt(p.pupilIntervalSec, 1, 30, 8),
+    pupilRandom: !!p.pupilRandom,
+    eyeGlow: p.eyeGlow !== undefined ? !!p.eyeGlow : true,
+    eyeHighlight: normalizeEyeHighlight(p.eyeHighlight),
+    blinkIntervalSec: clampBlinkInterval(p.blinkIntervalSec !== undefined ? p.blinkIntervalSec : 4),
+    blinkSpeed: clampBlinkSpeed(p.blinkSpeed !== undefined ? p.blinkSpeed : 1.0),
+    heterochromia: !!p.heterochromia,
+    eyeColorRight: validHex6(p.eyeColorRight, '#6ee7d2'),
+    pupilColorRight: validHex6(p.pupilColorRight, '#050609'),
+    eyeSize: clampEyeSize(p.eyeSize !== undefined ? p.eyeSize : 1),
+    eyeGap: clampEyeGap(p.eyeGap !== undefined ? p.eyeGap : 1),
+    pupilScale: clampPupilScale(p.pupilScale !== undefined ? p.pupilScale : 1),
+    moodIntervalSec: clampInt(p.moodIntervalSec, 1, 30, 5),
+    moodRandom: !!p.moodRandom,
+    lookIntervalSec: clampInt(p.lookIntervalSec, 1, 30, 2),
+    lookRandom: !!p.lookRandom
+  };
+}
+function loadStylePresets() {
+  const raw = store.get(STYLE_PRESETS_KEY);
+  if (raw === null) return DEFAULT_STYLE_PRESETS.map((p, i) => normalizeStylePreset(p, i));
+  try {
+    const arr = JSON.parse(raw);
+    if (!Array.isArray(arr)) return [];
+    return arr.map((p, i) => normalizeStylePreset(p, i)).filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+let stylePresets = loadStylePresets();
+let activeStylePresetId = store.get(ACTIVE_STYLE_PRESET_KEY) || '';
+let editingPresetId = null;
+
+function saveStylePresets(broadcast = true) {
+  store.set(STYLE_PRESETS_KEY, JSON.stringify(stylePresets));
+  store.set(ACTIVE_STYLE_PRESET_KEY, activeStylePresetId || '');
+  if (broadcast) notifyParentSync({ stylePresets, activeStylePreset: activeStylePresetId });
+}
+const presetLabelById = (list, id, fb) => (list.find(x => x[0] === id) || [id, fb])[1];
+function applyStylePreset(p, broadcast = true) {
+  const norm = normalizeStylePreset(p);
+  if (!norm) return;
+  activeStylePresetId = norm.id;
+  eyeShape = norm.eyeShape;
+  eyeColor = norm.eyeColor;
+  pupilStyle = norm.pupilStyle;
+  pupilColor = norm.pupilColor;
+  toycode = 'none';
+  emotionPupilStyle = norm.emotionPupils;
+  autoPupilStyle = norm.autoPupilStyle;
+  eyeGlow = norm.eyeGlow;
+  eyeHighlight = normalizeEyeHighlight(norm.eyeHighlight);
+  blinkIntervalSec = clampBlinkInterval(norm.blinkIntervalSec);
+  blinkSpeed = clampBlinkSpeed(norm.blinkSpeed);
+  heterochromia = !!norm.heterochromia;
+  eyeColorRight = validHex6(norm.eyeColorRight, '#6ee7d2');
+  pupilColorRight = validHex6(norm.pupilColorRight, '#050609');
+  eyeSize = clampEyeSize(norm.eyeSize);
+  eyeGap = clampEyeGap(norm.eyeGap);
+  pupilScale = clampPupilScale(norm.pupilScale);
+  pupilIntervalSec = norm.pupilIntervalSec;
+  pupilRandom = norm.pupilRandom;
+  moodIntervalSec = norm.moodIntervalSec;
+  moodRandom = norm.moodRandom;
+  lookIntervalSec = norm.lookIntervalSec;
+  lookRandom = norm.lookRandom;
+  store.set('keypet.eyeShape', eyeShape);
+  store.set('keypet.eyeColor', eyeColor);
+  store.set('keypet.pupilStyle', pupilStyle);
+  store.set('keypet.pupilColor', pupilColor);
+  store.set('keypet.toycode', 'none');
+  store.set('keypet.emotionPupils', emotionPupilStyle ? '1' : '0');
+  store.set('keypet.autoPupilStyle', autoPupilStyle ? '1' : '0');
+  store.set('keypet.eyeGlow', eyeGlow ? '1' : '0');
+  store.set('keypet.eyeHighlight', eyeHighlight);
+  store.set('keypet.blinkIntervalSec', String(blinkIntervalSec));
+  store.set('keypet.blinkSpeed', String(blinkSpeed));
+  store.set('keypet.heterochromia', heterochromia ? '1' : '0');
+  store.set('keypet.eyeColorRight', eyeColorRight);
+  store.set('keypet.pupilColorRight', pupilColorRight);
+  store.set('keypet.eyeSize', String(eyeSize));
+  store.set('keypet.eyeGap', String(eyeGap));
+  store.set('keypet.pupilScale', String(pupilScale));
+  store.set('keypet.pupilIntervalSec', String(pupilIntervalSec));
+  store.set('keypet.pupilRandom', pupilRandom ? '1' : '0');
+  store.set('keypet.moodIntervalSec', String(moodIntervalSec));
+  store.set('keypet.moodRandom', moodRandom ? '1' : '0');
+  store.set('keypet.lookIntervalSec', String(lookIntervalSec));
+  store.set('keypet.lookRandom', lookRandom ? '1' : '0');
+  if (typeof window._pipOnPupilChange === 'function') window._pipOnPupilChange(pupilStyle);
+  if (typeof window._pipScheduleAutoPupil === 'function') window._pipScheduleAutoPupil(autoPupilStyle);
+  if (broadcast) {
+    syncOsSettingFromUi({ theme: norm.theme, uiColor: norm.uiColor });
+  } else {
+    store.set('keypet.theme', String(norm.theme));
+    store.set('keypet.uiColor', String(norm.uiColor));
+    applyOsSettings({ theme: norm.theme, uiColor: norm.uiColor }, false);
+  }
+  syncEyeUi();
+  syncPupilIntervalUi();
+  syncMoodIntervalUi();
+  syncLookIntervalUi();
+  saveStylePresets(broadcast);
+  renderStylePresets();
+  if (broadcast) {
+    notifyParentSync({
+      eyeShape, eyeColor, pupilStyle, pupilColor,
+      toycode: 'none', autoPupilStyle, emotionPupils: emotionPupilStyle, eyeGlow,
+      eyeHighlight, blinkIntervalSec, blinkSpeed,
+      heterochromia, eyeColorRight, pupilColorRight, eyeSize, eyeGap, pupilScale,
+      pupilIntervalSec, pupilRandom, moodIntervalSec, moodRandom, lookIntervalSec, lookRandom,
+      theme: norm.theme, uiColor: norm.uiColor,
+      stylePresets, activeStylePreset: activeStylePresetId
+    });
+  }
+}
+function nextRandomPresetName() {
+  let maxN = 0;
+  for (const p of stylePresets) {
+    const m = /^Рандом #(\d+)$/i.exec(p.name || '');
+    if (m) maxN = Math.max(maxN, Number(m[1]) || 0);
+  }
+  return `Рандом #${maxN + 1}`;
+}
+function pickRandomFrom(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+function randInt(min, max) { return min + Math.floor(Math.random() * (max - min + 1)); }
+function createRandomStylePreset() {
+  const eyeCol = pickRandomFrom(PRESET_EYE_POOL);
+  const eyeL = hexLum(eyeCol);
+  const contrasting = PRESET_PUPIL_POOL.filter(c => Math.abs(hexLum(c) - eyeL) >= 75);
+  const pupCol = pickRandomFrom(contrasting.length ? contrasting : ['#050609', '#ffffff']);
+  const np = normalizeStylePreset({
+    id: `p_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    name: nextRandomPresetName(),
+    eyeShape: pickRandomFrom(EYE_SHAPES)[0],
+    eyeColor: eyeCol,
+    pupilStyle: pickRandomFrom(PUPIL_STYLES)[0],
+    pupilColor: pupCol,
+    theme: pickRandomFrom(THEMES)[0],
+    uiColor: pickRandomFrom(PRESET_UI_POOL),
+    emotionPupils: Math.random() < 0.35,
+    autoPupilStyle: Math.random() < 0.35,
+    pupilIntervalSec: randInt(2, 20),
+    pupilRandom: Math.random() < 0.25,
+    eyeGlow: Math.random() < 0.65,
+    eyeHighlight: pickRandomFrom(EYE_HIGHLIGHTS)[0],
+    blinkIntervalSec: clampBlinkInterval(1.5 + Math.random() * 8),
+    blinkSpeed: clampBlinkSpeed(0.6 + Math.random() * 1.2),
+    heterochromia: Math.random() < 0.35,
+    eyeColorRight: pickRandomFrom(PRESET_EYE_POOL),
+    pupilColorRight: pickRandomFrom(contrasting.length ? contrasting : ['#050609', '#ffffff']),
+    eyeSize: clampEyeSize(0.85 + Math.random() * 0.35),
+    eyeGap: clampEyeGap(0.85 + Math.random() * 0.35),
+    pupilScale: clampPupilScale(0.75 + Math.random() * 0.5),
+    moodIntervalSec: randInt(2, 15),
+    moodRandom: Math.random() < 0.3,
+    lookIntervalSec: randInt(1, 10),
+    lookRandom: Math.random() < 0.3
+  });
+  stylePresets.unshift(np);
+  closePresetForm(false);
+  applyStylePreset(np, true);
+}
+
+const presetNewBtn = document.getElementById('presetNewBtn');
+const presetRandomBtn = document.getElementById('presetRandomBtn');
+const presetForm = document.getElementById('presetForm');
+const presetListEl = document.getElementById('presetList');
+const presetNameInput = document.getElementById('presetNameInput');
+const presetEyeShapeEl = document.getElementById('presetEyeShape');
+const presetPupilStyleEl = document.getElementById('presetPupilStyle');
+const presetThemeEl = document.getElementById('presetTheme');
+const presetEyeColorEl = document.getElementById('presetEyeColor');
+const presetPupilColorEl = document.getElementById('presetPupilColor');
+const presetUiColorEl = document.getElementById('presetUiColor');
+const presetEyeColorHex = document.getElementById('presetEyeColorHex');
+const presetPupilColorHex = document.getElementById('presetPupilColorHex');
+const presetUiColorHex = document.getElementById('presetUiColorHex');
+const presetEmotionPupilBtn = document.getElementById('presetEmotionPupilBtn');
+const presetAutoPupilBtn = document.getElementById('presetAutoPupilBtn');
+const presetEyeGlowBtn = document.getElementById('presetEyeGlowBtn');
+const presetPupilIntervalRange = document.getElementById('presetPupilIntervalRange');
+const presetPupilIntervalOut = document.getElementById('presetPupilIntervalOut');
+const presetPupilRandomBtn = document.getElementById('presetPupilRandomBtn');
+const presetMoodIntervalRange = document.getElementById('presetMoodIntervalRange');
+const presetMoodIntervalOut = document.getElementById('presetMoodIntervalOut');
+const presetMoodRandomBtn = document.getElementById('presetMoodRandomBtn');
+const presetLookIntervalRange = document.getElementById('presetLookIntervalRange');
+const presetLookIntervalOut = document.getElementById('presetLookIntervalOut');
+const presetLookRandomBtn = document.getElementById('presetLookRandomBtn');
+const presetEyeHighlightEl = document.getElementById('presetEyeHighlight');
+const presetBlinkIntervalRange = document.getElementById('presetBlinkIntervalRange');
+const presetBlinkIntervalOut = document.getElementById('presetBlinkIntervalOut');
+const presetBlinkSpeedRange = document.getElementById('presetBlinkSpeedRange');
+const presetBlinkSpeedOut = document.getElementById('presetBlinkSpeedOut');
+const presetHeteroBtn = document.getElementById('presetHeteroBtn');
+const presetHeteroColors = document.getElementById('presetHeteroColors');
+const presetEyeColorRightEl = document.getElementById('presetEyeColorRight');
+const presetEyeColorRightHex = document.getElementById('presetEyeColorRightHex');
+const presetPupilColorRightEl = document.getElementById('presetPupilColorRight');
+const presetPupilColorRightHex = document.getElementById('presetPupilColorRightHex');
+const presetEyeSizeRange = document.getElementById('presetEyeSizeRange');
+const presetEyeSizeOut = document.getElementById('presetEyeSizeOut');
+const presetEyeGapRange = document.getElementById('presetEyeGapRange');
+const presetEyeGapOut = document.getElementById('presetEyeGapOut');
+const presetPupilScaleRange = document.getElementById('presetPupilScaleRange');
+const presetPupilScaleOut = document.getElementById('presetPupilScaleOut');
+const presetSaveBtn = document.getElementById('presetSaveBtn');
+const presetCancelBtn = document.getElementById('presetCancelBtn');
+
+if (presetEyeShapeEl) presetEyeShapeEl.innerHTML = EYE_SHAPES.map(([id, label]) => `<option value="${id}">${label}</option>`).join('');
+if (presetPupilStyleEl) presetPupilStyleEl.innerHTML = PUPIL_STYLES.map(([id, label]) => `<option value="${id}">${label}</option>`).join('');
+if (presetThemeEl) presetThemeEl.innerHTML = THEMES.map(([id, label]) => `<option value="${id}">${label}</option>`).join('');
+
+let presetDraftFlags = {
+  emotionPupils: false,
+  autoPupilStyle: false,
+  eyeGlow: true,
+  heterochromia: false,
+  pupilRandom: false,
+  moodRandom: false,
+  lookRandom: false
+};
+function syncPresetExtraUi() {
+  if (presetEmotionPupilBtn) {
+    presetEmotionPupilBtn.classList.toggle('on', presetDraftFlags.emotionPupils);
+    presetEmotionPupilBtn.textContent = presetDraftFlags.emotionPupils ? 'Зрачки от эмоции: вкл' : 'Зрачки от эмоции: выкл';
+  }
+  if (presetAutoPupilBtn) {
+    presetAutoPupilBtn.classList.toggle('on', presetDraftFlags.autoPupilStyle);
+    presetAutoPupilBtn.textContent = presetDraftFlags.autoPupilStyle ? 'Сам меняет зрачки: вкл' : 'Сам меняет зрачки: выкл';
+  }
+  if (presetEyeGlowBtn) {
+    presetEyeGlowBtn.classList.toggle('on', presetDraftFlags.eyeGlow);
+    presetEyeGlowBtn.textContent = presetDraftFlags.eyeGlow ? 'Неоновое свечение: вкл' : 'Неоновое свечение: выкл';
+  }
+  if (presetPupilIntervalRange) {
+    presetPupilIntervalRange.disabled = presetDraftFlags.pupilRandom;
+    presetPupilIntervalOut.textContent = presetDraftFlags.pupilRandom ? 'рандом' : `${presetPupilIntervalRange.value} сек.`;
+    presetPupilRandomBtn.classList.toggle('on', presetDraftFlags.pupilRandom);
+  }
+  if (presetMoodIntervalRange) {
+    presetMoodIntervalRange.disabled = presetDraftFlags.moodRandom;
+    presetMoodIntervalOut.textContent = presetDraftFlags.moodRandom ? 'рандом' : `${presetMoodIntervalRange.value} сек.`;
+    presetMoodRandomBtn.classList.toggle('on', presetDraftFlags.moodRandom);
+  }
+  if (presetLookIntervalRange) {
+    presetLookIntervalRange.disabled = presetDraftFlags.lookRandom;
+    presetLookIntervalOut.textContent = presetDraftFlags.lookRandom ? 'рандом' : `${presetLookIntervalRange.value} сек.`;
+    presetLookRandomBtn.classList.toggle('on', presetDraftFlags.lookRandom);
+  }
+  if (presetBlinkIntervalRange && presetBlinkIntervalOut) {
+    presetBlinkIntervalOut.textContent = `${presetBlinkIntervalRange.value} сек.`;
+  }
+  if (presetBlinkSpeedRange && presetBlinkSpeedOut) {
+    presetBlinkSpeedOut.textContent = `${Number(presetBlinkSpeedRange.value).toFixed(1)}x`;
+  }
+  if (presetHeteroBtn) {
+    presetHeteroBtn.classList.toggle('on', !!presetDraftFlags.heterochromia);
+    presetHeteroBtn.textContent = presetDraftFlags.heterochromia ? 'Гетерохромия: вкл' : 'Гетерохромия: выкл';
+  }
+  if (presetHeteroColors) presetHeteroColors.style.display = presetDraftFlags.heterochromia ? '' : 'none';
+  if (presetEyeSizeRange && presetEyeSizeOut) presetEyeSizeOut.textContent = `${Math.round(Number(presetEyeSizeRange.value) * 100)}%`;
+  if (presetEyeGapRange && presetEyeGapOut) presetEyeGapOut.textContent = `${Math.round(Number(presetEyeGapRange.value) * 100)}%`;
+  if (presetPupilScaleRange && presetPupilScaleOut) presetPupilScaleOut.textContent = `${Math.round(Number(presetPupilScaleRange.value) * 100)}%`;
+}
+
+let presetDraftBackup = null;
+function applyLiveDraftState(d) {
+  eyeShape = normalizeEyeShape(d.eyeShape);
+  eyeColor = validHex6(d.eyeColor, '#ffffff');
+  pupilStyle = normalizePupilStyle(d.pupilStyle);
+  pupilColor = validHex6(d.pupilColor, '#050609');
+  toycode = d.toycode !== undefined ? normalizeToycode(d.toycode) : 'none';
+  emotionPupilStyle = d.emotionPupilStyle !== undefined ? !!d.emotionPupilStyle : !!d.emotionPupils;
+  autoPupilStyle = !!d.autoPupilStyle;
+  eyeGlow = d.eyeGlow !== undefined ? !!d.eyeGlow : true;
+  eyeHighlight = d.eyeHighlight !== undefined ? normalizeEyeHighlight(d.eyeHighlight) : eyeHighlight;
+  blinkIntervalSec = d.blinkIntervalSec !== undefined ? clampBlinkInterval(d.blinkIntervalSec) : blinkIntervalSec;
+  blinkSpeed = d.blinkSpeed !== undefined ? clampBlinkSpeed(d.blinkSpeed) : blinkSpeed;
+  heterochromia = d.heterochromia !== undefined ? !!d.heterochromia : heterochromia;
+  eyeColorRight = d.eyeColorRight !== undefined ? validHex6(d.eyeColorRight, '#6ee7d2') : eyeColorRight;
+  pupilColorRight = d.pupilColorRight !== undefined ? validHex6(d.pupilColorRight, '#050609') : pupilColorRight;
+  eyeSize = d.eyeSize !== undefined ? clampEyeSize(d.eyeSize) : eyeSize;
+  eyeGap = d.eyeGap !== undefined ? clampEyeGap(d.eyeGap) : eyeGap;
+  pupilScale = d.pupilScale !== undefined ? clampPupilScale(d.pupilScale) : pupilScale;
+  pupilIntervalSec = clampInt(d.pupilIntervalSec, 1, 30, pupilIntervalSec);
+  pupilRandom = !!d.pupilRandom;
+  moodIntervalSec = clampInt(d.moodIntervalSec, 1, 30, moodIntervalSec);
+  moodRandom = !!d.moodRandom;
+  lookIntervalSec = clampInt(d.lookIntervalSec, 1, 30, lookIntervalSec);
+  lookRandom = !!d.lookRandom;
+  const th = [1, 3, 4].includes(Number(d.theme)) ? Number(d.theme) : 1;
+  const ui = validHex6(d.uiColor, '#ff5a1f');
+  store.set('keypet.eyeShape', eyeShape);
+  store.set('keypet.eyeColor', eyeColor);
+  store.set('keypet.pupilStyle', pupilStyle);
+  store.set('keypet.pupilColor', pupilColor);
+  store.set('keypet.toycode', toycode);
+  store.set('keypet.autoPupilStyle', autoPupilStyle ? '1' : '0');
+  store.set('keypet.emotionPupils', emotionPupilStyle ? '1' : '0');
+  store.set('keypet.eyeGlow', eyeGlow ? '1' : '0');
+  store.set('keypet.eyeHighlight', eyeHighlight);
+  store.set('keypet.blinkIntervalSec', String(blinkIntervalSec));
+  store.set('keypet.blinkSpeed', String(blinkSpeed));
+  store.set('keypet.heterochromia', heterochromia ? '1' : '0');
+  store.set('keypet.eyeColorRight', eyeColorRight);
+  store.set('keypet.pupilColorRight', pupilColorRight);
+  store.set('keypet.eyeSize', String(eyeSize));
+  store.set('keypet.eyeGap', String(eyeGap));
+  store.set('keypet.pupilScale', String(pupilScale));
+  store.set('keypet.pupilIntervalSec', String(pupilIntervalSec));
+  store.set('keypet.pupilRandom', pupilRandom ? '1' : '0');
+  store.set('keypet.moodIntervalSec', String(moodIntervalSec));
+  store.set('keypet.moodRandom', moodRandom ? '1' : '0');
+  store.set('keypet.lookIntervalSec', String(lookIntervalSec));
+  store.set('keypet.lookRandom', lookRandom ? '1' : '0');
+  if (typeof window._pipOnPupilChange === 'function') window._pipOnPupilChange(pupilStyle);
+  if (typeof window._pipScheduleAutoPupil === 'function') window._pipScheduleAutoPupil(false);
+  syncOsSettingFromUi({ theme: th, uiColor: ui });
+  syncEyeUi();
+  syncPupilIntervalUi();
+  syncMoodIntervalUi();
+  syncLookIntervalUi();
+  notifyParentSync({
+    eyeShape, eyeColor, pupilStyle, pupilColor,
+    toycode, autoPupilStyle, emotionPupils: emotionPupilStyle, eyeGlow,
+    eyeHighlight, blinkIntervalSec, blinkSpeed,
+    heterochromia, eyeColorRight, pupilColorRight, eyeSize, eyeGap, pupilScale,
+    pupilIntervalSec, pupilRandom, moodIntervalSec, moodRandom, lookIntervalSec, lookRandom,
+    theme: th, uiColor: ui
+  });
+}
+function readPresetFormDraft(idOverride) {
+  return normalizeStylePreset({
+    id: idOverride || editingPresetId || `p_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    name: presetNameInput.value.trim() || `Пресет ${stylePresets.length + 1}`,
+    eyeShape: presetEyeShapeEl.value,
+    eyeColor: presetEyeColorEl.value,
+    pupilStyle: presetPupilStyleEl.value,
+    pupilColor: presetPupilColorEl.value,
+    theme: Number(presetThemeEl.value),
+    uiColor: presetUiColorEl.value,
+    emotionPupils: presetDraftFlags.emotionPupils,
+    autoPupilStyle: presetDraftFlags.autoPupilStyle,
+    eyeGlow: presetDraftFlags.eyeGlow,
+    eyeHighlight: presetEyeHighlightEl ? presetEyeHighlightEl.value : 'none',
+    blinkIntervalSec: presetBlinkIntervalRange ? Number(presetBlinkIntervalRange.value) : 4,
+    blinkSpeed: presetBlinkSpeedRange ? Number(presetBlinkSpeedRange.value) : 1.0,
+    heterochromia: !!presetDraftFlags.heterochromia,
+    eyeColorRight: presetEyeColorRightEl ? presetEyeColorRightEl.value : '#6ee7d2',
+    pupilColorRight: presetPupilColorRightEl ? presetPupilColorRightEl.value : '#050609',
+    eyeSize: presetEyeSizeRange ? Number(presetEyeSizeRange.value) : 1,
+    eyeGap: presetEyeGapRange ? Number(presetEyeGapRange.value) : 1,
+    pupilScale: presetPupilScaleRange ? Number(presetPupilScaleRange.value) : 1,
+    pupilIntervalSec: Number(presetPupilIntervalRange.value),
+    pupilRandom: presetDraftFlags.pupilRandom,
+    moodIntervalSec: Number(presetMoodIntervalRange.value),
+    moodRandom: presetDraftFlags.moodRandom,
+    lookIntervalSec: Number(presetLookIntervalRange.value),
+    lookRandom: presetDraftFlags.lookRandom
+  });
+}
+function previewPresetDraft() {
+  if (!presetForm || !presetForm.classList.contains('open')) return;
+  syncPresetHexLabels();
+  syncPresetExtraUi();
+  const draft = readPresetFormDraft();
+  applyLiveDraftState({ ...draft, toycode: 'none' });
+}
+function syncPresetHexLabels() {
+  if (presetEyeColorHex && presetEyeColorEl) presetEyeColorHex.textContent = presetEyeColorEl.value.toLowerCase();
+  if (presetPupilColorHex && presetPupilColorEl) presetPupilColorHex.textContent = presetPupilColorEl.value.toLowerCase();
+  if (presetUiColorHex && presetUiColorEl) presetUiColorHex.textContent = presetUiColorEl.value.toLowerCase();
+  if (presetEyeColorRightHex && presetEyeColorRightEl) presetEyeColorRightHex.textContent = presetEyeColorRightEl.value.toLowerCase();
+  if (presetPupilColorRightHex && presetPupilColorRightEl) presetPupilColorRightHex.textContent = presetPupilColorRightEl.value.toLowerCase();
+}
+[presetEyeColorEl, presetPupilColorEl, presetUiColorEl, presetEyeColorRightEl, presetPupilColorRightEl, presetPupilIntervalRange, presetMoodIntervalRange, presetLookIntervalRange, presetBlinkIntervalRange, presetBlinkSpeedRange, presetEyeSizeRange, presetEyeGapRange, presetPupilScaleRange].forEach(el => {
+  if (el) el.oninput = previewPresetDraft;
+});
+[presetEyeShapeEl, presetPupilStyleEl, presetThemeEl, presetEyeHighlightEl].forEach(el => {
+  if (el) el.onchange = previewPresetDraft;
+});
+if (presetEmotionPupilBtn) presetEmotionPupilBtn.onclick = () => { presetDraftFlags.emotionPupils = !presetDraftFlags.emotionPupils; previewPresetDraft(); };
+if (presetAutoPupilBtn) presetAutoPupilBtn.onclick = () => { presetDraftFlags.autoPupilStyle = !presetDraftFlags.autoPupilStyle; previewPresetDraft(); };
+if (presetEyeGlowBtn) presetEyeGlowBtn.onclick = () => { presetDraftFlags.eyeGlow = !presetDraftFlags.eyeGlow; previewPresetDraft(); };
+if (presetHeteroBtn) presetHeteroBtn.onclick = () => { presetDraftFlags.heterochromia = !presetDraftFlags.heterochromia; previewPresetDraft(); };
+if (presetPupilRandomBtn) presetPupilRandomBtn.onclick = () => { presetDraftFlags.pupilRandom = !presetDraftFlags.pupilRandom; previewPresetDraft(); };
+if (presetMoodRandomBtn) presetMoodRandomBtn.onclick = () => { presetDraftFlags.moodRandom = !presetDraftFlags.moodRandom; previewPresetDraft(); };
+if (presetLookRandomBtn) presetLookRandomBtn.onclick = () => { presetDraftFlags.lookRandom = !presetDraftFlags.lookRandom; previewPresetDraft(); };
+function openPresetForm(preset = null) {
+  if (!presetForm) return;
+  if (!presetDraftBackup) {
+    presetDraftBackup = {
+      eyeShape, eyeColor, pupilStyle, pupilColor,
+      toycode, autoPupilStyle, emotionPupils: emotionPupilStyle, eyeGlow,
+      eyeHighlight, blinkIntervalSec, blinkSpeed,
+      heterochromia, eyeColorRight, pupilColorRight, eyeSize, eyeGap, pupilScale,
+      pupilIntervalSec, pupilRandom, moodIntervalSec, moodRandom, lookIntervalSec, lookRandom,
+      theme: osSettings.theme, uiColor: osSettings.uiColor
+    };
+  }
+  editingPresetId = preset ? preset.id : null;
+  const src = preset ? normalizeStylePreset(preset) : {
+    name: '',
+    eyeShape,
+    eyeColor: validHex6(eyeColor, '#ffffff'),
+    pupilStyle,
+    pupilColor: validHex6(pupilColor, '#050609'),
+    theme: osSettings.theme,
+    uiColor: validHex6(osSettings.uiColor, '#ff5a1f'),
+    emotionPupils: emotionPupilStyle,
+    autoPupilStyle,
+    eyeGlow,
+    eyeHighlight,
+    blinkIntervalSec,
+    blinkSpeed,
+    heterochromia,
+    eyeColorRight,
+    pupilColorRight,
+    eyeSize,
+    eyeGap,
+    pupilScale,
+    pupilIntervalSec,
+    pupilRandom,
+    moodIntervalSec,
+    moodRandom,
+    lookIntervalSec,
+    lookRandom
+  };
+  presetNameInput.value = src.name || '';
+  presetEyeShapeEl.value = normalizeEyeShape(src.eyeShape);
+  presetPupilStyleEl.value = normalizePupilStyle(src.pupilStyle);
+  presetThemeEl.value = String([1, 3, 4].includes(Number(src.theme)) ? Number(src.theme) : 1);
+  presetEyeColorEl.value = validHex6(src.eyeColor, '#ffffff');
+  presetPupilColorEl.value = validHex6(src.pupilColor, '#050609');
+  presetUiColorEl.value = validHex6(src.uiColor, '#ff5a1f');
+  if (presetEyeColorRightEl) presetEyeColorRightEl.value = validHex6(src.eyeColorRight, '#6ee7d2');
+  if (presetPupilColorRightEl) presetPupilColorRightEl.value = validHex6(src.pupilColorRight, '#050609');
+  presetDraftFlags = {
+    emotionPupils: !!src.emotionPupils,
+    autoPupilStyle: !!src.autoPupilStyle,
+    eyeGlow: src.eyeGlow !== undefined ? !!src.eyeGlow : true,
+    heterochromia: !!src.heterochromia,
+    pupilRandom: !!src.pupilRandom,
+    moodRandom: !!src.moodRandom,
+    lookRandom: !!src.lookRandom
+  };
+  presetPupilIntervalRange.value = String(clampInt(src.pupilIntervalSec, 1, 30, 8));
+  presetMoodIntervalRange.value = String(clampInt(src.moodIntervalSec, 1, 30, 5));
+  presetLookIntervalRange.value = String(clampInt(src.lookIntervalSec, 1, 30, 2));
+  if (presetEyeHighlightEl) presetEyeHighlightEl.value = normalizeEyeHighlight(src.eyeHighlight);
+  if (presetBlinkIntervalRange) presetBlinkIntervalRange.value = String(clampBlinkInterval(src.blinkIntervalSec !== undefined ? src.blinkIntervalSec : 4));
+  if (presetBlinkSpeedRange) presetBlinkSpeedRange.value = String(clampBlinkSpeed(src.blinkSpeed !== undefined ? src.blinkSpeed : 1.0));
+  if (presetEyeSizeRange) presetEyeSizeRange.value = String(clampEyeSize(src.eyeSize !== undefined ? src.eyeSize : 1));
+  if (presetEyeGapRange) presetEyeGapRange.value = String(clampEyeGap(src.eyeGap !== undefined ? src.eyeGap : 1));
+  if (presetPupilScaleRange) presetPupilScaleRange.value = String(clampPupilScale(src.pupilScale !== undefined ? src.pupilScale : 1));
+  syncPresetHexLabels();
+  syncPresetExtraUi();
+  presetForm.classList.add('open');
+  if (preset) previewPresetDraft();
+  presetNameInput.focus();
+}
+function closePresetForm(revert = false) {
+  const backup = presetDraftBackup;
+  presetDraftBackup = null;
+  editingPresetId = null;
+  if (presetForm) presetForm.classList.remove('open');
+  if (revert && backup) applyLiveDraftState(backup);
+}
+function renderStylePresets() {
+  if (!presetListEl) return;
+  presetListEl.innerHTML = '';
+  if (!stylePresets.length) {
+    const empty = document.createElement('div');
+    empty.className = 'preset-empty';
+    empty.textContent = 'Пресетов пока нет — нажмите «+ Создать» или «🎲 Рандом».';
+    presetListEl.append(empty);
+    return;
+  }
+  stylePresets.forEach(p => {
+    const item = document.createElement('div');
+    item.className = 'preset-item' + (p.id === activeStylePresetId ? ' on' : '');
+    const applyBtn = document.createElement('button');
+    applyBtn.type = 'button';
+    applyBtn.className = 'preset-apply';
+    const sw = document.createElement('span');
+    sw.className = 'preset-swatch';
+    sw.style.background = p.eyeColor;
+    sw.style.setProperty('--p-ui', p.uiColor);
+    const pup = document.createElement('i');
+    pup.style.background = p.pupilColor;
+    sw.append(pup);
+    const info = document.createElement('span');
+    info.className = 'preset-info';
+    const nm = document.createElement('span');
+    nm.className = 'preset-name';
+    nm.textContent = p.name;
+    const meta = document.createElement('span');
+    meta.className = 'preset-meta';
+    const pGlow = p.eyeGlow ? ' · Неон' : '';
+    meta.textContent = `${presetLabelById(EYE_SHAPES, p.eyeShape, 'Обычные')} · ${presetLabelById(PUPIL_STYLES, p.pupilStyle, 'Обычные')} · ${presetLabelById(THEMES, p.theme, 'Приборка')}${pGlow}`;
+    info.append(nm, meta);
+    applyBtn.append(sw, info);
+    applyBtn.onclick = () => applyStylePreset(p, true);
+
+    const editBtn = document.createElement('button');
+    editBtn.type = 'button';
+    editBtn.className = 'preset-act';
+    editBtn.title = 'Редактировать пресет';
+    editBtn.textContent = '✎';
+    editBtn.onclick = () => openPresetForm(p);
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'preset-act del';
+    delBtn.title = 'Удалить пресет';
+    delBtn.textContent = '×';
+    delBtn.onclick = () => {
+      stylePresets = stylePresets.filter(x => x.id !== p.id);
+      if (activeStylePresetId === p.id) activeStylePresetId = '';
+      if (editingPresetId === p.id) closePresetForm(true);
+      saveStylePresets(true);
+      renderStylePresets();
+    };
+    item.append(applyBtn, editBtn, delBtn);
+    presetListEl.append(item);
+  });
+  syncDayNightPickersUi();
+}
+function syncDayNightPickersUi() {
+  if (dayNightAutoBtn) {
+    dayNightAutoBtn.classList.toggle('on', dayNightAuto);
+    dayNightAutoBtn.textContent = dayNightAuto ? 'Автосмена день/ночь: вкл' : 'Автосмена день/ночь: выкл';
+  }
+  const optsHtml = stylePresets.length
+    ? stylePresets.map(p => `<option value="${p.id}">${p.name.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))}</option>`).join('')
+    : '<option value="">— нет пресетов —</option>';
+  if (dayPresetSelect) {
+    dayPresetSelect.innerHTML = optsHtml;
+    if (!stylePresets.some(p => p.id === dayPresetId)) dayPresetId = stylePresets[0] ? stylePresets[0].id : '';
+    dayPresetSelect.value = dayPresetId;
+    dayPresetSelect.disabled = !stylePresets.length;
+  }
+  if (nightPresetSelect) {
+    nightPresetSelect.innerHTML = optsHtml;
+    if (!stylePresets.some(p => p.id === nightPresetId)) nightPresetId = stylePresets.length > 1 ? stylePresets[stylePresets.length - 1].id : (stylePresets[0] ? stylePresets[0].id : '');
+    nightPresetSelect.value = nightPresetId;
+    nightPresetSelect.disabled = !stylePresets.length;
+  }
+}
+let _lastDayNightPeriod = '';
+function getDayNightPeriodNow() {
+  const c = typeof getClockCfg === 'function' ? getClockCfg() : { tz: 'auto', timeShiftMs: 0 };
+  const effMs = Date.now() + (Number(c.timeShiftMs) || 0);
+  let h;
+  if (c.tz !== undefined && c.tz !== 'auto' && Number.isFinite(Number(c.tz))) {
+    h = new Date(effMs + Number(c.tz) * 60000).getUTCHours();
+  } else {
+    h = new Date(effMs).getHours();
+  }
+  return (h >= 7 && h < 21) ? 'day' : 'night';
+}
+function checkDayNightAutoPreset(force = false) {
+  if (!dayNightAuto || !stylePresets.length) return;
+  const period = getDayNightPeriodNow();
+  if (!force && period === _lastDayNightPeriod) return;
+  _lastDayNightPeriod = period;
+  const targetId = period === 'day' ? dayPresetId : nightPresetId;
+  const target = stylePresets.find(p => p.id === targetId);
+  if (target && target.id !== activeStylePresetId) {
+    applyStylePreset(target, true);
+  }
+}
+if (dayNightAutoBtn) {
+  dayNightAutoBtn.onclick = () => {
+    dayNightAuto = !dayNightAuto;
+    store.set('keypet.dayNightAuto', dayNightAuto ? '1' : '0');
+    syncDayNightPickersUi();
+    if (dayNightAuto) checkDayNightAutoPreset(true);
+    notifyParentSync({ dayNightAuto, dayPresetId, nightPresetId });
+  };
+}
+if (dayPresetSelect) {
+  dayPresetSelect.onchange = e => {
+    dayPresetId = e.target.value;
+    store.set('keypet.dayPresetId', dayPresetId);
+    if (dayNightAuto && getDayNightPeriodNow() === 'day') checkDayNightAutoPreset(true);
+    notifyParentSync({ dayPresetId });
+  };
+}
+if (nightPresetSelect) {
+  nightPresetSelect.onchange = e => {
+    nightPresetId = e.target.value;
+    store.set('keypet.nightPresetId', nightPresetId);
+    if (dayNightAuto && getDayNightPeriodNow() === 'night') checkDayNightAutoPreset(true);
+    notifyParentSync({ nightPresetId });
+  };
+}
+setInterval(() => checkDayNightAutoPreset(false), 15000);
+if (presetNewBtn) presetNewBtn.onclick = () => openPresetForm(null);
+if (presetRandomBtn) presetRandomBtn.onclick = createRandomStylePreset;
+if (presetCancelBtn) presetCancelBtn.onclick = () => closePresetForm(true);
+if (presetSaveBtn) {
+  presetSaveBtn.onclick = () => {
+    const data = readPresetFormDraft();
+    if (editingPresetId) {
+      const idx = stylePresets.findIndex(x => x.id === editingPresetId);
+      if (idx >= 0) stylePresets[idx] = data;
+      else stylePresets.unshift(data);
+    } else {
+      stylePresets.unshift(data);
+    }
+    closePresetForm(false);
+    applyStylePreset(data, true);
+  };
+}
+renderStylePresets();
+if (dayNightAuto) checkDayNightAutoPreset(true);
+
 addEventListener('storage', e => {
   if (e.key === 'keypet.eyeShape' && e.newValue) { eyeShape = normalizeEyeShape(e.newValue); syncEyeUi(); }
   if (e.key === 'keypet.pupilStyle' && e.newValue) { pupilStyle = normalizePupilStyle(e.newValue); syncEyeUi(); }
@@ -17730,6 +19650,27 @@ addEventListener('storage', e => {
   if (e.key === 'keypet.eyeColor' && e.newValue) { eyeColor = e.newValue; syncEyeUi(); }
   if (e.key === 'keypet.pupilColor' && e.newValue) { pupilColor = e.newValue; syncEyeUi(); }
   if (e.key === 'keypet.eyeGlow') { eyeGlow = e.newValue !== '0'; syncEyeUi(); }
+  if (e.key === 'keypet.eyeHighlight' && e.newValue) { eyeHighlight = normalizeEyeHighlight(e.newValue); syncEyeUi(); }
+  if (e.key === 'keypet.blinkIntervalSec' && e.newValue !== null) { blinkIntervalSec = clampBlinkInterval(e.newValue); syncEyeUi(); }
+  if (e.key === 'keypet.blinkSpeed' && e.newValue !== null) { blinkSpeed = clampBlinkSpeed(e.newValue); syncEyeUi(); }
+  if (e.key === 'keypet.nightSquint') { nightSquint = e.newValue !== '0'; syncEyeUi(); }
+  if (e.key === 'keypet.lowBatReact') { lowBatReact = e.newValue !== '0'; syncEyeUi(); }
+  if (e.key === 'keypet.wakeGreet') { wakeGreet = e.newValue !== '0'; syncEyeUi(); }
+  if (e.key === 'keypet.shakeReact') { shakeReact = e.newValue !== '0'; syncEyeUi(); }
+  if (e.key === 'keypet.heterochromia') { heterochromia = e.newValue === '1'; syncEyeUi(); }
+  if (e.key === 'keypet.eyeColorRight' && e.newValue) { eyeColorRight = validHex6(e.newValue, '#6ee7d2'); syncEyeUi(); }
+  if (e.key === 'keypet.pupilColorRight' && e.newValue) { pupilColorRight = validHex6(e.newValue, '#050609'); syncEyeUi(); }
+  if (e.key === 'keypet.eyeSize' && e.newValue !== null) { eyeSize = clampEyeSize(e.newValue); syncEyeUi(); }
+  if (e.key === 'keypet.eyeGap' && e.newValue !== null) { eyeGap = clampEyeGap(e.newValue); syncEyeUi(); }
+  if (e.key === 'keypet.pupilScale' && e.newValue !== null) { pupilScale = clampPupilScale(e.newValue); syncEyeUi(); }
+  if (e.key === 'keypet.absGlitch') { absGlitch = e.newValue !== '0'; syncEyeUi(); }
+  if (e.key === 'keypet.absMiniCount' && e.newValue !== null) { absMiniCount = clampAbsMiniCount(e.newValue); syncEyeUi(); }
+  if (e.key === 'keypet.absBlinkSpeed' && e.newValue !== null) { absBlinkSpeed = clampAbsBlinkSpeed(e.newValue); syncEyeUi(); }
+  if (e.key === 'keypet.headTurnIntervalSec' && e.newValue !== null) { headTurnIntervalSec = Math.max(1, Math.min(30, Number(e.newValue) || 5)); }
+  if (e.key === 'keypet.headTurnRandom') { headTurnRandom = e.newValue === '1'; }
+  if (e.key === 'keypet.dayNightAuto') { dayNightAuto = e.newValue === '1'; syncDayNightPickersUi(); }
+  if (e.key === 'keypet.dayPresetId') { dayPresetId = e.newValue || ''; syncDayNightPickersUi(); }
+  if (e.key === 'keypet.nightPresetId') { nightPresetId = e.newValue || ''; syncDayNightPickersUi(); }
   if (e.key === 'keypet.toycode') {
     toycode = normalizeToycode(e.newValue || 'none');
     syncEyeUi();
@@ -17776,6 +19717,11 @@ addEventListener('storage', e => {
   if (['keypet.theme', 'keypet.uiColor', 'keypet.power', 'keypet.bright', 'keypet.eco', 'keypet.privacy', 'keypet.qrLinks', 'keypet.feats'].includes(e.key)) {
     applyOsSettings(readOsSettingsFromStorage(), false);
   }
+  if (e.key === STYLE_PRESETS_KEY || e.key === ACTIVE_STYLE_PRESET_KEY) {
+    stylePresets = loadStylePresets();
+    activeStylePresetId = store.get(ACTIVE_STYLE_PRESET_KEY) || '';
+    renderStylePresets();
+  }
 });
 addEventListener('message', e => {
   if (e.data && e.data.type === 'pip-eyes') {
@@ -17802,7 +19748,32 @@ addEventListener('message', e => {
     if (e.data.pupilColor) { pupilColor = e.data.pupilColor; store.set('keypet.pupilColor', pupilColor); }
     const gVal = e.data.glow !== undefined ? e.data.glow : e.data.eyeGlow;
     if (gVal !== undefined) { eyeGlow = !!gVal; store.set('keypet.eyeGlow', eyeGlow ? '1' : '0'); }
+    const hlVal = e.data.highlight !== undefined ? e.data.highlight : e.data.eyeHighlight;
+    if (hlVal !== undefined) { eyeHighlight = normalizeEyeHighlight(hlVal); store.set('keypet.eyeHighlight', eyeHighlight); }
+    if (e.data.blinkIntervalSec !== undefined) { blinkIntervalSec = clampBlinkInterval(e.data.blinkIntervalSec); store.set('keypet.blinkIntervalSec', String(blinkIntervalSec)); }
+    if (e.data.blinkSpeed !== undefined) { blinkSpeed = clampBlinkSpeed(e.data.blinkSpeed); store.set('keypet.blinkSpeed', String(blinkSpeed)); }
+    if (e.data.nightSquint !== undefined) { nightSquint = !!e.data.nightSquint; store.set('keypet.nightSquint', nightSquint ? '1' : '0'); }
+    if (e.data.lowBatReact !== undefined) { lowBatReact = !!e.data.lowBatReact; store.set('keypet.lowBatReact', lowBatReact ? '1' : '0'); }
+    if (e.data.wakeGreet !== undefined) { wakeGreet = !!e.data.wakeGreet; store.set('keypet.wakeGreet', wakeGreet ? '1' : '0'); }
+    if (e.data.shakeReact !== undefined) { shakeReact = !!e.data.shakeReact; store.set('keypet.shakeReact', shakeReact ? '1' : '0'); }
+    if (e.data.heterochromia !== undefined) { heterochromia = !!e.data.heterochromia; store.set('keypet.heterochromia', heterochromia ? '1' : '0'); }
+    if (e.data.eyeColorRight !== undefined) { eyeColorRight = validHex6(e.data.eyeColorRight, '#6ee7d2'); store.set('keypet.eyeColorRight', eyeColorRight); }
+    if (e.data.pupilColorRight !== undefined) { pupilColorRight = validHex6(e.data.pupilColorRight, '#050609'); store.set('keypet.pupilColorRight', pupilColorRight); }
+    if (e.data.eyeSize !== undefined) { eyeSize = clampEyeSize(e.data.eyeSize); store.set('keypet.eyeSize', String(eyeSize)); }
+    if (e.data.eyeGap !== undefined) { eyeGap = clampEyeGap(e.data.eyeGap); store.set('keypet.eyeGap', String(eyeGap)); }
+    if (e.data.pupilScale !== undefined) { pupilScale = clampPupilScale(e.data.pupilScale); store.set('keypet.pupilScale', String(pupilScale)); }
+    if (e.data.absGlitch !== undefined) { absGlitch = !!e.data.absGlitch; store.set('keypet.absGlitch', absGlitch ? '1' : '0'); }
+    if (e.data.absMiniCount !== undefined) { absMiniCount = clampAbsMiniCount(e.data.absMiniCount); store.set('keypet.absMiniCount', String(absMiniCount)); }
+    if (e.data.absBlinkSpeed !== undefined) { absBlinkSpeed = clampAbsBlinkSpeed(e.data.absBlinkSpeed); store.set('keypet.absBlinkSpeed', String(absBlinkSpeed)); }
+    if (e.data.dayNightAuto !== undefined) { dayNightAuto = !!e.data.dayNightAuto; store.set('keypet.dayNightAuto', dayNightAuto ? '1' : '0'); syncDayNightPickersUi(); }
+    if (e.data.dayPresetId !== undefined) { dayPresetId = String(e.data.dayPresetId || ''); store.set('keypet.dayPresetId', dayPresetId); syncDayNightPickersUi(); }
+    if (e.data.nightPresetId !== undefined) { nightPresetId = String(e.data.nightPresetId || ''); store.set('keypet.nightPresetId', nightPresetId); syncDayNightPickersUi(); }
     syncEyeUi();
+  }
+  if (e.data && e.data.type === 'pip-shake-test') {
+    shakeLeft = 0.65;
+    if (typeof ensureAudio === 'function') ensureAudio();
+    if (M._sim_trigger_dizzy) M._sim_trigger_dizzy();
   }
   if (e.data && (e.data.type === 'pip-toycode' || (e.data.type === 'pip-os-settings' && e.data.toycode !== undefined))) {
     setToycode(e.data.toycode, false);
@@ -17880,6 +19851,14 @@ addEventListener('message', e => {
     store.set('keypet.lookRandom', lookRandom ? '1' : '0');
     syncLookIntervalUi();
   }
+  if (e.data && e.data.type === 'pip-head-turn-interval' && e.data.seconds) {
+    headTurnIntervalSec = Math.max(1, Math.min(30, Number(e.data.seconds) || 5));
+    store.set('keypet.headTurnIntervalSec', String(headTurnIntervalSec));
+  }
+  if (e.data && e.data.type === 'pip-head-turn-random') {
+    headTurnRandom = !!e.data.random;
+    store.set('keypet.headTurnRandom', headTurnRandom ? '1' : '0');
+  }
   if (e.data && e.data.type === 'pip-pupil-interval' && e.data.seconds) {
     pupilIntervalSec = Math.max(1, Math.min(30, Number(e.data.seconds) || 8));
     store.set('keypet.pupilIntervalSec', String(pupilIntervalSec));
@@ -17891,6 +19870,17 @@ addEventListener('message', e => {
     store.set('keypet.pupilRandom', pupilRandom ? '1' : '0');
     syncPupilIntervalUi();
     if (typeof window._pipScheduleAutoPupil === 'function') window._pipScheduleAutoPupil(false);
+  }
+  if (e.data && e.data.type === 'pip-style-presets') {
+    if (Array.isArray(e.data.stylePresets)) {
+      stylePresets = e.data.stylePresets.map((p, i) => normalizeStylePreset(p, i)).filter(Boolean);
+      store.set(STYLE_PRESETS_KEY, JSON.stringify(stylePresets));
+    }
+    if (e.data.activeStylePreset !== undefined) {
+      activeStylePresetId = String(e.data.activeStylePreset || '');
+      store.set(ACTIVE_STYLE_PRESET_KEY, activeStylePresetId);
+    }
+    renderStylePresets();
   }
   if (e.data && e.data.type === 'pip-flush-pet') {
     savePet();

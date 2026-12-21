@@ -28,7 +28,7 @@ a{color:var(--acc)}
 .brand{display:flex;align-items:baseline;gap:10px}
 .brand h1{font:600 28px/1 var(--mono);margin:0;letter-spacing:-.5px}
 .brand span{font:500 12px var(--mono);color:var(--dim);text-transform:uppercase;letter-spacing:.08em}
-.device{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px;display:flex;flex-direction:column;align-items:center;gap:14px}
+.device{position:relative;margin-top:16px;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px;display:flex;flex-direction:column;align-items:center;gap:14px}
 .screen{position:relative;overflow:hidden;width:180px;aspect-ratio:1;border-radius:50%;background:#000;border:6px solid #1f1f22;box-shadow:0 0 0 1px var(--line),0 20px 40px -20px #000;display:grid;place-items:center;cursor:pointer}
 .screen .eye-fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
 .eyes{position:relative;z-index:2;display:flex;gap:22px;will-change:transform}
@@ -48,6 +48,32 @@ body:not(.linked) .eyes:not(.surprised):not(.springing) i{height:8px;opacity:.55
 .toycode-card canvas,.toycode-card .tc-none{width:58px;height:58px;border-radius:50%;background:#fff;border:2px solid #26262c;flex:none;display:block}
 .toycode-card.on canvas,.toycode-card.on .tc-none{border-color:var(--acc)}
 .toycode-card .tc-none{background:#18181b;display:grid;place-items:center;font-size:20px;color:var(--dim)}
+.style-preset-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.style-preset-actions{display:flex;gap:8px;flex-wrap:wrap}
+.style-preset-actions button{min-height:40px;padding:7px 14px;font-size:14px}
+.style-preset-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.style-preset-card{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:#0d0d0f;border:1px solid var(--line);transition:border-color .15s,background-color .15s,box-shadow .15s}
+.style-preset-card:hover{border-color:var(--dim);background:#151519}
+.style-preset-card.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc),0 8px 20px -12px color-mix(in srgb,var(--acc) 70%,transparent);background:#141418}
+.style-preset-apply{flex:1;min-width:0;display:flex;align-items:center;gap:10px;background:transparent;border:0;padding:0;min-height:0;justify-content:flex-start;text-align:left;color:var(--text)}
+.style-preset-apply:hover{border-color:transparent}
+.style-preset-swatch{position:relative;width:40px;height:30px;border-radius:15px;flex:none;display:grid;place-items:center;box-shadow:0 0 0 2px #000,0 0 0 4px var(--p-ui,#ff5a1f)}
+.style-preset-swatch i{display:block;width:13px;height:17px;border-radius:50%}
+.style-preset-info{min-width:0;flex:1}
+.style-preset-info b{display:block;font-size:14px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.style-preset-info small{display:block;font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.style-preset-btns{display:flex;gap:5px;flex:none}
+.style-preset-btns button{min-height:32px;width:32px;padding:0;font-size:13px;border-radius:8px;background:#16161b;color:var(--dim)}
+.style-preset-btns button:hover{color:var(--text);border-color:var(--dim)}
+.style-preset-btns button.del:hover{color:#ff6961;border-color:rgba(255,69,58,.55)}
+.style-preset-form{display:none;flex-direction:column;gap:12px;padding:14px;border-radius:14px;background:#0a0a0d;border:1px solid var(--line)}
+.style-preset-form.open{display:flex}
+.style-preset-form-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.style-preset-color{display:flex;align-items:center;gap:8px;background:#0d0d0f;border:1px solid var(--line);border-radius:10px;padding:4px 8px;min-height:44px}
+.style-preset-color input[type=color]{width:34px;height:32px;padding:0;border:0;background:transparent;cursor:pointer;flex:none}
+.style-preset-color span{font:500 13px var(--mono);color:var(--dim)}
+.style-preset-empty{grid-column:1/-1;padding:14px;border-radius:12px;background:#0a0a0d;border:1px dashed var(--line);color:var(--dim);text-align:center;font-size:14px}
+@media (max-width:720px){.style-preset-form-grid{grid-template-columns:1fr}}
 @keyframes blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.08)}}
 .status{display:flex;gap:8px;align-items:center;font-weight:600}
 .dot{width:10px;height:10px;border-radius:50%;background:var(--bad);flex:none}
@@ -477,8 +503,10 @@ details p{margin:8px 0 0}
                     <option value="default">Обычные (n1x)</option>
                     <option value="starboy">Starboy</option>
                     <option value="visor">Визор</option>
-                    <option value="manga">Аниме</option>
+                    <option value="manga">Пришелец</option>
+                    <option value="abstract">Абстракция</option>
                     <option value="almond">Миндаль</option>
+                    <option value="hex">Гексагон</option>
                     <option value="retro">Точки</option>
                     <option value="stars">Звёздочки</option>
                   </select>
@@ -522,6 +550,92 @@ details p{margin:8px 0 0}
                 <div><label for="eyeGlowToggle" style="margin:0;color:var(--text);font-size:15px;font-weight:500">Неоновое свечение</label><small>Мягкая подсветка позади глаз n1x</small></div>
                 <label class="switch"><input type="checkbox" id="eyeGlowToggle" checked><span></span></label>
               </div>
+              <div class="fields" style="margin-top:12px">
+                <div>
+                  <label for="eyeHighlightSelect">Блики в глазах</label>
+                  <select id="eyeHighlightSelect">
+                    <option value="none">Выкл</option>
+                    <option value="classic">Классика</option>
+                    <option value="anime">Аниме</option>
+                    <option value="star">Звёздочка</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="blinkSpeedInput">Скорость моргания</label>
+                  <div class="range"><input type="range" id="blinkSpeedInput" min="0.5" max="2" step="0.1" value="1"><output id="blinkSpeedOut">1.0x</output></div>
+                </div>
+              </div>
+              <div style="margin-top:10px">
+                <label for="blinkIntervalInput">Частота моргания каждые</label>
+                <div class="range"><input type="range" id="blinkIntervalInput" min="1" max="15" step="0.5" value="4"><output id="blinkIntervalOut">4 с</output></div>
+              </div>
+              <div class="toggle" style="margin-top:10px">
+                <div><label for="nightSquintToggle" style="margin:0;color:var(--text);font-size:15px;font-weight:500">Прищур ночью</label><small>С 23:00 до 07:00 n1x уютно прищуривается и реже моргает</small></div>
+                <label class="switch"><input type="checkbox" id="nightSquintToggle" checked><span></span></label>
+              </div>
+              <div class="toggle" style="margin-top:10px">
+                <div><label for="lowBatReactToggle" style="margin:0;color:var(--text);font-size:15px;font-weight:500">Реакция на заряд</label><small>Изумрудное свечение при зарядке и сонный оттенок при ≤20%</small></div>
+                <label class="switch"><input type="checkbox" id="lowBatReactToggle" checked><span></span></label>
+              </div>
+              <div class="toggle" style="margin-top:10px">
+                <div><label for="heteroToggle" style="margin:0;color:var(--text);font-size:15px;font-weight:500">Гетерохромия</label><small>Разные цвета глаз и зрачков для левого и правого глаза</small></div>
+                <label class="switch"><input type="checkbox" id="heteroToggle"><span></span></label>
+              </div>
+              <div id="heteroColorsWrap" class="fields" style="margin-top:10px;display:none">
+                <div>
+                  <label for="eyeColorRightInput">Правый глаз</label>
+                  <div class="row" style="gap:8px;min-height:44px">
+                    <input type="color" id="eyeColorRightInput" value="#6ee7d2" style="width:42px;height:36px;padding:2px;background:#0d0d0f;border:1px solid var(--line);border-radius:8px;cursor:pointer;">
+                    <span id="eyeColorRightHex" class="muted" style="font-size:12px">#6ee7d2</span>
+                  </div>
+                </div>
+                <div>
+                  <label for="pupilColorRightInput">Правый зрачок</label>
+                  <div class="row" style="gap:8px;min-height:44px">
+                    <input type="color" id="pupilColorRightInput" value="#050609" style="width:42px;height:36px;padding:2px;background:#0d0d0f;border:1px solid var(--line);border-radius:8px;cursor:pointer;">
+                    <span id="pupilColorRightHex" class="muted" style="font-size:12px">#050609</span>
+                  </div>
+                </div>
+              </div>
+              <div class="fields" style="margin-top:10px">
+                <div>
+                  <label for="eyeSizeInput">Размер глаз</label>
+                  <div class="range"><input type="range" id="eyeSizeInput" min="0.7" max="1.3" step="0.05" value="1"><output id="eyeSizeOut">100%</output></div>
+                </div>
+                <div>
+                  <label for="eyeGapInput">Расстояние между глазами</label>
+                  <div class="range"><input type="range" id="eyeGapInput" min="0.7" max="1.35" step="0.05" value="1"><output id="eyeGapOut">100%</output></div>
+                </div>
+              </div>
+              <div style="margin-top:10px">
+                <label for="pupilScaleInput">Размер зрачков</label>
+                <div class="range"><input type="range" id="pupilScaleInput" min="0.55" max="1.5" step="0.05" value="1"><output id="pupilScaleOut">100%</output></div>
+              </div>
+              <div id="absOptsWrap" style="display:none;margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,0.02)">
+                <div class="toggle" style="margin:0">
+                  <div><label for="absGlitchToggle" style="margin:0;color:var(--text);font-size:14.5px;font-weight:500">Глитч-эффект в «Абстракции»</label><small>Редкое подёргивание и смещение цветных колец у больших и мини-глаз</small></div>
+                  <label class="switch"><input type="checkbox" id="absGlitchToggle" checked><span></span></label>
+                </div>
+                <div style="margin-top:10px">
+                  <label for="absMiniCountInput">Количество мини-глаз</label>
+                  <div class="range"><input type="range" id="absMiniCountInput" min="0" max="28" step="1" value="18"><output id="absMiniCountOut">18</output></div>
+                </div>
+                <div style="margin-top:10px">
+                  <label for="absBlinkSpeedInput">Скорость моргания мини-глаз</label>
+                  <div class="range"><input type="range" id="absBlinkSpeedInput" min="0.3" max="3" step="0.1" value="1"><output id="absBlinkSpeedOut">1.0x</output></div>
+                </div>
+              </div>
+              <div class="toggle" style="margin-top:10px">
+                <div><label for="wakeGreetToggle" style="margin:0;color:var(--text);font-size:15px;font-weight:500">Реакция на пробуждение</label><small>Только эмоция и звук по времени суток (без текстовых фраз)</small></div>
+                <label class="switch"><input type="checkbox" id="wakeGreetToggle" checked><span></span></label>
+              </div>
+              <div class="toggle" style="margin-top:10px">
+                <div><label for="shakeReactToggle" style="margin:0;color:var(--text);font-size:15px;font-weight:500">Головокружение при тряске и вращении</label><small>Крутит спиралями в глазах от резкого встряхивания или вращения (без фраз)</small></div>
+                <label class="switch"><input type="checkbox" id="shakeReactToggle" checked><span></span></label>
+              </div>
+              <div style="margin-top:8px">
+                <button type="button" id="shakeTestBtn">Покружить n1x</button>
+              </div>
               <div style="margin-top:12px">
                 <label for="pupilIntervalInput">Смена зрачков каждые</label>
                 <div class="range"><input type="range" id="pupilIntervalInput" min="1" max="30" step="1" value="8"><output id="pupilIntervalOut">8 с</output><button type="button" id="pupilRandomBtn" class="rnd-btn" title="Отключить бегунок и менять стиль зрачков в случайное время">Рандом</button></div>
@@ -537,12 +651,173 @@ details p{margin:8px 0 0}
               <div style="margin-top:10px">
                 <label for="headTurnIntervalInput">Поворот головы каждые</label>
                 <div class="range"><input type="range" id="headTurnIntervalInput" min="1" max="30" step="0.5" value="5"><output id="headTurnIntervalOut">5 с</output><button type="button" id="headTurnRandomBtn" class="rnd-btn" title="Отключить бегунок и поворачивать голову в случайное время">Рандом</button></div>
-                <small style="display:block;margin-top:4px;color:var(--muted)">Работает при нейтральной и живых эмоциях с углом до 15° (нейтральный, весёлый, любопытный, игривый, влюблённый, думает и др.).</small>
+                <small style="display:block;margin-top:4px;color:var(--muted)">Работает при нейтральной и живых эмоциях с углом до 30° (нейтральный, весёлый, любопытный, игривый, влюблённый, думает и др.).</small>
               </div>
               <p class="muted" style="margin-top:10px">Изменения сразу применяются в 3D-симуляторе и сохраняются в браузере.</p>
             </div>
             <div class="preview" style="padding:0;background:#000" aria-label="Предпросмотр глаз n1x">
               <canvas id="eyePreview" width="150" height="150" style="width:100%;height:100%;display:block;border-radius:50%"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="card wide">
+          <div class="style-preset-head">
+            <h3>Пресеты стилей <b>· глаза, зрачки, интерфейс и цвета</b></h3>
+            <div class="style-preset-actions">
+              <button type="button" id="presetNewBtn">+ Создать пресет</button>
+              <button type="button" class="main" id="presetRandomBtn">🎲 Рандом</button>
+            </div>
+          </div>
+          <p class="muted">Сохраняйте и переключайте готовые наборы одним кликом. Кнопка «Рандом» подбирает случайное сочетание всех параметров, сразу создаёт новый пресет и применяет его.</p>
+          <div class="style-preset-form" id="presetForm">
+            <div>
+              <label for="presetNameInput">Название пресета</label>
+              <input type="text" id="presetNameInput" maxlength="32" placeholder="Например: Неоновый кот">
+            </div>
+            <div class="style-preset-form-grid">
+              <div>
+                <label for="presetEyeShape">Форма глаз</label>
+                <select id="presetEyeShape">
+                  <option value="default">Обычные (n1x)</option>
+                  <option value="starboy">Starboy</option>
+                  <option value="visor">Визор</option>
+                  <option value="manga">Пришелец</option>
+                  <option value="abstract">Абстракция</option>
+                  <option value="almond">Миндаль</option>
+                  <option value="hex">Гексагон</option>
+                  <option value="retro">Точки</option>
+                  <option value="stars">Звёздочки</option>
+                </select>
+              </div>
+              <div>
+                <label for="presetPupilStyle">Стиль зрачков</label>
+                <select id="presetPupilStyle">
+                  <option value="default">Обычные</option>
+                  <option value="slit">Кошачьи</option>
+                  <option value="star">Звёздочки</option>
+                  <option value="heart">Сердечки</option>
+                  <option value="spark">Искры</option>
+                </select>
+              </div>
+              <div>
+                <label for="presetTheme">Интерфейс ОС</label>
+                <select id="presetTheme">
+                  <option value="1">Приборка</option>
+                  <option value="3">Диагностика</option>
+                  <option value="4">Nothing OS</option>
+                </select>
+              </div>
+            </div>
+            <div class="style-preset-form-grid">
+              <div>
+                <label for="presetEyeColor">Цвет глаз</label>
+                <div class="style-preset-color"><input type="color" id="presetEyeColor" value="#ffffff"><span id="presetEyeColorHex">#ffffff</span></div>
+              </div>
+              <div>
+                <label for="presetPupilColor">Цвет зрачков</label>
+                <div class="style-preset-color"><input type="color" id="presetPupilColor" value="#050609"><span id="presetPupilColorHex">#050609</span></div>
+              </div>
+              <div>
+                <label for="presetUiColor">Цвет интерфейса</label>
+                <div class="style-preset-color"><input type="color" id="presetUiColor" value="#ff5a1f"><span id="presetUiColorHex">#ff5a1f</span></div>
+              </div>
+            </div>
+            <div class="style-preset-form-grid">
+              <div class="toggle" style="border-top:0;padding:6px 0">
+                <div><label for="presetEmotionPupils" style="margin:0;color:var(--text);font-size:14px">Зрачки от эмоции</label></div>
+                <label class="switch"><input type="checkbox" id="presetEmotionPupils"><span></span></label>
+              </div>
+              <div class="toggle" style="border-top:0;padding:6px 0">
+                <div><label for="presetAutoPupil" style="margin:0;color:var(--text);font-size:14px">Сам меняет зрачки</label></div>
+                <label class="switch"><input type="checkbox" id="presetAutoPupil"><span></span></label>
+              </div>
+              <div class="toggle" style="border-top:0;padding:6px 0">
+                <div><label for="presetEyeGlow" style="margin:0;color:var(--text);font-size:14px">Неоновое свечение</label></div>
+                <label class="switch"><input type="checkbox" id="presetEyeGlow" checked><span></span></label>
+              </div>
+            </div>
+            <div class="style-preset-form-grid">
+              <div>
+                <label for="presetPupilInterval">Смена зрачков</label>
+                <div class="range"><input type="range" id="presetPupilInterval" min="1" max="30" step="1" value="8"><output id="presetPupilIntervalOut">8 с</output><button type="button" id="presetPupilRandomBtn" class="rnd-btn">Рандом</button></div>
+              </div>
+              <div>
+                <label for="presetMoodInterval">Смена эмоции</label>
+                <div class="range"><input type="range" id="presetMoodInterval" min="1" max="30" step="1" value="5"><output id="presetMoodIntervalOut">5 с</output><button type="button" id="presetMoodRandomBtn" class="rnd-btn">Рандом</button></div>
+              </div>
+              <div>
+                <label for="presetLookInterval">Смена взгляда</label>
+                <div class="range"><input type="range" id="presetLookInterval" min="1" max="30" step="1" value="2"><output id="presetLookIntervalOut">2 с</output><button type="button" id="presetLookRandomBtn" class="rnd-btn">Рандом</button></div>
+              </div>
+            </div>
+            <div class="style-preset-form-grid">
+              <div>
+                <label for="presetEyeHighlight">Блики в глазах</label>
+                <select id="presetEyeHighlight">
+                  <option value="none">Выкл</option>
+                  <option value="classic">Классика</option>
+                  <option value="anime">Аниме</option>
+                  <option value="star">Звёздочка</option>
+                </select>
+              </div>
+              <div>
+                <label for="presetBlinkInterval">Частота моргания</label>
+                <div class="range"><input type="range" id="presetBlinkInterval" min="1" max="15" step="0.5" value="4"><output id="presetBlinkIntervalOut">4 с</output></div>
+              </div>
+              <div>
+                <label for="presetBlinkSpeed">Скорость моргания</label>
+                <div class="range"><input type="range" id="presetBlinkSpeed" min="0.5" max="2" step="0.1" value="1"><output id="presetBlinkSpeedOut">1.0x</output></div>
+              </div>
+            </div>
+            <div class="toggle" style="border-top:0;padding:6px 0">
+              <div><label for="presetHeteroToggle" style="margin:0;color:var(--text);font-size:14px">Гетерохромия</label></div>
+              <label class="switch"><input type="checkbox" id="presetHeteroToggle"><span></span></label>
+            </div>
+            <div class="style-preset-form-grid" id="presetHeteroColors" style="display:none">
+              <div>
+                <label for="presetEyeColorRight">Правый глаз</label>
+                <div class="style-preset-color"><input type="color" id="presetEyeColorRight" value="#6ee7d2"><span id="presetEyeColorRightHex">#6ee7d2</span></div>
+              </div>
+              <div>
+                <label for="presetPupilColorRight">Правый зрачок</label>
+                <div class="style-preset-color"><input type="color" id="presetPupilColorRight" value="#050609"><span id="presetPupilColorRightHex">#050609</span></div>
+              </div>
+            </div>
+            <div class="style-preset-form-grid">
+              <div>
+                <label for="presetEyeSize">Размер глаз</label>
+                <div class="range"><input type="range" id="presetEyeSize" min="0.7" max="1.3" step="0.05" value="1"><output id="presetEyeSizeOut">100%</output></div>
+              </div>
+              <div>
+                <label for="presetEyeGap">Расстояние</label>
+                <div class="range"><input type="range" id="presetEyeGap" min="0.7" max="1.35" step="0.05" value="1"><output id="presetEyeGapOut">100%</output></div>
+              </div>
+              <div>
+                <label for="presetPupilScale">Размер зрачков</label>
+                <div class="range"><input type="range" id="presetPupilScale" min="0.55" max="1.5" step="0.05" value="1"><output id="presetPupilScaleOut">100%</output></div>
+              </div>
+            </div>
+            <div class="row">
+              <button type="button" class="main" id="presetSaveBtn">Сохранить пресет</button>
+              <button type="button" id="presetCancelBtn">Отмена</button>
+            </div>
+          </div>
+          <div id="presetList" class="style-preset-grid"></div>
+          <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)">
+            <div class="toggle" style="border-top:0;padding:4px 0 10px">
+              <div><label for="dayNightAutoToggle" style="margin:0;color:var(--text);font-size:15px;font-weight:500">Автосмена пресета день/ночь</label><small>Учитывает часовой пояс и сдвиг часов n1x (день 07:00–20:59, ночь 21:00–06:59)</small></div>
+              <label class="switch"><input type="checkbox" id="dayNightAutoToggle"><span></span></label>
+            </div>
+            <div class="fields">
+              <div>
+                <label for="dayPresetSelect">День (07–21)</label>
+                <select id="dayPresetSelect"></select>
+              </div>
+              <div>
+                <label for="nightPresetSelect">Ночь (21–07)</label>
+                <select id="nightPresetSelect"></select>
+              </div>
             </div>
           </div>
         </div>
@@ -1080,6 +1355,25 @@ function buildSettingsBackup() {
         emotionPupils: !!curEmotionPupils,
         autoPupilStyle: !!curAutoPupilStyle,
         glow: !!curEyeGlow,
+        highlight: curEyeHighlight,
+        blinkIntervalSec: curBlinkIntervalSec,
+        blinkSpeed: curBlinkSpeed,
+        nightSquint: !!curNightSquint,
+        lowBatReact: !!curLowBatReact,
+        heterochromia: !!curHeterochromia,
+        eyeColorRight: curEyeColorRight,
+        pupilColorRight: curPupilColorRight,
+        eyeSize: curEyeSize,
+        eyeGap: curEyeGap,
+        pupilScale: curPupilScale,
+        absGlitch: !!curAbsGlitch,
+        absMiniCount: curAbsMiniCount,
+        absBlinkSpeed: curAbsBlinkSpeed,
+        wakeGreet: !!curWakeGreet,
+        shakeReact: !!curShakeReact,
+        dayNightAuto: !!curDayNightAuto,
+        dayPresetId: curDayPresetId,
+        nightPresetId: curNightPresetId,
         pupilIntervalSec: curPupilIntervalSec,
         pupilRandom: !!curPupilRandom,
         moodIntervalSec: curMoodIntervalSec,
@@ -1130,7 +1424,7 @@ if ($('exportBackup')) $('exportBackup').onclick = exportSettingsBackup;
 const EYE_PRESETS = ['#ffffff', '#6ee7d2', '#ff5a1f', '#ff5f87', '#ffd60a', '#34c759', '#bf5af2'];
 const PUPIL_PRESETS = ['#050609', '#1e293b', '#ff5a1f', '#34c759', '#38bdf8', '#bf5af2', '#ff375f'];
 const UI_PRESETS = ['#ff5a1f', '#38bdf8', '#34c759', '#bf5af2', '#ff375f', '#ffd60a', '#ffffff'];
-const VALID_EYE_SHAPES = new Set(['default', 'starboy', 'visor', 'manga', 'almond', 'retro', 'stars']);
+const VALID_EYE_SHAPES = new Set(['default', 'starboy', 'visor', 'manga', 'abstract', 'almond', 'hex', 'retro', 'stars']);
 const normalizeEyeShape = s => VALID_EYE_SHAPES.has(s) ? s : 'default';
 const VALID_PUPIL_STYLES = new Set(['default', 'slit', 'star', 'heart', 'spark']);
 const normalizePupilStyle = s => VALID_PUPIL_STYLES.has(s) ? s : 'default';
@@ -1141,6 +1435,77 @@ let curEmotionPupils = localStorage.getItem('keypet.emotionPupils') !== '0';
 let curEyeColor = localStorage.getItem('keypet.eyeColor') || '#ffffff';
 let curPupilColor = /^#[0-9a-f]{6}$/i.test(localStorage.getItem('keypet.pupilColor') || '') ? localStorage.getItem('keypet.pupilColor') : '#050609';
 let curEyeGlow = localStorage.getItem('keypet.eyeGlow') !== '0';
+const EYE_HIGHLIGHTS = [
+  ['none', 'Выкл'],
+  ['classic', 'Классика'],
+  ['anime', 'Аниме'],
+  ['star', 'Звёздочка']
+];
+const VALID_EYE_HIGHLIGHTS = new Set(EYE_HIGHLIGHTS.map(x => x[0]));
+const normalizeEyeHighlight = s => VALID_EYE_HIGHLIGHTS.has(s) ? s : 'none';
+const clampBlinkInterval = v => {
+  const n = Math.round((Number(v) || 4) * 2) / 2;
+  return Number.isFinite(n) ? Math.max(1, Math.min(15, n)) : 4;
+};
+const clampBlinkSpeed = v => {
+  const n = Math.round((Number(v) || 1) * 10) / 10;
+  return Number.isFinite(n) ? Math.max(0.5, Math.min(2.0, n)) : 1.0;
+};
+let curEyeHighlight = normalizeEyeHighlight(localStorage.getItem('keypet.eyeHighlight') || 'none');
+let curBlinkIntervalSec = localStorage.getItem('keypet.blinkIntervalSec') !== null ? clampBlinkInterval(localStorage.getItem('keypet.blinkIntervalSec')) : 4;
+let curBlinkSpeed = localStorage.getItem('keypet.blinkSpeed') !== null ? clampBlinkSpeed(localStorage.getItem('keypet.blinkSpeed')) : 1.0;
+let curNightSquint = localStorage.getItem('keypet.nightSquint') !== '0';
+let curLowBatReact = localStorage.getItem('keypet.lowBatReact') !== '0';
+const clampEyeSize = v => {
+  const n = Math.round((Number(v) || 1) * 20) / 20;
+  return Number.isFinite(n) ? Math.max(0.7, Math.min(1.3, n)) : 1.0;
+};
+const clampEyeGap = v => {
+  const n = Math.round((Number(v) || 1) * 20) / 20;
+  return Number.isFinite(n) ? Math.max(0.7, Math.min(1.35, n)) : 1.0;
+};
+const clampPupilScale = v => {
+  const n = Math.round((Number(v) || 1) * 20) / 20;
+  return Number.isFinite(n) ? Math.max(0.55, Math.min(1.5, n)) : 1.0;
+};
+let curHeterochromia = localStorage.getItem('keypet.heterochromia') === '1';
+let curEyeColorRight = /^#[0-9a-f]{6}$/i.test(localStorage.getItem('keypet.eyeColorRight') || '') ? localStorage.getItem('keypet.eyeColorRight') : '#6ee7d2';
+let curPupilColorRight = /^#[0-9a-f]{6}$/i.test(localStorage.getItem('keypet.pupilColorRight') || '') ? localStorage.getItem('keypet.pupilColorRight') : '#050609';
+let curEyeSize = localStorage.getItem('keypet.eyeSize') !== null ? clampEyeSize(localStorage.getItem('keypet.eyeSize')) : 1.0;
+let curEyeGap = localStorage.getItem('keypet.eyeGap') !== null ? clampEyeGap(localStorage.getItem('keypet.eyeGap')) : 1.0;
+let curPupilScale = localStorage.getItem('keypet.pupilScale') !== null ? clampPupilScale(localStorage.getItem('keypet.pupilScale')) : 1.0;
+const clampAbsMiniCount = v => {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) ? Math.max(0, Math.min(28, n)) : 18;
+};
+const clampAbsBlinkSpeed = v => {
+  const n = Math.round((Number(v) || 1) * 10) / 10;
+  return Number.isFinite(n) ? Math.max(0.3, Math.min(3.0, n)) : 1.0;
+};
+let curAbsGlitch = localStorage.getItem('keypet.absGlitch') !== '0';
+let curAbsMiniCount = localStorage.getItem('keypet.absMiniCount') !== null ? clampAbsMiniCount(localStorage.getItem('keypet.absMiniCount')) : 18;
+let curAbsBlinkSpeed = localStorage.getItem('keypet.absBlinkSpeed') !== null ? clampAbsBlinkSpeed(localStorage.getItem('keypet.absBlinkSpeed')) : 1.0;
+function getPreviewAbsGlitchState(t, seed = 0) {
+  const win = Math.floor(t * 0.42 + seed * 1.37);
+  const h = Math.sin(win * 127.1 + seed * 311.7) * 43758.5453;
+  if (h - Math.floor(h) > 0.36) return null;
+  const inWin = (t * 0.42 + seed * 1.37) - win;
+  const start = 0.08 + ((Math.sin(win * 73.3 + seed * 19.1) * 43758.5453) % 1 + 1) % 1 * 0.72;
+  const dur = 0.055 + ((Math.sin(win * 41.9 + seed * 53.7) * 43758.5453) % 1 + 1) % 1 * 0.045;
+  if (inWin < start || inWin > start + dur) return null;
+  const step = Math.floor(t * 30 + seed * 7.3);
+  return {
+    jx: Math.sin(step * 91.7 + seed * 17.3),
+    jy: Math.cos(step * 113.1 + seed * 29.7),
+    amp: 0.55 + 0.45 * Math.abs(Math.sin(step * 43.3)),
+    step
+  };
+}
+let curWakeGreet = localStorage.getItem('keypet.wakeGreet') !== '0';
+let curShakeReact = localStorage.getItem('keypet.shakeReact') !== '0';
+let curDayNightAuto = localStorage.getItem('keypet.dayNightAuto') === '1';
+let curDayPresetId = localStorage.getItem('keypet.dayPresetId') || '';
+let curNightPresetId = localStorage.getItem('keypet.nightPresetId') || '';
 let curUiColor = /^#[0-9a-f]{6}$/i.test(localStorage.getItem('keypet.uiColor') || '') ? localStorage.getItem('keypet.uiColor') : '#ff5a1f';
 let curPupilIntervalSec = Math.max(1, Math.min(30, Number(localStorage.getItem('keypet.pupilIntervalSec')) || 8));
 let curMoodIntervalSec = Math.max(1, Math.min(30, Number(localStorage.getItem('keypet.moodIntervalSec')) || 5));
@@ -1291,6 +1656,8 @@ const eyePreviewAnim = {
   glowMix: curEyeGlow ? 1 : 0,
   eyeRgb: parsePreviewRgb(curEyeColor, [255, 255, 255]),
   pupilRgb: parsePreviewRgb(curPupilColor, [5, 6, 9]),
+  rightEyeRgb: parsePreviewRgb(curEyeColorRight, [110, 231, 210]),
+  rightPupilRgb: parsePreviewRgb(curPupilColorRight, [5, 6, 9]),
   prevPupil: curPupilStyle,
   curPupil: curPupilStyle,
   pupilMorph: 1,
@@ -1347,8 +1714,13 @@ function renderEyePreviewFrame() {
   const gMix = Math.max(0, Math.min(1, st.glowMix));
   const er = Math.round(st.eyeRgb[0]), eg = Math.round(st.eyeRgb[1]), eb = Math.round(st.eyeRgb[2]);
   const pr = Math.round(st.pupilRgb[0]), pg = Math.round(st.pupilRgb[1]), pb = Math.round(st.pupilRgb[2]);
+  const rer = Math.round(st.rightEyeRgb[0]), reg = Math.round(st.rightEyeRgb[1]), reb = Math.round(st.rightEyeRgb[2]);
+  const rpr = Math.round(st.rightPupilRgb[0]), rpg = Math.round(st.rightPupilRgb[1]), rpb = Math.round(st.rightPupilRgb[2]);
   const eyeCss = `rgb(${er},${eg},${eb})`;
   const pupilCss = `rgb(${pr},${pg},${pb})`;
+  const rightEyeCss = `rgb(${rer},${reg},${reb})`;
+  const rightPupilCss = `rgb(${rpr},${rpg},${rpb})`;
+  const halfGap = 30 * curEyeGap;
 
   if (rMix > 0.008) {
     ctx.fillStyle = `rgba(255,255,255,${(0.06 * rMix).toFixed(4)})`;
@@ -1361,27 +1733,30 @@ function renderEyePreviewFrame() {
 
   const stdGMix = gMix;
   if (stdGMix > 0.01 && typeof ctx.createRadialGradient === 'function') {
-    const drawGlow = ex => {
+    const drawGlow = (ex, isR) => {
       const ey = H / 2;
-      const rxG = st.dispShape === 'stars' ? 40 : 38;
-      const ryG = st.dispShape === 'stars' ? 40 : 44;
+      const rxG = (st.dispShape === 'stars' ? 40 : 38) * curEyeSize;
+      const ryG = (st.dispShape === 'stars' ? 40 : 44) * curEyeSize;
+      const gr = (isR && curHeterochromia) ? rer : er;
+      const gg = (isR && curHeterochromia) ? reg : eg;
+      const gb = (isR && curHeterochromia) ? reb : eb;
       ctx.save();
       ctx.globalCompositeOperation = 'screen';
       ctx.translate(ex, ey);
       ctx.scale(1, ryG / rxG);
       const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rxG);
-      g.addColorStop(0, `rgba(${er},${eg},${eb},${(0.24 * stdGMix).toFixed(4)})`);
-      g.addColorStop(0.38, `rgba(${er},${eg},${eb},${(0.11 * stdGMix).toFixed(4)})`);
-      g.addColorStop(0.72, `rgba(${er},${eg},${eb},${(0.03 * stdGMix).toFixed(4)})`);
-      g.addColorStop(1, `rgba(${er},${eg},${eb},0)`);
+      g.addColorStop(0, `rgba(${gr},${gg},${gb},${(0.24 * stdGMix).toFixed(4)})`);
+      g.addColorStop(0.38, `rgba(${gr},${gg},${gb},${(0.11 * stdGMix).toFixed(4)})`);
+      g.addColorStop(0.72, `rgba(${gr},${gg},${gb},${(0.03 * stdGMix).toFixed(4)})`);
+      g.addColorStop(1, `rgba(${gr},${gg},${gb},0)`);
       ctx.fillStyle = g;
       ctx.beginPath();
       ctx.arc(0, 0, rxG, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     };
-    drawGlow(W / 2 - 30);
-    drawGlow(W / 2 + 30);
+    drawGlow(W / 2 - halfGap, false);
+    drawGlow(W / 2 + halfGap, true);
   }
 
   let sx = 1, sy = 1;
@@ -1412,7 +1787,7 @@ function renderEyePreviewFrame() {
   const ptsA = samplePreviewPupilContour64(st.prevPupil);
   const ptsB = samplePreviewPupilContour64(st.curPupil);
   const morphedPupil = new Array(ptsA.length);
-  const pSc = Math.max(0.55, Math.min(1.35, st.pupilScale));
+  const pSc = Math.max(0.55, Math.min(1.5, st.pupilScale * curPupilScale));
   for (let i = 0; i < ptsA.length; i++) {
     morphedPupil[i] = [
       (ptsA[i][0] + (ptsB[i][0] - ptsA[i][0]) * pe) * pSc,
@@ -1453,12 +1828,25 @@ function renderEyePreviewFrame() {
       ctx.closePath();
       return;
     }
-    if (kind === 'manga') {
-      ctx.moveTo(s * -rx0 * 0.94, -ry0 * 0.42);
-      ctx.bezierCurveTo(s * -rx0 * 0.56, -ry0 * 1.16, s * rx0 * 0.72, -ry0 * 1.22, s * rx0 * 1.14, -ry0 * 0.56);
-      ctx.bezierCurveTo(s * rx0 * 1.18, -ry0 * 0.08, s * rx0 * 1.08, ry0 * 0.36, s * rx0 * 0.92, ry0 * 0.62);
-      ctx.bezierCurveTo(s * rx0 * 0.56, ry0 * 1.10, s * -rx0 * 0.52, ry0 * 1.12, s * -rx0 * 0.88, ry0 * 0.66);
-      ctx.bezierCurveTo(s * -rx0 * 1.08, ry0 * 0.28, s * -rx0 * 1.10, -ry0 * 0.10, s * -rx0 * 0.94, -ry0 * 0.42);
+    if (kind === 'manga' || kind === 'abstract') {
+      ctx.ellipse(0, 0, rx0 * 1.06, ry0 * 1.04, s * 0.38, 0, Math.PI * 2);
+      ctx.closePath();
+      return;
+    }
+    if (kind === 'hex') {
+      const verts = Array.from({ length: 6 }, (_, i) => {
+        const a = -Math.PI / 2 + (i * Math.PI) / 3;
+        return [Math.cos(a) * rx0 * 1.12, Math.sin(a) * ry0 * 1.02];
+      });
+      const rf = 0.22;
+      const n = verts.length;
+      for (let i = 0; i < n; i++) {
+        const pv = verts[(i - 1 + n) % n], cv = verts[i], nv = verts[(i + 1) % n];
+        const ax = cv[0] + (pv[0] - cv[0]) * rf, ay = cv[1] + (pv[1] - cv[1]) * rf;
+        const bx = cv[0] + (nv[0] - cv[0]) * rf, by = cv[1] + (nv[1] - cv[1]) * rf;
+        if (i === 0) ctx.moveTo(ax, ay); else ctx.lineTo(ax, ay);
+        ctx.quadraticCurveTo(cv[0], cv[1], bx, by);
+      }
       ctx.closePath();
       return;
     }
@@ -1471,15 +1859,21 @@ function renderEyePreviewFrame() {
 
   const drawOne = (ex, isR) => {
     const ey = H / 2;
+    const useRight = isR && curHeterochromia;
+    const curEyeCss = useRight ? rightEyeCss : eyeCss;
+    const curPupilCss = useRight ? rightPupilCss : pupilCss;
+    const curPR = useRight ? rpr : pr;
+    const curPG = useRight ? rpg : pg;
+    const curPB = useRight ? rpb : pb;
     ctx.save();
     ctx.translate(ex, ey);
-    ctx.scale(sx, sy);
+    ctx.scale(sx * curEyeSize, sy * curEyeSize);
 
     if (rMix < 0.992) {
       ctx.save();
       ctx.globalAlpha = 1 - rMix;
       if (st.dispShape === 'stars') {
-        ctx.fillStyle = eyeCss;
+        ctx.fillStyle = curEyeCss;
         ctx.beginPath();
         for (let i = 0; i < 10; i++) {
           const r = i % 2 === 0 ? 25 : 11;
@@ -1489,9 +1883,82 @@ function renderEyePreviewFrame() {
         }
         ctx.closePath();
         ctx.fill();
+      } else if (st.dispShape === 'abstract') {
+        tracePreviewStarboyShape('abstract', 23, 26, isR);
+        ctx.fillStyle = curEyeCss;
+        ctx.fill();
+        ctx.save();
+        ctx.clip();
+        const tNow = performance.now() * 0.001;
+        const pulse = Math.sin(tNow * 2.3 + (isR ? 1.9 : 0)) * 0.03;
+        const absRx = Math.min(20, 12.2 * pSc);
+        const absRy = Math.min(22, 15.2 * pSc);
+        const absBands = isR
+          ? [
+              [1.00, '#0b0716'],
+              [0.92, '#ffe000'],
+              [0.78, '#ff6a00'],
+              [0.64, '#ff1898'],
+              [0.49, '#00f0ff'],
+              [0.35, '#70ff38'],
+              [0.22, '#fff7a8']
+            ]
+          : [
+              [1.00, '#0b0716'],
+              [0.92, '#ff1898'],
+              [0.78, '#9d2bff'],
+              [0.64, '#00f0ff'],
+              [0.49, '#fff024'],
+              [0.35, '#ff2f92'],
+              [0.22, '#e8ffff']
+            ];
+        const baseTilt = (isR ? 1 : -1) * 0.28;
+        const gSt = curAbsGlitch ? getPreviewAbsGlitchState(tNow, isR ? 2.1 : 0.7) : null;
+        const gDx = gSt ? gSt.jx * 3.0 * gSt.amp : 0;
+        const gDy = gSt ? gSt.jy * 1.8 * gSt.amp : 0;
+        for (let bi = 0; bi < absBands.length; bi++) {
+          const [rFrac, col] = absBands[bi];
+          const bRad = bi === 0 ? 1 : Math.max(0.10, rFrac + pulse * (bi % 2 === 0 ? 1 : -0.7));
+          const ringG = gSt ? ((bi % 2 === 0 ? 1 : -0.85) * (0.45 + bi * 0.14)) : 0;
+          ctx.fillStyle = (gSt && bi > 0 && bi < absBands.length - 1 && ((gSt.step + bi) % 7 === 0))
+            ? absBands[(bi % (absBands.length - 2)) + 1][1]
+            : col;
+          ctx.beginPath();
+          ctx.ellipse(gDx * ringG, gDy * ringG, absRx * bRad, absRy * bRad, baseTilt, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        const swRot = tNow * (isR ? -2.4 : 2.8) + (gSt ? gSt.jx * 0.35 : 0);
+        ctx.strokeStyle = isR ? 'rgba(255,255,255,0.48)' : 'rgba(255,240,36,0.58)';
+        ctx.lineWidth = 1.4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        const spMaxR = Math.min(absRx, absRy) * 0.62;
+        for (let i = 0; i <= 26; i++) {
+          const u = i / 26;
+          const ang = swRot + u * Math.PI * 3.0;
+          const rad = spMaxR * u;
+          const px = Math.cos(ang) * rad + gDx * 0.7, py = Math.sin(ang) * rad + gDy * 0.7;
+          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+        if (isR) {
+          ctx.save();
+          ctx.translate(-gDx * 0.9, gDy * 0.6);
+          ctx.rotate(0.24 + Math.sin(tNow * 1.4) * 0.06 + (gSt ? gSt.jy * 0.28 : 0));
+          const sq = Math.min(absRx, absRy) * 0.22;
+          ctx.fillStyle = '#07050f';
+          ctx.fillRect(-sq, -sq, sq * 2, sq * 2);
+          ctx.restore();
+        } else {
+          ctx.fillStyle = '#07050f';
+          ctx.beginPath();
+          ctx.arc(-gDx * 0.9, gDy * 0.6, Math.min(absRx, absRy) * 0.20, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
       } else {
-        const isSb = st.dispShape === 'starboy' || st.dispShape === 'visor' || st.dispShape === 'manga' || st.dispShape === 'almond';
-        ctx.fillStyle = eyeCss;
+        const isSb = st.dispShape === 'starboy' || st.dispShape === 'visor' || st.dispShape === 'manga' || st.dispShape === 'almond' || st.dispShape === 'hex';
+        ctx.fillStyle = curEyeCss;
         if (isSb) {
           tracePreviewStarboyShape(st.dispShape, 23, 26, isR);
         } else {
@@ -1501,7 +1968,9 @@ function renderEyePreviewFrame() {
         ctx.fill();
         ctx.save();
         ctx.clip();
-        ctx.fillStyle = pupilCss;
+        const pMul = st.dispShape === 'hex' ? 0.88 : 1;
+        ctx.scale(pMul, pMul);
+        ctx.fillStyle = curPupilCss;
         ctx.beginPath();
         ctx.moveTo(morphedPupil[0][0], morphedPupil[0][1]);
         for (let i = 1; i < morphedPupil.length; i++) {
@@ -1509,6 +1978,40 @@ function renderEyePreviewFrame() {
         }
         ctx.closePath();
         ctx.fill();
+        if (curEyeHighlight && curEyeHighlight !== 'none') {
+          const pLum = 0.299 * curPR + 0.587 * curPG + 0.114 * curPB;
+          const hlIsSlit = curPupilStyle === 'slit';
+          const hx = hlIsSlit ? -1.8 : -4.4;
+          const hy = -5.6;
+          const hs = hlIsSlit ? 0.68 : 1;
+          ctx.fillStyle = pLum > 210 ? 'rgba(18,22,30,0.52)' : 'rgba(255,255,255,0.92)';
+          if (curEyeHighlight === 'classic') {
+            ctx.beginPath();
+            ctx.ellipse(hx, hy, 3.6 * hs, 2.7 * hs, -0.35, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (curEyeHighlight === 'anime') {
+            ctx.beginPath();
+            ctx.ellipse(hx, hy, 4.2 * hs, 2.9 * hs, -0.35, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(hlIsSlit ? 1.6 : 4.2, 4.6, 1.8 * hs, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (curEyeHighlight === 'star') {
+            ctx.save();
+            ctx.translate(-4.6, -5.8);
+            const rOut = 5.4, rIn = 1.65;
+            ctx.beginPath();
+            for (let i = 0; i < 8; i++) {
+              const a = -Math.PI / 2 + i * (Math.PI / 4);
+              const rr = i % 2 === 0 ? rOut : rIn;
+              if (i === 0) ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+              else ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+          }
+        }
         ctx.restore();
       }
       ctx.restore();
@@ -1524,8 +2027,8 @@ function renderEyePreviewFrame() {
           const dx = x / 23, dy = y / 26;
           if (dx * dx + dy * dy > 1) continue;
           const inPupil = previewPointInPoly(x, y, morphedPupil);
-          if (inPupil && pr <= 6 && pg <= 7 && pb <= 10) continue;
-          ctx.fillStyle = inPupil ? pupilCss : eyeCss;
+          if (inPupil && curPR <= 6 && curPG <= 7 && curPB <= 10) continue;
+          ctx.fillStyle = inPupil ? curPupilCss : curEyeCss;
           ctx.beginPath();
           ctx.arc(x, y, 1.95, 0, Math.PI * 2);
           ctx.fill();
@@ -1536,8 +2039,172 @@ function renderEyePreviewFrame() {
     ctx.restore();
   };
 
-  drawOne(W / 2 - 30, false);
-  drawOne(W / 2 + 30, true);
+  if (st.dispShape === 'abstract') {
+    const prevMiniTarget = curAbsMiniCount === 0 ? 0 : Math.max(1, Math.min(16, Math.round(curAbsMiniCount * 10 / 18)));
+    const traceAlmond = (rx, ry) => {
+      const cy = ry * 1.33;
+      ctx.beginPath();
+      ctx.moveTo(-rx, 0);
+      ctx.bezierCurveTo(-rx * 0.42, -cy, rx * 0.42, -cy, rx, 0);
+      ctx.bezierCurveTo(rx * 0.42, cy, -rx * 0.42, cy, -rx, 0);
+      ctx.closePath();
+    };
+    if (!eyePreviewAnim._absMinis || !eyePreviewAnim._absWasOn || eyePreviewAnim._absLastCount !== prevMiniTarget) {
+      const pals = [
+        { glow: '#ff28b8', base: '#a200ff', rings: ['#ff1898', '#ff70e2', '#ffffff', '#ff22b5', '#b517ff', '#ffffff', '#ff4bc6', '#ffffff'] },
+        { glow: '#9b30ff', base: '#5a00e0', rings: ['#8a2bff', '#be52ff', '#ffffff', '#6c2eff', '#d866ff', '#ffffff', '#4a70ff', '#ffffff'] },
+        { glow: '#ffe600', base: '#3eff2e', rings: ['#4dff38', '#ffe600', '#ffffff', '#ffd900', '#fff480', '#ffffff', '#ffbe00', '#c89600'] },
+        { glow: '#18ffba', base: '#00c8ff', rings: ['#ff2fb2', '#ffe600', '#38ff5a', '#00e5ff', '#ffffff', '#52ff92', '#c8ff66', '#ffffff'] },
+        { glow: '#00c8ff', base: '#2c4dff', rings: ['#7b2fff', '#2260ff', '#00ccff', '#ffffff', '#2f9bff', '#ffffff', '#00eaff', '#68b4ff'] },
+        { glow: '#ff7b00', base: '#ff1898', rings: ['#ff1898', '#ff6a00', '#ffffff', '#ffc400', '#ff4da6', '#ffffff', '#ffe040', '#ff9900'] }
+      ];
+      const list = [];
+      for (let a = 0; a < 950 && list.length < prevMiniTarget; a++) {
+        const ang = Math.random() * Math.PI * 2;
+        const isTiny = Math.random() < 0.45;
+        const rxm = isTiny ? (3.2 + Math.random() * 1.4) : (4.8 + Math.random() * 2.2);
+        const rym = rxm * (0.48 + Math.random() * 0.14);
+        const rad = 20 + Math.random() * (71 - rxm - 20);
+        const ox = Math.cos(ang) * rad, oy = Math.sin(ang) * rad;
+        if (Math.hypot(ox, oy) + rxm > 71) continue;
+        const dxL = (ox + halfGap) / (28 + rxm), dyL = oy / (31 + rxm);
+        const dxR = (ox - halfGap) / (28 + rxm), dyR = oy / (31 + rxm);
+        if (dxL * dxL + dyL * dyL < 1 || dxR * dxR + dyR * dyR < 1) continue;
+        if (list.some(o => Math.hypot(ox - o.ox, oy - o.oy) < (rxm + o.rx) * 0.84 + 2.2)) continue;
+        const pal = pals[Math.floor(Math.random() * pals.length)];
+        const shift = Math.floor(Math.random() * 3);
+        const rc = 5 + Math.floor(Math.random() * 3);
+        const rings = [];
+        for (let r = 0; r < rc; r++) rings.push(pal.rings[(r + shift) % pal.rings.length]);
+        if (rings.indexOf('#ffffff') === -1 && rings.length > 3) rings[2] = '#ffffff';
+        list.push({
+          ox, oy, rx: rxm, ry: rym,
+          tilt: (Math.random() - 0.5) * 1.15,
+          squint: Math.random() < 0.25 ? (0.78 + Math.random() * 0.16) : 1,
+          gx: (Math.random() - 0.5) * rxm * 0.18,
+          gy: (Math.random() - 0.5) * rym * 0.18,
+          ph: Math.random() * Math.PI * 2,
+          rt: 0.16 + Math.random() * 0.22,
+          glow: pal.glow,
+          base: pal.base,
+          rings,
+          isSpiral: Math.random() < 0.30,
+          spDir: Math.random() < 0.5 ? 1 : -1,
+          spCol: pal.rings[0]
+        });
+      }
+      const spCols = ['#ff42c6', '#00e5ff', '#ffe600', '#9d4bff', '#58ff6a', '#ff8c24', '#ffffff'];
+      const specks = [];
+      for (let a = 0; a < 220 && specks.length < Math.min(20, 6 + prevMiniTarget); a++) {
+        const ang = Math.random() * Math.PI * 2;
+        const rad = 18 + Math.random() * 52;
+        const ox = Math.cos(ang) * rad, oy = Math.sin(ang) * rad;
+        if (Math.hypot(ox, oy) > 70) continue;
+        const dxL = (ox + halfGap) / 29, dyL = oy / 33;
+        const dxR = (ox - halfGap) / 29, dyR = oy / 33;
+        if (dxL * dxL + dyL * dyL < 1 || dxR * dxR + dyR * dyR < 1) continue;
+        specks.push({ ox, oy, r: 0.45 + Math.random() * 0.65, col: spCols[Math.floor(Math.random() * spCols.length)], ph: Math.random() * Math.PI * 2, rt: 0.8 + Math.random() * 2.1 });
+      }
+      eyePreviewAnim._absMinis = list;
+      eyePreviewAnim._absSpecks = specks;
+      eyePreviewAnim._absLastCount = prevMiniTarget;
+    }
+    eyePreviewAnim._absWasOn = true;
+    const tPrev = performance.now() * 0.001;
+    const mainRxEx = 25 * curEyeSize * 1.12;
+    const mainRyEx = 28 * curEyeSize * 1.12;
+    for (const sp of (eyePreviewAnim._absSpecks || [])) {
+      const dL = Math.hypot((sp.ox + halfGap) / (mainRxEx + 2), sp.oy / (mainRyEx + 2));
+      const dR = Math.hypot((sp.ox - halfGap) / (mainRxEx + 2), sp.oy / (mainRyEx + 2));
+      if (Math.min(dL, dR) < 1.0) continue;
+      const tw = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(tPrev * sp.rt + sp.ph));
+      ctx.save();
+      ctx.globalAlpha = tw * 0.8;
+      ctx.fillStyle = sp.col;
+      ctx.beginPath();
+      ctx.arc(W / 2 + sp.ox, H / 2 + sp.oy, sp.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    for (const m of eyePreviewAnim._absMinis) {
+      const mr = m.rx + 3;
+      const dL = Math.hypot((m.ox + halfGap) / (mainRxEx + mr), m.oy / (mainRyEx + mr));
+      const dR = Math.hypot((m.ox - halfGap) / (mainRxEx + mr), m.oy / (mainRyEx + mr));
+      if (Math.min(dL, dR) < 1.0) continue;
+      const bw = Math.sin(tPrev * m.rt * curAbsBlinkSpeed * Math.PI * 2 + m.ph);
+      const bSq = bw > 0.90 ? Math.max(0.06, 1 - (bw - 0.90) / 0.10) : 1;
+      const gM = curAbsGlitch ? getPreviewAbsGlitchState(tPrev, m.ph + 3.1) : null;
+      const gMx = gM ? gM.jx * 1.2 * gM.amp : 0;
+      const gMy = gM ? gM.jy * 0.8 * gM.amp : 0;
+      ctx.save();
+      ctx.globalAlpha = 0.90;
+      ctx.translate(W / 2 + m.ox + gMx * 0.45, H / 2 + m.oy + gMy * 0.45);
+      ctx.rotate(m.tilt + (gM ? gM.jx * 0.08 : 0));
+      ctx.scale(1, m.squint * bSq);
+      ctx.save();
+      ctx.globalAlpha *= 0.24;
+      ctx.fillStyle = m.glow || m.base;
+      traceAlmond(m.rx * 1.22, m.ry * 1.35);
+      ctx.fill();
+      ctx.restore();
+      traceAlmond(m.rx, m.ry);
+      ctx.fillStyle = m.base;
+      ctx.fill();
+      ctx.save();
+      ctx.clip();
+      if (m.isSpiral) {
+        const spRot = tPrev * m.spDir * 2.2 + m.ph + (gM ? gM.jx * 0.35 : 0);
+        const maxSpR = m.rx * 0.98;
+        ctx.lineCap = 'round';
+        for (let arm = 0; arm < 2; arm++) {
+          ctx.beginPath();
+          for (let s = 0; s <= 24; s++) {
+            const u = s / 24;
+            const a = spRot + arm * Math.PI + u * Math.PI * 5.0;
+            const rad = maxSpR * u;
+            const pxS = m.gx * 0.3 + Math.cos(a) * rad + gMx * (arm === 0 ? 0.5 : -0.5);
+            const pyS = m.gy * 0.3 + Math.sin(a) * rad + gMy * (arm === 0 ? 0.5 : -0.5);
+            if (s === 0) ctx.moveTo(pxS, pyS); else ctx.lineTo(pxS, pyS);
+          }
+          ctx.strokeStyle = arm === 0 ? '#ffffff' : m.spCol;
+          ctx.lineWidth = Math.max(0.7, m.ry * 0.28);
+          ctx.stroke();
+        }
+        ctx.fillStyle = '#0d061c';
+        ctx.beginPath();
+        ctx.arc(m.gx * 0.3, m.gy * 0.3, Math.max(0.7, m.ry * 0.16), 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        const nR = m.rings.length;
+        for (let k = 0; k < nR; k++) {
+          const u = k / Math.max(1, nR);
+          const rRad = m.rx * (0.98 - u * 0.72);
+          const ringShift = gM ? (k % 2 === 0 ? 1 : -1) * (0.35 + u * 0.7) : 0;
+          const pxK = m.gx * (0.25 + u * 0.55) + gMx * ringShift;
+          const pyK = m.gy * (0.25 + u * 0.55) + gMy * ringShift;
+          ctx.fillStyle = (gM && ((gM.step + k) % 7 === 0)) ? m.rings[(k + 1) % nR] : m.rings[k];
+          ctx.beginPath();
+          ctx.arc(pxK, pyK, Math.max(0.4, rRad), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        const coreR = Math.max(0.8, m.ry * 0.26);
+        ctx.fillStyle = '#0c0618';
+        ctx.beginPath();
+        ctx.arc(m.gx * 0.8, m.gy * 0.8, coreR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.88)';
+        ctx.beginPath();
+        ctx.arc(m.gx * 0.8 - coreR * 0.3, m.gy * 0.8 - coreR * 0.3, Math.max(0.35, coreR * 0.26), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+      ctx.restore();
+    }
+  } else {
+    eyePreviewAnim._absWasOn = false;
+  }
+  drawOne(W / 2 - halfGap, false);
+  drawOne(W / 2 + halfGap, true);
 }
 
 function startEyePreviewAnim() {
@@ -1575,6 +2242,8 @@ function startEyePreviewAnim() {
 
     const targetEyeRgb = parsePreviewRgb(curEyeColor, [255, 255, 255]);
     const targetPupilRgb = parsePreviewRgb(curPupilColor, [5, 6, 9]);
+    const targetRightEyeRgb = parsePreviewRgb(curEyeColorRight, [110, 231, 210]);
+    const targetRightPupilRgb = parsePreviewRgb(curPupilColorRight, [5, 6, 9]);
     const colAlpha = 1 - Math.exp(-dt * 16);
     for (let i = 0; i < 3; i++) {
       if (Math.abs(st.eyeRgb[i] - targetEyeRgb[i]) > 0.35) {
@@ -1588,6 +2257,18 @@ function startEyePreviewAnim() {
         active = true;
       } else {
         st.pupilRgb[i] = targetPupilRgb[i];
+      }
+      if (Math.abs(st.rightEyeRgb[i] - targetRightEyeRgb[i]) > 0.35) {
+        st.rightEyeRgb[i] += (targetRightEyeRgb[i] - st.rightEyeRgb[i]) * colAlpha;
+        active = true;
+      } else {
+        st.rightEyeRgb[i] = targetRightEyeRgb[i];
+      }
+      if (Math.abs(st.rightPupilRgb[i] - targetRightPupilRgb[i]) > 0.35) {
+        st.rightPupilRgb[i] += (targetRightPupilRgb[i] - st.rightPupilRgb[i]) * colAlpha;
+        active = true;
+      } else {
+        st.rightPupilRgb[i] = targetRightPupilRgb[i];
       }
     }
 
@@ -1613,6 +2294,7 @@ function startEyePreviewAnim() {
       st.pupilScaleV = 0;
     }
 
+    if (st.dispShape === 'abstract' || st.targetShape === 'abstract') active = true;
     renderEyePreviewFrame();
     if (active) {
       st.rafId = requestAnimationFrame(tick);
@@ -1625,6 +2307,9 @@ function startEyePreviewAnim() {
 
 function drawEyePreview() {
   renderEyePreviewFrame();
+  if (eyePreviewAnim.dispShape === 'abstract' || eyePreviewAnim.targetShape === 'abstract') {
+    startEyePreviewAnim();
+  }
 }
 
 function applyEyeStyle(shape, color, pupilCol = curPupilColor, broadcast = true, glow = curEyeGlow, pupilSt = curPupilStyle, autoPup = curAutoPupilStyle, emotionPup = curEmotionPupils) {
@@ -1665,6 +2350,7 @@ function applyEyeStyle(shape, color, pupilCol = curPupilColor, broadcast = true,
     });
   }
   if ($('eyeGlowToggle')) $('eyeGlowToggle').checked = curEyeGlow;
+  if ($('absOptsWrap')) $('absOptsWrap').style.display = shape === 'abstract' ? '' : 'none';
   document.documentElement.style.setProperty('--eye-col', /^#[0-9a-f]{6}$/i.test(color || '') ? color : '#ffffff');
 
   if (shapeChanged) {
@@ -1684,7 +2370,123 @@ function applyEyeStyle(shape, color, pupilCol = curPupilColor, broadcast = true,
   } else {
     renderEyePreviewFrame();
   }
-  if (broadcast) postToSim({ type: 'pip-eyes', shape, color, pupilColor: curPupilColor, pupilStyle: curPupilStyle, autoPupilStyle: curAutoPupilStyle, emotionPupils: curEmotionPupils, glow: curEyeGlow });
+  if (broadcast) postToSim({ type: 'pip-eyes', shape, color, pupilColor: curPupilColor, pupilStyle: curPupilStyle, autoPupilStyle: curAutoPupilStyle, emotionPupils: curEmotionPupils, glow: curEyeGlow, highlight: curEyeHighlight, eyeHighlight: curEyeHighlight, blinkIntervalSec: curBlinkIntervalSec, blinkSpeed: curBlinkSpeed, nightSquint: curNightSquint, lowBatReact: curLowBatReact, heterochromia: curHeterochromia, eyeColorRight: curEyeColorRight, pupilColorRight: curPupilColorRight, eyeSize: curEyeSize, eyeGap: curEyeGap, pupilScale: curPupilScale, absGlitch: curAbsGlitch, absMiniCount: curAbsMiniCount, absBlinkSpeed: curAbsBlinkSpeed, wakeGreet: curWakeGreet, shakeReact: curShakeReact });
+}
+function applyEyeHighlight(hl, broadcast = true) {
+  curEyeHighlight = normalizeEyeHighlight(hl);
+  localStorage.setItem('keypet.eyeHighlight', curEyeHighlight);
+  if ($('eyeHighlightSelect')) $('eyeHighlightSelect').value = curEyeHighlight;
+  renderEyePreviewFrame();
+  if (broadcast) postToSim({ type: 'pip-eyes', highlight: curEyeHighlight, eyeHighlight: curEyeHighlight });
+}
+function applyBlinkInterval(sec, broadcast = true) {
+  curBlinkIntervalSec = clampBlinkInterval(sec);
+  localStorage.setItem('keypet.blinkIntervalSec', String(curBlinkIntervalSec));
+  if ($('blinkIntervalInput')) $('blinkIntervalInput').value = String(curBlinkIntervalSec);
+  if ($('blinkIntervalOut')) $('blinkIntervalOut').textContent = `${curBlinkIntervalSec} с`;
+  if (broadcast) postToSim({ type: 'pip-eyes', blinkIntervalSec: curBlinkIntervalSec });
+}
+function applyBlinkSpeed(spd, broadcast = true) {
+  curBlinkSpeed = clampBlinkSpeed(spd);
+  localStorage.setItem('keypet.blinkSpeed', String(curBlinkSpeed));
+  if ($('blinkSpeedInput')) $('blinkSpeedInput').value = String(curBlinkSpeed);
+  if ($('blinkSpeedOut')) $('blinkSpeedOut').textContent = `${curBlinkSpeed.toFixed(1)}x`;
+  if (broadcast) postToSim({ type: 'pip-eyes', blinkSpeed: curBlinkSpeed });
+}
+function applyNightSquint(on, broadcast = true) {
+  curNightSquint = !!on;
+  localStorage.setItem('keypet.nightSquint', curNightSquint ? '1' : '0');
+  if ($('nightSquintToggle')) $('nightSquintToggle').checked = curNightSquint;
+  if (broadcast) postToSim({ type: 'pip-eyes', nightSquint: curNightSquint });
+}
+function applyLowBatReact(on, broadcast = true) {
+  curLowBatReact = !!on;
+  localStorage.setItem('keypet.lowBatReact', curLowBatReact ? '1' : '0');
+  if ($('lowBatReactToggle')) $('lowBatReactToggle').checked = curLowBatReact;
+  if (broadcast) postToSim({ type: 'pip-eyes', lowBatReact: curLowBatReact });
+}
+function applyHeterochromia(on, broadcast = true) {
+  curHeterochromia = !!on;
+  localStorage.setItem('keypet.heterochromia', curHeterochromia ? '1' : '0');
+  if ($('heteroToggle')) $('heteroToggle').checked = curHeterochromia;
+  if ($('heteroColorsWrap')) $('heteroColorsWrap').style.display = curHeterochromia ? '' : 'none';
+  renderEyePreviewFrame();
+  if (broadcast) postToSim({ type: 'pip-eyes', heterochromia: curHeterochromia, eyeColorRight: curEyeColorRight, pupilColorRight: curPupilColorRight });
+}
+function applyEyeColorRight(col, broadcast = true) {
+  curEyeColorRight = /^#[0-9a-f]{6}$/i.test(col || '') ? col.toLowerCase() : '#6ee7d2';
+  localStorage.setItem('keypet.eyeColorRight', curEyeColorRight);
+  if ($('eyeColorRightInput')) $('eyeColorRightInput').value = curEyeColorRight;
+  if ($('eyeColorRightHex')) $('eyeColorRightHex').textContent = curEyeColorRight;
+  startEyePreviewAnim();
+  if (broadcast) postToSim({ type: 'pip-eyes', eyeColorRight: curEyeColorRight });
+}
+function applyPupilColorRight(col, broadcast = true) {
+  curPupilColorRight = /^#[0-9a-f]{6}$/i.test(col || '') ? col.toLowerCase() : '#050609';
+  localStorage.setItem('keypet.pupilColorRight', curPupilColorRight);
+  if ($('pupilColorRightInput')) $('pupilColorRightInput').value = curPupilColorRight;
+  if ($('pupilColorRightHex')) $('pupilColorRightHex').textContent = curPupilColorRight;
+  startEyePreviewAnim();
+  if (broadcast) postToSim({ type: 'pip-eyes', pupilColorRight: curPupilColorRight });
+}
+function applyEyeSize(v, broadcast = true) {
+  curEyeSize = clampEyeSize(v);
+  localStorage.setItem('keypet.eyeSize', String(curEyeSize));
+  if ($('eyeSizeInput')) $('eyeSizeInput').value = String(curEyeSize);
+  if ($('eyeSizeOut')) $('eyeSizeOut').textContent = `${Math.round(curEyeSize * 100)}%`;
+  renderEyePreviewFrame();
+  if (broadcast) postToSim({ type: 'pip-eyes', eyeSize: curEyeSize });
+}
+function applyEyeGap(v, broadcast = true) {
+  curEyeGap = clampEyeGap(v);
+  localStorage.setItem('keypet.eyeGap', String(curEyeGap));
+  if ($('eyeGapInput')) $('eyeGapInput').value = String(curEyeGap);
+  if ($('eyeGapOut')) $('eyeGapOut').textContent = `${Math.round(curEyeGap * 100)}%`;
+  renderEyePreviewFrame();
+  if (broadcast) postToSim({ type: 'pip-eyes', eyeGap: curEyeGap });
+}
+function applyPupilScale(v, broadcast = true) {
+  curPupilScale = clampPupilScale(v);
+  localStorage.setItem('keypet.pupilScale', String(curPupilScale));
+  if ($('pupilScaleInput')) $('pupilScaleInput').value = String(curPupilScale);
+  if ($('pupilScaleOut')) $('pupilScaleOut').textContent = `${Math.round(curPupilScale * 100)}%`;
+  renderEyePreviewFrame();
+  if (broadcast) postToSim({ type: 'pip-eyes', pupilScale: curPupilScale });
+}
+function applyAbsGlitch(on, broadcast = true) {
+  curAbsGlitch = !!on;
+  localStorage.setItem('keypet.absGlitch', curAbsGlitch ? '1' : '0');
+  if ($('absGlitchToggle')) $('absGlitchToggle').checked = curAbsGlitch;
+  renderEyePreviewFrame();
+  if (broadcast) postToSim({ type: 'pip-eyes', absGlitch: curAbsGlitch });
+}
+function applyAbsMiniCount(v, broadcast = true) {
+  curAbsMiniCount = clampAbsMiniCount(v);
+  localStorage.setItem('keypet.absMiniCount', String(curAbsMiniCount));
+  if ($('absMiniCountInput')) $('absMiniCountInput').value = String(curAbsMiniCount);
+  if ($('absMiniCountOut')) $('absMiniCountOut').textContent = String(curAbsMiniCount);
+  renderEyePreviewFrame();
+  if (broadcast) postToSim({ type: 'pip-eyes', absMiniCount: curAbsMiniCount });
+}
+function applyAbsBlinkSpeed(v, broadcast = true) {
+  curAbsBlinkSpeed = clampAbsBlinkSpeed(v);
+  localStorage.setItem('keypet.absBlinkSpeed', String(curAbsBlinkSpeed));
+  if ($('absBlinkSpeedInput')) $('absBlinkSpeedInput').value = String(curAbsBlinkSpeed);
+  if ($('absBlinkSpeedOut')) $('absBlinkSpeedOut').textContent = `${curAbsBlinkSpeed.toFixed(1)}x`;
+  renderEyePreviewFrame();
+  if (broadcast) postToSim({ type: 'pip-eyes', absBlinkSpeed: curAbsBlinkSpeed });
+}
+function applyWakeGreet(on, broadcast = true) {
+  curWakeGreet = !!on;
+  localStorage.setItem('keypet.wakeGreet', curWakeGreet ? '1' : '0');
+  if ($('wakeGreetToggle')) $('wakeGreetToggle').checked = curWakeGreet;
+  if (broadcast) postToSim({ type: 'pip-eyes', wakeGreet: curWakeGreet });
+}
+function applyShakeReact(on, broadcast = true) {
+  curShakeReact = !!on;
+  localStorage.setItem('keypet.shakeReact', curShakeReact ? '1' : '0');
+  if ($('shakeReactToggle')) $('shakeReactToggle').checked = curShakeReact;
+  if (broadcast) postToSim({ type: 'pip-eyes', shakeReact: curShakeReact });
 }
 
 const TOYCODES = [
@@ -5872,11 +6674,11 @@ function drawToycodeVectorFace(c, id, opts = {}) {
   if (petActive) {
     petHeartsT = petElapsed >= 90 ? 99 : (petElapsed - PET_HOLD_END);
     if (petElapsed < PET_HOLD_END) {
-      petLid = tcSm01(petElapsed / 0.24) * 0.58;
+      petLid = tcSm01(petElapsed / 0.24);
       petDown = tcSm01(petElapsed / 0.48);
     } else if (petElapsed < 1.28) {
       const after = petElapsed - PET_HOLD_END;
-      petLid = (1 - tcSm01(after / 0.20)) * 0.58;
+      petLid = 1 - tcSm01(after / 0.22);
       const liftU = Math.min(1, after / 0.30);
       petDown = 1 - (1 - Math.pow(1 - liftU, 4));
       petSnapLift = Math.sin(Math.min(1, after / 0.40) * Math.PI) * (1 - Math.min(1, after / 0.40) * 0.25);
@@ -6112,6 +6914,10 @@ function drawToycodeVectorFace(c, id, opts = {}) {
         c.quadraticCurveTo(ex, midY, ex - rx - 4, lidY);
         c.closePath();
         c.fill();
+        if (b > 0.78) {
+          c.globalAlpha = Math.min(1, (b - 0.78) / 0.14);
+          c.fillRect(ex - rx - 4, ey - ry - 4, (rx + 4) * 2, (ry + 4) * 2);
+        }
         c.restore();
         // Smooth curved lash edge sliding down gracefully with the eyelid (tilted outward left/right while lowered in pet mood)
         const lw = Math.max(3.0, Math.min(4.6, spec.rx * 0.22));
@@ -6933,6 +7739,23 @@ if ($('autoPupilToggle')) $('autoPupilToggle').onchange = e => applyEyeStyle(cur
 $('eyeColorInput').oninput = e => applyEyeStyle(curEyeShape, e.target.value, curPupilColor, true, curEyeGlow, curPupilStyle, curAutoPupilStyle);
 if ($('pupilColorInput')) $('pupilColorInput').oninput = e => applyEyeStyle(curEyeShape, curEyeColor, e.target.value, true, curEyeGlow, curPupilStyle, curAutoPupilStyle);
 if ($('eyeGlowToggle')) $('eyeGlowToggle').onchange = e => applyEyeStyle(curEyeShape, curEyeColor, curPupilColor, true, !!e.target.checked, curPupilStyle, curAutoPupilStyle);
+if ($('eyeHighlightSelect')) $('eyeHighlightSelect').onchange = e => applyEyeHighlight(e.target.value, true);
+if ($('blinkIntervalInput')) $('blinkIntervalInput').oninput = e => applyBlinkInterval(e.target.value, true);
+if ($('blinkSpeedInput')) $('blinkSpeedInput').oninput = e => applyBlinkSpeed(e.target.value, true);
+if ($('nightSquintToggle')) $('nightSquintToggle').onchange = e => applyNightSquint(!!e.target.checked, true);
+if ($('lowBatReactToggle')) $('lowBatReactToggle').onchange = e => applyLowBatReact(!!e.target.checked, true);
+if ($('heteroToggle')) $('heteroToggle').onchange = e => applyHeterochromia(!!e.target.checked, true);
+if ($('eyeColorRightInput')) $('eyeColorRightInput').oninput = e => applyEyeColorRight(e.target.value, true);
+if ($('pupilColorRightInput')) $('pupilColorRightInput').oninput = e => applyPupilColorRight(e.target.value, true);
+if ($('eyeSizeInput')) $('eyeSizeInput').oninput = e => applyEyeSize(e.target.value, true);
+if ($('eyeGapInput')) $('eyeGapInput').oninput = e => applyEyeGap(e.target.value, true);
+if ($('pupilScaleInput')) $('pupilScaleInput').oninput = e => applyPupilScale(e.target.value, true);
+if ($('absGlitchToggle')) $('absGlitchToggle').onchange = e => applyAbsGlitch(!!e.target.checked, true);
+if ($('absMiniCountInput')) $('absMiniCountInput').oninput = e => applyAbsMiniCount(e.target.value, true);
+if ($('absBlinkSpeedInput')) $('absBlinkSpeedInput').oninput = e => applyAbsBlinkSpeed(e.target.value, true);
+if ($('wakeGreetToggle')) $('wakeGreetToggle').onchange = e => applyWakeGreet(!!e.target.checked, true);
+if ($('shakeReactToggle')) $('shakeReactToggle').onchange = e => applyShakeReact(!!e.target.checked, true);
+if ($('shakeTestBtn')) $('shakeTestBtn').onclick = () => postToSim({ type: 'pip-shake-test' });
 if ($('uiColorInput')) $('uiColorInput').oninput = e => applyUiColor(e.target.value);
 function applyPupilInterval(sec, broadcast = true) {
   curPupilIntervalSec = Math.max(1, Math.min(30, Number(sec) || 8));
@@ -7478,10 +8301,607 @@ setInterval(() => {
   renderBoardInfoCard();
 }, 1000);
 
+/* ---------- Style presets (CRUD + random generator) ---------- */
+const STYLE_PRESETS_KEY = 'keypet.stylePresets';
+const ACTIVE_STYLE_PRESET_KEY = 'keypet.activeStylePreset';
+const PRESET_EYE_SHAPES = [
+  ['default', 'Обычные'],
+  ['starboy', 'Starboy'],
+  ['visor', 'Визор'],
+  ['manga', 'Пришелец'],
+  ['abstract', 'Абстракция'],
+  ['almond', 'Миндаль'],
+  ['hex', 'Гексагон'],
+  ['retro', 'Точки'],
+  ['stars', 'Звёздочки']
+];
+const PRESET_PUPIL_STYLES = [
+  ['default', 'Обычные'],
+  ['slit', 'Кошачьи'],
+  ['star', 'Звёздочки'],
+  ['heart', 'Сердечки'],
+  ['spark', 'Искры']
+];
+const PRESET_THEMES = [
+  [1, 'Приборка'],
+  [3, 'Диагностика'],
+  [4, 'Nothing OS']
+];
+const DEFAULT_STYLE_PRESETS = [
+  { id: 'preset_classic', name: 'Классика n1x', eyeShape: 'default', eyeColor: '#ffffff', pupilStyle: 'default', pupilColor: '#050609', theme: 1, uiColor: '#ff5a1f', emotionPupils: true, autoPupilStyle: false, pupilIntervalSec: 8, pupilRandom: false, eyeGlow: true, eyeHighlight: 'classic', blinkIntervalSec: 4, blinkSpeed: 1.0, moodIntervalSec: 5, moodRandom: false, lookIntervalSec: 2, lookRandom: false },
+  { id: 'preset_cyber', name: 'Кибер-неон', eyeShape: 'visor', eyeColor: '#6ee7d2', pupilStyle: 'slit', pupilColor: '#050609', theme: 3, uiColor: '#38bdf8', emotionPupils: false, autoPupilStyle: false, pupilIntervalSec: 6, pupilRandom: false, eyeGlow: true, eyeHighlight: 'none', blinkIntervalSec: 3.5, blinkSpeed: 1.3, moodIntervalSec: 4, moodRandom: true, lookIntervalSec: 2, lookRandom: true },
+  { id: 'preset_nothing', name: 'Nothing Котик', eyeShape: 'starboy', eyeColor: '#ffffff', pupilStyle: 'star', pupilColor: '#ff5a1f', theme: 4, uiColor: '#bf5af2', emotionPupils: false, autoPupilStyle: true, pupilIntervalSec: 10, pupilRandom: true, eyeGlow: true, eyeHighlight: 'star', blinkIntervalSec: 5, blinkSpeed: 0.9, moodIntervalSec: 6, moodRandom: false, lookIntervalSec: 3, lookRandom: false }
+];
+const PRESET_EYE_POOL = ['#ffffff', '#6ee7d2', '#ff5a1f', '#ff5f87', '#ffd60a', '#34c759', '#bf5af2', '#38bdf8', '#a3e635', '#f472b6', '#ff9f0a'];
+const PRESET_PUPIL_POOL = ['#050609', '#1e293b', '#ff5a1f', '#34c759', '#38bdf8', '#bf5af2', '#ff375f', '#ffd60a', '#ffffff', '#0f172a', '#7c2d12'];
+const PRESET_UI_POOL = ['#ff5a1f', '#38bdf8', '#34c759', '#bf5af2', '#ff375f', '#ffd60a', '#ffffff', '#6ee7d2', '#f472b6', '#ff9f0a'];
+const validHex6 = (h, fb) => /^#[0-9a-f]{6}$/i.test(String(h || '')) ? String(h).toLowerCase() : fb;
+const clampInt = (v, min, max, fb) => {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fb;
+};
+const hexLum = h => {
+  const c = validHex6(h, '#000000');
+  return 0.299 * parseInt(c.slice(1, 3), 16) + 0.587 * parseInt(c.slice(3, 5), 16) + 0.114 * parseInt(c.slice(5, 7), 16);
+};
+function normalizeStylePreset(p, idx = 0) {
+  if (!p || typeof p !== 'object') return null;
+  const tv = Number(p.theme);
+  return {
+    id: typeof p.id === 'string' && p.id.trim() ? p.id.trim().slice(0, 64) : `p_${Date.now()}_${idx}`,
+    name: typeof p.name === 'string' && p.name.trim() ? p.name.trim().slice(0, 32) : `Пресет ${idx + 1}`,
+    eyeShape: normalizeEyeShape(p.eyeShape),
+    eyeColor: validHex6(p.eyeColor, '#ffffff'),
+    pupilStyle: normalizePupilStyle(p.pupilStyle),
+    pupilColor: validHex6(p.pupilColor, '#050609'),
+    theme: [1, 3, 4].includes(tv) ? tv : 1,
+    uiColor: validHex6(p.uiColor, '#ff5a1f'),
+    emotionPupils: p.emotionPupils !== undefined ? !!p.emotionPupils : false,
+    autoPupilStyle: !!p.autoPupilStyle,
+    pupilIntervalSec: clampInt(p.pupilIntervalSec, 1, 30, 8),
+    pupilRandom: !!p.pupilRandom,
+    eyeGlow: p.eyeGlow !== undefined ? !!p.eyeGlow : true,
+    eyeHighlight: normalizeEyeHighlight(p.eyeHighlight),
+    blinkIntervalSec: clampBlinkInterval(p.blinkIntervalSec !== undefined ? p.blinkIntervalSec : 4),
+    blinkSpeed: clampBlinkSpeed(p.blinkSpeed !== undefined ? p.blinkSpeed : 1.0),
+    heterochromia: !!p.heterochromia,
+    eyeColorRight: validHex6(p.eyeColorRight, '#6ee7d2'),
+    pupilColorRight: validHex6(p.pupilColorRight, '#050609'),
+    eyeSize: clampEyeSize(p.eyeSize !== undefined ? p.eyeSize : 1.0),
+    eyeGap: clampEyeGap(p.eyeGap !== undefined ? p.eyeGap : 1.0),
+    pupilScale: clampPupilScale(p.pupilScale !== undefined ? p.pupilScale : 1.0),
+    moodIntervalSec: clampInt(p.moodIntervalSec, 1, 30, 5),
+    moodRandom: !!p.moodRandom,
+    lookIntervalSec: clampInt(p.lookIntervalSec, 1, 30, 2),
+    lookRandom: !!p.lookRandom
+  };
+}
+function loadStylePresets() {
+  let raw = null;
+  try { raw = localStorage.getItem(STYLE_PRESETS_KEY); } catch {}
+  if (raw === null) return DEFAULT_STYLE_PRESETS.map((p, i) => normalizeStylePreset(p, i));
+  try {
+    const arr = JSON.parse(raw);
+    if (!Array.isArray(arr)) return [];
+    return arr.map((p, i) => normalizeStylePreset(p, i)).filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+let stylePresets = loadStylePresets();
+let activeStylePresetId = '';
+try { activeStylePresetId = localStorage.getItem(ACTIVE_STYLE_PRESET_KEY) || ''; } catch {}
+let editingPresetId = null;
+
+function saveStylePresets(broadcast = true) {
+  try {
+    localStorage.setItem(STYLE_PRESETS_KEY, JSON.stringify(stylePresets));
+    localStorage.setItem(ACTIVE_STYLE_PRESET_KEY, activeStylePresetId || '');
+  } catch {}
+  if (broadcast) postToSim({ type: 'pip-style-presets', stylePresets, activeStylePreset: activeStylePresetId });
+}
+const presetLabelById = (list, id, fb) => (list.find(x => x[0] === id) || [id, fb])[1];
+function applyStylePreset(p, broadcast = true) {
+  const norm = normalizeStylePreset(p);
+  if (!norm) return;
+  activeStylePresetId = norm.id;
+  applyToycode('none', false);
+  applyEyeHighlight(norm.eyeHighlight, false);
+  applyBlinkInterval(norm.blinkIntervalSec, false);
+  applyBlinkSpeed(norm.blinkSpeed, false);
+  applyHeterochromia(norm.heterochromia, false);
+  applyEyeColorRight(norm.eyeColorRight, false);
+  applyPupilColorRight(norm.pupilColorRight, false);
+  applyEyeSize(norm.eyeSize, false);
+  applyEyeGap(norm.eyeGap, false);
+  applyPupilScale(norm.pupilScale, false);
+  applyEyeStyle(norm.eyeShape, norm.eyeColor, norm.pupilColor, false, norm.eyeGlow, norm.pupilStyle, norm.autoPupilStyle, norm.emotionPupils);
+  applyPupilRandom(norm.pupilRandom, false);
+  applyPupilInterval(norm.pupilIntervalSec, false);
+  applyMoodRandom(norm.moodRandom, false);
+  applyMoodInterval(norm.moodIntervalSec, false);
+  applyLookRandom(norm.lookRandom, false);
+  applyLookInterval(norm.lookIntervalSec, false);
+  if ($('theme')) $('theme').value = String(norm.theme);
+  try { localStorage.setItem('keypet.theme', String(norm.theme)); } catch {}
+  send('theme ' + norm.theme);
+  applyUiColor(norm.uiColor, false);
+  saveStylePresets(broadcast);
+  renderStylePresets();
+  if (broadcast) {
+    postToSim({ type: 'pip-toycode', toycode: 'none' });
+    postToSim({ type: 'pip-eyes', shape: norm.eyeShape, color: norm.eyeColor, pupilColor: norm.pupilColor, pupilStyle: norm.pupilStyle, autoPupilStyle: norm.autoPupilStyle, emotionPupils: norm.emotionPupils, glow: norm.eyeGlow, highlight: norm.eyeHighlight, eyeHighlight: norm.eyeHighlight, blinkIntervalSec: norm.blinkIntervalSec, blinkSpeed: norm.blinkSpeed, heterochromia: norm.heterochromia, eyeColorRight: norm.eyeColorRight, pupilColorRight: norm.pupilColorRight, eyeSize: norm.eyeSize, eyeGap: norm.eyeGap, pupilScale: norm.pupilScale, clearToycode: true });
+    postToSim({ type: 'pip-pupil-random', random: norm.pupilRandom });
+    postToSim({ type: 'pip-pupil-interval', seconds: norm.pupilIntervalSec });
+    postToSim({ type: 'pip-mood-random', random: norm.moodRandom });
+    postToSim({ type: 'pip-mood-interval', seconds: norm.moodIntervalSec });
+    postToSim({ type: 'pip-look-random', random: norm.lookRandom });
+    postToSim({ type: 'pip-look-interval', seconds: norm.lookIntervalSec });
+    postToSim({ type: 'pip-os-settings', theme: norm.theme, uiColor: norm.uiColor });
+  }
+}
+function nextRandomPresetName() {
+  let maxN = 0;
+  for (const p of stylePresets) {
+    const m = /^Рандом #(\d+)$/i.exec(p.name || '');
+    if (m) maxN = Math.max(maxN, Number(m[1]) || 0);
+  }
+  return `Рандом #${maxN + 1}`;
+}
+function pickRandomFrom(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+function randInt(min, max) { return min + Math.floor(Math.random() * (max - min + 1)); }
+function createRandomStylePreset() {
+  const eyeCol = pickRandomFrom(PRESET_EYE_POOL);
+  const eyeL = hexLum(eyeCol);
+  const contrasting = PRESET_PUPIL_POOL.filter(c => Math.abs(hexLum(c) - eyeL) >= 75);
+  const pupCol = pickRandomFrom(contrasting.length ? contrasting : ['#050609', '#ffffff']);
+  const np = normalizeStylePreset({
+    id: `p_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    name: nextRandomPresetName(),
+    eyeShape: pickRandomFrom(PRESET_EYE_SHAPES)[0],
+    eyeColor: eyeCol,
+    pupilStyle: pickRandomFrom(PRESET_PUPIL_STYLES)[0],
+    pupilColor: pupCol,
+    theme: pickRandomFrom(PRESET_THEMES)[0],
+    uiColor: pickRandomFrom(PRESET_UI_POOL),
+    emotionPupils: Math.random() < 0.35,
+    autoPupilStyle: Math.random() < 0.35,
+    pupilIntervalSec: randInt(2, 20),
+    pupilRandom: Math.random() < 0.25,
+    eyeGlow: Math.random() < 0.65,
+    eyeHighlight: pickRandomFrom(EYE_HIGHLIGHTS)[0],
+    blinkIntervalSec: clampBlinkInterval(1.5 + Math.random() * 8),
+    blinkSpeed: clampBlinkSpeed(0.6 + Math.random() * 1.2),
+    heterochromia: Math.random() < 0.35,
+    eyeColorRight: pickRandomFrom(PRESET_EYE_POOL),
+    pupilColorRight: pickRandomFrom(contrasting.length ? contrasting : ['#050609', '#ffffff']),
+    eyeSize: clampEyeSize(0.85 + Math.random() * 0.35),
+    eyeGap: clampEyeGap(0.85 + Math.random() * 0.35),
+    pupilScale: clampPupilScale(0.75 + Math.random() * 0.55),
+    moodIntervalSec: randInt(2, 15),
+    moodRandom: Math.random() < 0.3,
+    lookIntervalSec: randInt(1, 10),
+    lookRandom: Math.random() < 0.3
+  });
+  stylePresets.unshift(np);
+  closePresetForm(false);
+  applyStylePreset(np, true);
+}
+let presetDraftBackup = null;
+let presetDraftFlags = { pupilRandom: false, moodRandom: false, lookRandom: false };
+function syncPresetExtraUi() {
+  if ($('presetPupilInterval')) {
+    $('presetPupilInterval').disabled = presetDraftFlags.pupilRandom;
+    $('presetPupilIntervalOut').textContent = presetDraftFlags.pupilRandom ? 'рандом' : ($('presetPupilInterval').value + ' с');
+    $('presetPupilRandomBtn').classList.toggle('on', presetDraftFlags.pupilRandom);
+  }
+  if ($('presetMoodInterval')) {
+    $('presetMoodInterval').disabled = presetDraftFlags.moodRandom;
+    $('presetMoodIntervalOut').textContent = presetDraftFlags.moodRandom ? 'рандом' : ($('presetMoodInterval').value + ' с');
+    $('presetMoodRandomBtn').classList.toggle('on', presetDraftFlags.moodRandom);
+  }
+  if ($('presetLookInterval')) {
+    $('presetLookInterval').disabled = presetDraftFlags.lookRandom;
+    $('presetLookIntervalOut').textContent = presetDraftFlags.lookRandom ? 'рандом' : ($('presetLookInterval').value + ' с');
+    $('presetLookRandomBtn').classList.toggle('on', presetDraftFlags.lookRandom);
+  }
+  if ($('presetBlinkInterval') && $('presetBlinkIntervalOut')) {
+    $('presetBlinkIntervalOut').textContent = `${clampBlinkInterval($('presetBlinkInterval').value)} с`;
+  }
+  if ($('presetBlinkSpeed') && $('presetBlinkSpeedOut')) {
+    $('presetBlinkSpeedOut').textContent = `${clampBlinkSpeed($('presetBlinkSpeed').value).toFixed(1)}x`;
+  }
+  if ($('presetHeteroColors')) {
+    $('presetHeteroColors').style.display = ($('presetHeteroToggle') && $('presetHeteroToggle').checked) ? '' : 'none';
+  }
+  if ($('presetEyeSize') && $('presetEyeSizeOut')) {
+    $('presetEyeSizeOut').textContent = `${Math.round(clampEyeSize($('presetEyeSize').value) * 100)}%`;
+  }
+  if ($('presetEyeGap') && $('presetEyeGapOut')) {
+    $('presetEyeGapOut').textContent = `${Math.round(clampEyeGap($('presetEyeGap').value) * 100)}%`;
+  }
+  if ($('presetPupilScale') && $('presetPupilScaleOut')) {
+    $('presetPupilScaleOut').textContent = `${Math.round(clampPupilScale($('presetPupilScale').value) * 100)}%`;
+  }
+}
+function applyLiveDraftState(d) {
+  const sh = normalizeEyeShape(d.eyeShape);
+  const ec = validHex6(d.eyeColor, '#ffffff');
+  const ps = normalizePupilStyle(d.pupilStyle);
+  const pc = validHex6(d.pupilColor, '#050609');
+  const th = [1, 3, 4].includes(Number(d.theme)) ? Number(d.theme) : 1;
+  const ui = validHex6(d.uiColor, '#ff5a1f');
+  const tc = d.toycode !== undefined ? d.toycode : 'none';
+  const ap = !!d.autoPupilStyle;
+  const ep = !!d.emotionPupils;
+  const gl = d.eyeGlow !== undefined ? !!d.eyeGlow : true;
+  const hl = d.eyeHighlight !== undefined ? normalizeEyeHighlight(d.eyeHighlight) : curEyeHighlight;
+  const bi = d.blinkIntervalSec !== undefined ? clampBlinkInterval(d.blinkIntervalSec) : curBlinkIntervalSec;
+  const bs = d.blinkSpeed !== undefined ? clampBlinkSpeed(d.blinkSpeed) : curBlinkSpeed;
+  const ht = d.heterochromia !== undefined ? !!d.heterochromia : curHeterochromia;
+  const ecr = d.eyeColorRight !== undefined ? validHex6(d.eyeColorRight, '#6ee7d2') : curEyeColorRight;
+  const pcr = d.pupilColorRight !== undefined ? validHex6(d.pupilColorRight, '#050609') : curPupilColorRight;
+  const esz = d.eyeSize !== undefined ? clampEyeSize(d.eyeSize) : curEyeSize;
+  const egp = d.eyeGap !== undefined ? clampEyeGap(d.eyeGap) : curEyeGap;
+  const psc = d.pupilScale !== undefined ? clampPupilScale(d.pupilScale) : curPupilScale;
+  const pi = clampInt(d.pupilIntervalSec, 1, 30, curPupilIntervalSec);
+  const pr = !!d.pupilRandom;
+  const mi = clampInt(d.moodIntervalSec, 1, 30, curMoodIntervalSec);
+  const mr = !!d.moodRandom;
+  const li = clampInt(d.lookIntervalSec, 1, 30, curLookIntervalSec);
+  const lr = !!d.lookRandom;
+  applyToycode(tc, false);
+  applyEyeHighlight(hl, false);
+  applyBlinkInterval(bi, false);
+  applyBlinkSpeed(bs, false);
+  applyHeterochromia(ht, false);
+  applyEyeColorRight(ecr, false);
+  applyPupilColorRight(pcr, false);
+  applyEyeSize(esz, false);
+  applyEyeGap(egp, false);
+  applyPupilScale(psc, false);
+  applyEyeStyle(sh, ec, pc, false, gl, ps, ap, ep);
+  applyPupilRandom(pr, false);
+  applyPupilInterval(pi, false);
+  applyMoodRandom(mr, false);
+  applyMoodInterval(mi, false);
+  applyLookRandom(lr, false);
+  applyLookInterval(li, false);
+  if ($('theme')) $('theme').value = String(th);
+  try { localStorage.setItem('keypet.theme', String(th)); } catch {}
+  send('theme ' + th);
+  applyUiColor(ui, false);
+  postToSim({ type: 'pip-toycode', toycode: tc });
+  postToSim({ type: 'pip-eyes', shape: sh, color: ec, pupilColor: pc, pupilStyle: ps, autoPupilStyle: ap, emotionPupils: ep, glow: gl, highlight: hl, eyeHighlight: hl, blinkIntervalSec: bi, blinkSpeed: bs, heterochromia: ht, eyeColorRight: ecr, pupilColorRight: pcr, eyeSize: esz, eyeGap: egp, pupilScale: psc, clearToycode: tc === 'none' });
+  postToSim({ type: 'pip-pupil-random', random: pr });
+  postToSim({ type: 'pip-pupil-interval', seconds: pi });
+  postToSim({ type: 'pip-mood-random', random: mr });
+  postToSim({ type: 'pip-mood-interval', seconds: mi });
+  postToSim({ type: 'pip-look-random', random: lr });
+  postToSim({ type: 'pip-look-interval', seconds: li });
+  postToSim({ type: 'pip-os-settings', theme: th, uiColor: ui });
+}
+function readPresetFormDraft() {
+  return normalizeStylePreset({
+    id: editingPresetId || `p_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    name: $('presetNameInput').value.trim() || `Пресет ${stylePresets.length + 1}`,
+    eyeShape: $('presetEyeShape').value,
+    eyeColor: $('presetEyeColor').value,
+    pupilStyle: $('presetPupilStyle').value,
+    pupilColor: $('presetPupilColor').value,
+    theme: Number($('presetTheme').value),
+    uiColor: $('presetUiColor').value,
+    emotionPupils: !!$('presetEmotionPupils')?.checked,
+    autoPupilStyle: !!$('presetAutoPupil')?.checked,
+    eyeGlow: !!$('presetEyeGlow')?.checked,
+    eyeHighlight: $('presetEyeHighlight') ? $('presetEyeHighlight').value : 'none',
+    blinkIntervalSec: $('presetBlinkInterval') ? Number($('presetBlinkInterval').value) : 4,
+    blinkSpeed: $('presetBlinkSpeed') ? Number($('presetBlinkSpeed').value) : 1.0,
+    heterochromia: !!$('presetHeteroToggle')?.checked,
+    eyeColorRight: $('presetEyeColorRight') ? $('presetEyeColorRight').value : '#6ee7d2',
+    pupilColorRight: $('presetPupilColorRight') ? $('presetPupilColorRight').value : '#050609',
+    eyeSize: $('presetEyeSize') ? Number($('presetEyeSize').value) : 1.0,
+    eyeGap: $('presetEyeGap') ? Number($('presetEyeGap').value) : 1.0,
+    pupilScale: $('presetPupilScale') ? Number($('presetPupilScale').value) : 1.0,
+    pupilIntervalSec: Number($('presetPupilInterval')?.value),
+    pupilRandom: presetDraftFlags.pupilRandom,
+    moodIntervalSec: Number($('presetMoodInterval')?.value),
+    moodRandom: presetDraftFlags.moodRandom,
+    lookIntervalSec: Number($('presetLookInterval')?.value),
+    lookRandom: presetDraftFlags.lookRandom
+  });
+}
+function previewPresetDraft() {
+  if (!$('presetForm') || !$('presetForm').classList.contains('open')) return;
+  syncPresetHexLabels();
+  syncPresetExtraUi();
+  applyLiveDraftState({ ...readPresetFormDraft(), toycode: 'none' });
+}
+function syncPresetHexLabels() {
+  if ($('presetEyeColorHex') && $('presetEyeColor')) $('presetEyeColorHex').textContent = $('presetEyeColor').value.toLowerCase();
+  if ($('presetPupilColorHex') && $('presetPupilColor')) $('presetPupilColorHex').textContent = $('presetPupilColor').value.toLowerCase();
+  if ($('presetEyeColorRightHex') && $('presetEyeColorRight')) $('presetEyeColorRightHex').textContent = $('presetEyeColorRight').value.toLowerCase();
+  if ($('presetPupilColorRightHex') && $('presetPupilColorRight')) $('presetPupilColorRightHex').textContent = $('presetPupilColorRight').value.toLowerCase();
+  if ($('presetUiColorHex') && $('presetUiColor')) $('presetUiColorHex').textContent = $('presetUiColor').value.toLowerCase();
+}
+['presetEyeColor', 'presetPupilColor', 'presetEyeColorRight', 'presetPupilColorRight', 'presetUiColor', 'presetPupilInterval', 'presetMoodInterval', 'presetLookInterval', 'presetBlinkInterval', 'presetBlinkSpeed', 'presetEyeSize', 'presetEyeGap', 'presetPupilScale'].forEach(id => {
+  if ($(id)) $(id).oninput = previewPresetDraft;
+});
+['presetEyeShape', 'presetPupilStyle', 'presetTheme', 'presetEmotionPupils', 'presetAutoPupil', 'presetEyeGlow', 'presetEyeHighlight', 'presetHeteroToggle'].forEach(id => {
+  if ($(id)) $(id).onchange = previewPresetDraft;
+});
+if ($('presetPupilRandomBtn')) $('presetPupilRandomBtn').onclick = () => { presetDraftFlags.pupilRandom = !presetDraftFlags.pupilRandom; previewPresetDraft(); };
+if ($('presetMoodRandomBtn')) $('presetMoodRandomBtn').onclick = () => { presetDraftFlags.moodRandom = !presetDraftFlags.moodRandom; previewPresetDraft(); };
+if ($('presetLookRandomBtn')) $('presetLookRandomBtn').onclick = () => { presetDraftFlags.lookRandom = !presetDraftFlags.lookRandom; previewPresetDraft(); };
+function openPresetForm(preset = null) {
+  if (!$('presetForm')) return;
+  const tv = Number($('theme')?.value);
+  if (!presetDraftBackup) {
+    presetDraftBackup = {
+      eyeShape: curEyeShape,
+      eyeColor: curEyeColor,
+      pupilStyle: curPupilStyle,
+      pupilColor: curPupilColor,
+      toycode: typeof curToycode !== 'undefined' ? curToycode : 'none',
+      autoPupilStyle: curAutoPupilStyle,
+      emotionPupils: curEmotionPupils,
+      eyeGlow: curEyeGlow,
+      eyeHighlight: curEyeHighlight,
+      blinkIntervalSec: curBlinkIntervalSec,
+      blinkSpeed: curBlinkSpeed,
+      heterochromia: curHeterochromia,
+      eyeColorRight: curEyeColorRight,
+      pupilColorRight: curPupilColorRight,
+      eyeSize: curEyeSize,
+      eyeGap: curEyeGap,
+      pupilScale: curPupilScale,
+      pupilIntervalSec: curPupilIntervalSec,
+      pupilRandom: curPupilRandom,
+      moodIntervalSec: curMoodIntervalSec,
+      moodRandom: curMoodRandom,
+      lookIntervalSec: curLookIntervalSec,
+      lookRandom: curLookRandom,
+      theme: [1, 3, 4].includes(tv) ? tv : 1,
+      uiColor: curUiColor
+    };
+  }
+  editingPresetId = preset ? preset.id : null;
+  const src = preset ? normalizeStylePreset(preset) : {
+    name: '',
+    eyeShape: curEyeShape,
+    eyeColor: validHex6(curEyeColor, '#ffffff'),
+    pupilStyle: curPupilStyle,
+    pupilColor: validHex6(curPupilColor, '#050609'),
+    theme: [1, 3, 4].includes(tv) ? tv : 1,
+    uiColor: validHex6(curUiColor, '#ff5a1f'),
+    emotionPupils: curEmotionPupils,
+    autoPupilStyle: curAutoPupilStyle,
+    eyeGlow: curEyeGlow,
+    eyeHighlight: curEyeHighlight,
+    blinkIntervalSec: curBlinkIntervalSec,
+    blinkSpeed: curBlinkSpeed,
+    heterochromia: curHeterochromia,
+    eyeColorRight: validHex6(curEyeColorRight, '#6ee7d2'),
+    pupilColorRight: validHex6(curPupilColorRight, '#050609'),
+    eyeSize: curEyeSize,
+    eyeGap: curEyeGap,
+    pupilScale: curPupilScale,
+    pupilIntervalSec: curPupilIntervalSec,
+    pupilRandom: curPupilRandom,
+    moodIntervalSec: curMoodIntervalSec,
+    moodRandom: curMoodRandom,
+    lookIntervalSec: curLookIntervalSec,
+    lookRandom: curLookRandom
+  };
+  $('presetNameInput').value = src.name || '';
+  $('presetEyeShape').value = normalizeEyeShape(src.eyeShape);
+  $('presetPupilStyle').value = normalizePupilStyle(src.pupilStyle);
+  $('presetTheme').value = String([1, 3, 4].includes(Number(src.theme)) ? Number(src.theme) : 1);
+  $('presetEyeColor').value = validHex6(src.eyeColor, '#ffffff');
+  $('presetPupilColor').value = validHex6(src.pupilColor, '#050609');
+  $('presetUiColor').value = validHex6(src.uiColor, '#ff5a1f');
+  if ($('presetEmotionPupils')) $('presetEmotionPupils').checked = !!src.emotionPupils;
+  if ($('presetAutoPupil')) $('presetAutoPupil').checked = !!src.autoPupilStyle;
+  if ($('presetEyeGlow')) $('presetEyeGlow').checked = src.eyeGlow !== undefined ? !!src.eyeGlow : true;
+  if ($('presetEyeHighlight')) $('presetEyeHighlight').value = normalizeEyeHighlight(src.eyeHighlight);
+  if ($('presetBlinkInterval')) $('presetBlinkInterval').value = String(clampBlinkInterval(src.blinkIntervalSec));
+  if ($('presetBlinkSpeed')) $('presetBlinkSpeed').value = String(clampBlinkSpeed(src.blinkSpeed));
+  if ($('presetHeteroToggle')) $('presetHeteroToggle').checked = !!src.heterochromia;
+  if ($('presetEyeColorRight')) $('presetEyeColorRight').value = validHex6(src.eyeColorRight, '#6ee7d2');
+  if ($('presetPupilColorRight')) $('presetPupilColorRight').value = validHex6(src.pupilColorRight, '#050609');
+  if ($('presetEyeSize')) $('presetEyeSize').value = String(clampEyeSize(src.eyeSize));
+  if ($('presetEyeGap')) $('presetEyeGap').value = String(clampEyeGap(src.eyeGap));
+  if ($('presetPupilScale')) $('presetPupilScale').value = String(clampPupilScale(src.pupilScale));
+  presetDraftFlags = { pupilRandom: !!src.pupilRandom, moodRandom: !!src.moodRandom, lookRandom: !!src.lookRandom };
+  if ($('presetPupilInterval')) $('presetPupilInterval').value = String(clampInt(src.pupilIntervalSec, 1, 30, 8));
+  if ($('presetMoodInterval')) $('presetMoodInterval').value = String(clampInt(src.moodIntervalSec, 1, 30, 5));
+  if ($('presetLookInterval')) $('presetLookInterval').value = String(clampInt(src.lookIntervalSec, 1, 30, 2));
+  syncPresetHexLabels();
+  syncPresetExtraUi();
+  $('presetForm').classList.add('open');
+  if (preset) previewPresetDraft();
+  $('presetNameInput').focus();
+}
+function closePresetForm(revert = false) {
+  const backup = presetDraftBackup;
+  presetDraftBackup = null;
+  editingPresetId = null;
+  if ($('presetForm')) $('presetForm').classList.remove('open');
+  if (revert && backup) applyLiveDraftState(backup);
+}
+function escapePresetHtml(s) {
+  return String(s || '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+function syncDayNightPickersUi() {
+  if ($('dayNightAutoToggle')) $('dayNightAutoToggle').checked = curDayNightAuto;
+  const optsHtml = stylePresets.map(p => `<option value="${escapePresetHtml(p.id)}">${escapePresetHtml(p.name)}</option>`).join('');
+  if ($('dayPresetSelect')) {
+    $('dayPresetSelect').innerHTML = optsHtml;
+    if (!stylePresets.some(p => p.id === curDayPresetId)) curDayPresetId = stylePresets[0] ? stylePresets[0].id : '';
+    $('dayPresetSelect').value = curDayPresetId;
+    $('dayPresetSelect').disabled = !stylePresets.length;
+  }
+  if ($('nightPresetSelect')) {
+    $('nightPresetSelect').innerHTML = optsHtml;
+    if (!stylePresets.some(p => p.id === curNightPresetId)) curNightPresetId = stylePresets.length > 1 ? stylePresets[stylePresets.length - 1].id : (stylePresets[0] ? stylePresets[0].id : '');
+    $('nightPresetSelect').value = curNightPresetId;
+    $('nightPresetSelect').disabled = !stylePresets.length;
+  }
+}
+function getDayNightPeriodNow() {
+  try {
+    const shift = Number(curClockCfg && curClockCfg.timeShiftMs) || 0;
+    const d = new Date(Date.now() + shift);
+    const tz = (curClockCfg && curClockCfg.tz && curClockCfg.tz !== 'local') ? curClockCfg.tz : undefined;
+    const parts = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hour12: false, timeZone: tz }).formatToParts(d);
+    const hp = parts.find(x => x.type === 'hour');
+    const h = hp ? (parseInt(hp.value, 10) % 24) : d.getHours();
+    return (h >= 7 && h < 21) ? 'day' : 'night';
+  } catch {
+    const h = new Date().getHours();
+    return (h >= 7 && h < 21) ? 'day' : 'night';
+  }
+}
+let _lastAutoDayNightPeriod = '';
+function checkDayNightAutoPreset(force = false) {
+  if (!curDayNightAuto || !stylePresets.length) return;
+  const period = getDayNightPeriodNow();
+  if (!force && period === _lastAutoDayNightPeriod) return;
+  _lastAutoDayNightPeriod = period;
+  const targetId = period === 'day' ? curDayPresetId : curNightPresetId;
+  const target = stylePresets.find(p => p.id === targetId);
+  if (target && target.id !== activeStylePresetId) applyStylePreset(target, true);
+}
+if ($('dayNightAutoToggle')) {
+  $('dayNightAutoToggle').onchange = e => {
+    curDayNightAuto = !!e.target.checked;
+    localStorage.setItem('keypet.dayNightAuto', curDayNightAuto ? '1' : '0');
+    if (curDayNightAuto) checkDayNightAutoPreset(true);
+    postToSim({ type: 'pip-eyes', dayNightAuto: curDayNightAuto, dayPresetId: curDayPresetId, nightPresetId: curNightPresetId });
+  };
+}
+if ($('dayPresetSelect')) {
+  $('dayPresetSelect').onchange = e => {
+    curDayPresetId = e.target.value;
+    localStorage.setItem('keypet.dayPresetId', curDayPresetId);
+    if (curDayNightAuto && getDayNightPeriodNow() === 'day') checkDayNightAutoPreset(true);
+    postToSim({ type: 'pip-eyes', dayPresetId: curDayPresetId });
+  };
+}
+if ($('nightPresetSelect')) {
+  $('nightPresetSelect').onchange = e => {
+    curNightPresetId = e.target.value;
+    localStorage.setItem('keypet.nightPresetId', curNightPresetId);
+    if (curDayNightAuto && getDayNightPeriodNow() === 'night') checkDayNightAutoPreset(true);
+    postToSim({ type: 'pip-eyes', nightPresetId: curNightPresetId });
+  };
+}
+setInterval(() => checkDayNightAutoPreset(false), 15000);
+function renderStylePresets() {
+  const listEl = $('presetList');
+  if (!listEl) return;
+  listEl.innerHTML = '';
+  if (!stylePresets.length) {
+    const empty = document.createElement('div');
+    empty.className = 'style-preset-empty';
+    empty.textContent = 'Пресетов пока нет — нажмите «+ Создать пресет» или «🎲 Рандом».';
+    listEl.append(empty);
+    syncDayNightPickersUi();
+    return;
+  }
+  stylePresets.forEach(p => {
+    const card = document.createElement('div');
+    card.className = 'style-preset-card' + (p.id === activeStylePresetId ? ' on' : '');
+    const applyBtn = document.createElement('button');
+    applyBtn.type = 'button';
+    applyBtn.className = 'style-preset-apply';
+    const sw = document.createElement('span');
+    sw.className = 'style-preset-swatch';
+    sw.style.background = p.eyeColor;
+    sw.style.setProperty('--p-ui', p.uiColor);
+    const pup = document.createElement('i');
+    pup.style.background = p.pupilColor;
+    sw.append(pup);
+    const info = document.createElement('span');
+    info.className = 'style-preset-info';
+    const nm = document.createElement('b');
+    nm.textContent = p.name;
+    const meta = document.createElement('small');
+    const pGlow = p.eyeGlow ? ' · Неон' : '';
+    const pHl = p.eyeHighlight && p.eyeHighlight !== 'none' ? ` · Блик: ${presetLabelById(EYE_HIGHLIGHTS, p.eyeHighlight, 'Выкл')}` : '';
+    const pHet = p.heterochromia ? ' · Гетерохромия' : '';
+    meta.textContent = `${presetLabelById(PRESET_EYE_SHAPES, p.eyeShape, 'Обычные')} · ${presetLabelById(PRESET_PUPIL_STYLES, p.pupilStyle, 'Обычные')} · ${presetLabelById(PRESET_THEMES, p.theme, 'Приборка')}${pGlow}${pHl}${pHet}`;
+    info.append(nm, meta);
+    applyBtn.append(sw, info);
+    applyBtn.onclick = () => applyStylePreset(p, true);
+
+    const btns = document.createElement('div');
+    btns.className = 'style-preset-btns';
+    const editBtn = document.createElement('button');
+    editBtn.type = 'button';
+    editBtn.title = 'Редактировать пресет';
+    editBtn.textContent = '✎';
+    editBtn.onclick = () => openPresetForm(p);
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'del';
+    delBtn.title = 'Удалить пресет';
+    delBtn.textContent = '×';
+    delBtn.onclick = () => {
+      stylePresets = stylePresets.filter(x => x.id !== p.id);
+      if (activeStylePresetId === p.id) activeStylePresetId = '';
+      if (editingPresetId === p.id) closePresetForm(true);
+      saveStylePresets(true);
+      renderStylePresets();
+    };
+    btns.append(editBtn, delBtn);
+    card.append(applyBtn, btns);
+    listEl.append(card);
+  });
+  syncDayNightPickersUi();
+}
+if ($('presetNewBtn')) $('presetNewBtn').onclick = () => openPresetForm(null);
+if ($('presetRandomBtn')) $('presetRandomBtn').onclick = createRandomStylePreset;
+if ($('presetCancelBtn')) $('presetCancelBtn').onclick = () => closePresetForm(true);
+if ($('presetSaveBtn')) {
+  $('presetSaveBtn').onclick = () => {
+    const data = readPresetFormDraft();
+    if (editingPresetId) {
+      const idx = stylePresets.findIndex(x => x.id === editingPresetId);
+      if (idx >= 0) stylePresets[idx] = data;
+      else stylePresets.unshift(data);
+    } else {
+      stylePresets.unshift(data);
+    }
+    closePresetForm(false);
+    applyStylePreset(data, true);
+  };
+}
+renderStylePresets();
+
 addEventListener('message', e => {
   const d = e.data;
   if (!d || typeof d !== 'object') return;
   if (d.type === 'pip-sim-sync') {
+    if (d.eyeHighlight !== undefined || d.highlight !== undefined) applyEyeHighlight(d.eyeHighlight !== undefined ? d.eyeHighlight : d.highlight, false);
+    if (d.blinkIntervalSec != null) applyBlinkInterval(d.blinkIntervalSec, false);
+    if (d.blinkSpeed != null) applyBlinkSpeed(d.blinkSpeed, false);
+    if (d.nightSquint !== undefined) applyNightSquint(d.nightSquint, false);
+    if (d.lowBatReact !== undefined) applyLowBatReact(d.lowBatReact, false);
+    if (d.heterochromia !== undefined) applyHeterochromia(d.heterochromia, false);
+    if (d.eyeColorRight !== undefined) applyEyeColorRight(d.eyeColorRight, false);
+    if (d.pupilColorRight !== undefined) applyPupilColorRight(d.pupilColorRight, false);
+    if (d.eyeSize !== undefined) applyEyeSize(d.eyeSize, false);
+    if (d.eyeGap !== undefined) applyEyeGap(d.eyeGap, false);
+    if (d.pupilScale !== undefined) applyPupilScale(d.pupilScale, false);
+    if (d.absGlitch !== undefined) applyAbsGlitch(d.absGlitch, false);
+    if (d.absMiniCount !== undefined) applyAbsMiniCount(d.absMiniCount, false);
+    if (d.absBlinkSpeed !== undefined) applyAbsBlinkSpeed(d.absBlinkSpeed, false);
+    if (d.wakeGreet !== undefined) applyWakeGreet(d.wakeGreet, false);
+    if (d.shakeReact !== undefined) applyShakeReact(d.shakeReact, false);
+    if (d.dayNightAuto !== undefined) { curDayNightAuto = !!d.dayNightAuto; localStorage.setItem('keypet.dayNightAuto', curDayNightAuto ? '1' : '0'); syncDayNightPickersUi(); }
+    if (d.dayPresetId !== undefined) { curDayPresetId = String(d.dayPresetId || ''); localStorage.setItem('keypet.dayPresetId', curDayPresetId); syncDayNightPickersUi(); }
+    if (d.nightPresetId !== undefined) { curNightPresetId = String(d.nightPresetId || ''); localStorage.setItem('keypet.nightPresetId', curNightPresetId); syncDayNightPickersUi(); }
     if (d.eyeShape || d.eyeColor || d.pupilColor || d.pupilStyle || d.autoPupilStyle !== undefined || d.emotionPupils !== undefined || d.eyeGlow !== undefined) {
       applyEyeStyle(
         d.eyeShape || curEyeShape,
@@ -7516,6 +8936,15 @@ addEventListener('message', e => {
       drawClockPreview();
     }
     handleIncomingOsSettings(d);
+    if (Array.isArray(d.stylePresets)) {
+      stylePresets = d.stylePresets.map((p, i) => normalizeStylePreset(p, i)).filter(Boolean);
+      try { localStorage.setItem(STYLE_PRESETS_KEY, JSON.stringify(stylePresets)); } catch {}
+    }
+    if (d.activeStylePreset !== undefined) {
+      activeStylePresetId = String(d.activeStylePreset || '');
+      try { localStorage.setItem(ACTIVE_STYLE_PRESET_KEY, activeStylePresetId); } catch {}
+    }
+    if (Array.isArray(d.stylePresets) || d.activeStylePreset !== undefined) renderStylePresets();
     if (d.mood != null && typeof handlePipMoodForEyes === 'function') handlePipMoodForEyes(d.mood);
   } else if (d.type === 'pip-sim-mood' && typeof handlePipMoodForEyes === 'function') {
     handlePipMoodForEyes(d.mood);
@@ -7531,6 +8960,25 @@ addEventListener('storage', e => {
   if (e.key === 'keypet.eyeColor' && e.newValue) applyEyeStyle(curEyeShape, e.newValue, curPupilColor, false, curEyeGlow, curPupilStyle, curAutoPupilStyle, curEmotionPupils);
   if (e.key === 'keypet.pupilColor' && e.newValue) applyEyeStyle(curEyeShape, curEyeColor, e.newValue, false, curEyeGlow, curPupilStyle, curAutoPupilStyle, curEmotionPupils);
   if (e.key === 'keypet.eyeGlow') applyEyeStyle(curEyeShape, curEyeColor, curPupilColor, false, e.newValue !== '0', curPupilStyle, curAutoPupilStyle, curEmotionPupils);
+  if (e.key === 'keypet.eyeHighlight' && e.newValue) applyEyeHighlight(e.newValue, false);
+  if (e.key === 'keypet.blinkIntervalSec' && e.newValue) applyBlinkInterval(e.newValue, false);
+  if (e.key === 'keypet.blinkSpeed' && e.newValue) applyBlinkSpeed(e.newValue, false);
+  if (e.key === 'keypet.nightSquint') applyNightSquint(e.newValue !== '0', false);
+  if (e.key === 'keypet.lowBatReact') applyLowBatReact(e.newValue !== '0', false);
+  if (e.key === 'keypet.heterochromia') applyHeterochromia(e.newValue === '1', false);
+  if (e.key === 'keypet.eyeColorRight' && e.newValue) applyEyeColorRight(e.newValue, false);
+  if (e.key === 'keypet.pupilColorRight' && e.newValue) applyPupilColorRight(e.newValue, false);
+  if (e.key === 'keypet.eyeSize' && e.newValue) applyEyeSize(e.newValue, false);
+  if (e.key === 'keypet.eyeGap' && e.newValue) applyEyeGap(e.newValue, false);
+  if (e.key === 'keypet.pupilScale' && e.newValue) applyPupilScale(e.newValue, false);
+  if (e.key === 'keypet.absGlitch') applyAbsGlitch(e.newValue !== '0', false);
+  if (e.key === 'keypet.absMiniCount' && e.newValue !== null) applyAbsMiniCount(e.newValue, false);
+  if (e.key === 'keypet.absBlinkSpeed' && e.newValue !== null) applyAbsBlinkSpeed(e.newValue, false);
+  if (e.key === 'keypet.wakeGreet') applyWakeGreet(e.newValue !== '0', false);
+  if (e.key === 'keypet.shakeReact') applyShakeReact(e.newValue !== '0', false);
+  if (e.key === 'keypet.dayNightAuto') { curDayNightAuto = e.newValue === '1'; syncDayNightPickersUi(); }
+  if (e.key === 'keypet.dayPresetId') { curDayPresetId = e.newValue || ''; syncDayNightPickersUi(); }
+  if (e.key === 'keypet.nightPresetId') { curNightPresetId = e.newValue || ''; syncDayNightPickersUi(); }
   if (e.key === 'keypet.toycode') applyToycode(e.newValue || 'none', false);
   if (e.key === 'keypet.toycodeMoods') applyToycodeMoods(e.newValue !== '0', false);
   if (e.key === 'keypet.toycodeBg') applyToycodeBg(e.newValue === 'black' ? 'black' : 'white', false);
@@ -7555,10 +9003,31 @@ addEventListener('storage', e => {
     applyLocalSettingsToUi();
     renderBoardInfoCard();
   }
+  if (e.key === STYLE_PRESETS_KEY || e.key === ACTIVE_STYLE_PRESET_KEY) {
+    stylePresets = loadStylePresets();
+    try { activeStylePresetId = localStorage.getItem(ACTIVE_STYLE_PRESET_KEY) || ''; } catch {}
+    renderStylePresets();
+  }
 });
 readBadgeLocal();
 applyLocalSettingsToUi();
 applyUiColor(curUiColor, false);
+applyEyeHighlight(curEyeHighlight, false);
+applyBlinkInterval(curBlinkIntervalSec, false);
+applyBlinkSpeed(curBlinkSpeed, false);
+applyNightSquint(curNightSquint, false);
+applyLowBatReact(curLowBatReact, false);
+applyHeterochromia(curHeterochromia, false);
+applyEyeColorRight(curEyeColorRight, false);
+applyPupilColorRight(curPupilColorRight, false);
+applyEyeSize(curEyeSize, false);
+applyEyeGap(curEyeGap, false);
+applyPupilScale(curPupilScale, false);
+applyAbsGlitch(curAbsGlitch, false);
+applyAbsMiniCount(curAbsMiniCount, false);
+applyAbsBlinkSpeed(curAbsBlinkSpeed, false);
+applyWakeGreet(curWakeGreet, false);
+applyShakeReact(curShakeReact, false);
 applyEyeStyle(curEyeShape, curEyeColor, curPupilColor, true, curEyeGlow, curPupilStyle, curAutoPupilStyle, curEmotionPupils);
 applyToycode(curToycode, false);
 applyToycodeMoods(curToycodeMoods, false);
@@ -7567,12 +9036,15 @@ applyMoodInterval(curMoodIntervalSec);
 applyLookInterval(curLookIntervalSec);
 applyHeadTurnInterval(curHeadTurnIntervalSec);
 applyClockCfg(curClockCfg);
+syncDayNightPickersUi();
+if (curDayNightAuto) checkDayNightAutoPreset(true);
 renderBoardInfoCard();
 
 /* ---------- tabs ---------- */
 $('simFrame').addEventListener('load', () => {
   applyUiColor(curUiColor, true);
   applyEyeStyle(curEyeShape, curEyeColor, curPupilColor, true, curEyeGlow, curPupilStyle, curAutoPupilStyle, curEmotionPupils);
+  postToSim({ type: 'pip-eyes', dayNightAuto: curDayNightAuto, dayPresetId: curDayPresetId, nightPresetId: curNightPresetId });
   applyToycodeMoods(curToycodeMoods, true);
   applyPupilInterval(curPupilIntervalSec);
   applyMoodInterval(curMoodIntervalSec);
@@ -8795,6 +10267,7 @@ if ($('mood')) {
       renderTileCap(dep, dep.capW || (el.getBoundingClientRect().width - 16), getActiveSeason());
     }
     burst = [];
+    if (typeof resetMiniSweeper === 'function') resetMiniSweeper(true);
     renderSeasonBars();
   }
 
@@ -8839,6 +10312,7 @@ if ($('mood')) {
     const count = s === 'winter' ? 58 : s === 'autumn' ? 38 : 42;
     falling = [];
     for (let i = 0; i < count; i++) falling.push(spawnFallingItem(s, true));
+    if (typeof resetMiniSweeper === 'function') resetMiniSweeper(clearOld);
   }
 
   function scanVisibleTiles(now) {
@@ -9067,6 +10541,420 @@ if ($('mood')) {
       nextBurst.push(bp);
     }
     burst = nextBurst;
+
+    // Mini n1x helper clearing snow (shovel) or leaves/petals (broom) on top of the sidebar .device card
+    updateAndDrawMiniSweeper(sCtx, dt, now, season);
+  }
+
+  // ---- Mini n1x seasonal cleaner (shovel in winter, broom for leaves/petals) ----
+  const miniN1x = {
+    state: 'idle', // 'idle' | 'enter' | 'work' | 'celebrate' | 'exit'
+    normX: -0.06,  // relative to device cap width [0..1]
+    dir: 1,
+    targetIdx: -1,
+    strokePhase: 0,
+    walkPhase: 0,
+    timer: 0,
+    idleWait: 1.5,
+    blinkTimer: 2.2,
+    blinkLeft: 0,
+    scoopSnow: 0,
+    alpha: 0,
+    particleCooldown: 0,
+  };
+
+  function resetMiniSweeper(hard = false) {
+    if (hard) {
+      miniN1x.state = 'idle';
+      miniN1x.normX = -0.06;
+      miniN1x.dir = 1;
+      miniN1x.targetIdx = -1;
+      miniN1x.timer = 0;
+      miniN1x.idleWait = 1.6;
+      miniN1x.scoopSnow = 0;
+      miniN1x.alpha = 0;
+    } else {
+      miniN1x.scoopSnow = 0;
+    }
+  }
+
+  function spawnSweeperBurst(bx, by, dir, season, dep, colIdx, count = 2) {
+    for (let k = 0; k < count; k++) {
+      if (burst.length >= 210) break;
+      const pal = dep && dep.palette && dep.palette[colIdx] ? dep.palette[colIdx] : null;
+      const col = season === 'winter'
+        ? '#f4f9ff'
+        : season === 'autumn'
+          ? (pal ? pal.autumn : AUTUMN_COLS[k % AUTUMN_COLS.length])
+          : (pal ? pal.sakura : SAKURA_COLS[k % SAKURA_COLS.length]);
+      burst.push({
+        x: bx + (Math.random() - 0.5) * 6,
+        y: by - Math.random() * 4,
+        vx: dir * (70 + Math.random() * 120) + (Math.random() - 0.5) * 35,
+        vy: -55 - Math.random() * (season === 'winter' ? 95 : 75),
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 11,
+        sz: season === 'winter' ? 2.2 + Math.random() * 2.4 : 4.8 + Math.random() * 3.6,
+        col,
+        life: 0.55 + Math.random() * 0.45,
+        age: 0,
+      });
+    }
+  }
+
+  function drawMiniN1xTool(ctx, season, dir, strokeAmt, scoopSnow) {
+    ctx.save();
+    // pivot at n1x's little side hand holding the handle
+    const isWinter = season === 'winter';
+    const swingAngle = isWinter
+      ? (0.35 - strokeAmt * 0.72) // shovel pushes forward & scoops up slightly
+      : (-0.55 + strokeAmt * 1.15); // broom sweeps briskly back and forth
+    ctx.translate(dir * 7.5, 2.5);
+    ctx.scale(dir, 1);
+    ctx.rotate(swingAngle);
+
+    // Little mitten holding the tool
+    ctx.fillStyle = '#2c2f38';
+    ctx.strokeStyle = '#555966';
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.arc(0, 0, 2.7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    if (isWinter) {
+      // Snow shovel (лопатка)
+      ctx.strokeStyle = '#c89b6e';
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-4, -9);
+      ctx.lineTo(10, 6);
+      ctx.stroke();
+
+      // D-handle grip on top
+      ctx.strokeStyle = '#ff5a1f';
+      ctx.lineWidth = 2.1;
+      ctx.beginPath();
+      ctx.moveTo(-6.2, -7.2);
+      ctx.lineTo(-2.2, -10.8);
+      ctx.stroke();
+
+      // Shovel blade
+      ctx.save();
+      ctx.translate(10.5, 6.5);
+      ctx.rotate(0.65);
+      ctx.fillStyle = '#ff5a1f';
+      ctx.strokeStyle = '#ffd0bf';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(-4.5, -2.5);
+      ctx.lineTo(4.5, -2.5);
+      ctx.lineTo(5.6, 5.2);
+      ctx.quadraticCurveTo(0, 7.2, -5.6, 5.2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Shiny metallic front scraping edge
+      ctx.fillStyle = '#dce6f2';
+      ctx.fillRect(-5.1, 4.1, 10.2, 1.8);
+      // Small scoop of snow on the blade when pushing
+      if (scoopSnow > 0.08) {
+        ctx.fillStyle = '#f6fbff';
+        ctx.beginPath();
+        ctx.ellipse(0, 1.8, 4.2 * Math.min(1, scoopSnow), 2.8 * Math.min(1, scoopSnow), 0, Math.PI, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    } else {
+      // Broom (веник)
+      ctx.strokeStyle = '#b98750';
+      ctx.lineWidth = 2.2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-3, -11);
+      ctx.lineTo(6.5, 4.5);
+      ctx.stroke();
+
+      // Handle tip cap
+      ctx.fillStyle = '#d6382e';
+      ctx.beginPath();
+      ctx.arc(-3.2, -11.3, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Flared straw bristles
+      ctx.save();
+      ctx.translate(6.5, 4.2);
+      ctx.rotate(-0.55);
+      const flex = Math.sin(strokeAmt * Math.PI) * 1.4;
+      ctx.fillStyle = '#e5bd5a';
+      ctx.strokeStyle = '#9c7121';
+      ctx.lineWidth = 0.7;
+      ctx.beginPath();
+      ctx.moveTo(-2.4, 0);
+      ctx.lineTo(2.4, 0);
+      ctx.lineTo(6.4 + flex, 9.2);
+      ctx.quadraticCurveTo(flex, 10.8, -5.8 + flex, 9.2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Bristle lines
+      ctx.strokeStyle = 'rgba(130, 88, 20, 0.55)';
+      ctx.lineWidth = 0.65;
+      for (const bx of [-2.2, 0, 2.2]) {
+        ctx.beginPath();
+        ctx.moveTo(bx * 0.65, 2.5);
+        ctx.lineTo(bx * 1.8 + flex * 0.7, 9.4);
+        ctx.stroke();
+      }
+      // Red binding strap
+      ctx.fillStyle = '#d6382e';
+      ctx.fillRect(-3.1, 1.2, 6.2, 2.3);
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  function updateAndDrawMiniSweeper(ctx, dt, now, season) {
+    if (season === 'off') return;
+    const deviceEl = document.querySelector('.device');
+    if (!deviceEl) return;
+    const r = deviceEl.getBoundingClientRect();
+    if (r.width < 110 || r.height < 60 || r.top < 14 || r.top > vh - 12 || r.right < 0 || r.left > vw) return;
+
+    const capW = r.width - 16;
+    const dep = tileDeposits.get(deviceEl);
+    if (!dep || !dep.heights.length) return;
+    const n = dep.heights.length;
+    const segW = capW / n;
+
+    // Measure current pile on .device
+    let totalH = 0, maxH = 0, tallestIdx = -1;
+    for (let i = 0; i < n; i++) {
+      const h = dep.heights[i];
+      totalH += h;
+      if (h > maxH) { maxH = h; tallestIdx = i; }
+    }
+    const triggerTotal = season === 'winter' ? 42 : 28;
+    const triggerMax = season === 'winter' ? 6.5 : 4.2;
+    const cleanDoneTotal = season === 'winter' ? 10 : 7;
+
+    // Blinking
+    miniN1x.blinkTimer -= dt;
+    if (miniN1x.blinkTimer <= 0) {
+      miniN1x.blinkLeft = 0.13;
+      miniN1x.blinkTimer = 2.4 + Math.random() * 2.8;
+    }
+    if (miniN1x.blinkLeft > 0) miniN1x.blinkLeft = Math.max(0, miniN1x.blinkLeft - dt);
+    miniN1x.particleCooldown = Math.max(0, miniN1x.particleCooldown - dt);
+
+    // State machine
+    if (miniN1x.state === 'idle') {
+      miniN1x.alpha = Math.max(0, miniN1x.alpha - dt * 3);
+      if (totalH > triggerTotal || maxH > triggerMax) {
+        miniN1x.idleWait -= dt;
+        if (miniN1x.idleWait <= 0) {
+          miniN1x.state = 'enter';
+          miniN1x.normX = -0.05;
+          miniN1x.dir = 1;
+          miniN1x.targetIdx = tallestIdx;
+          miniN1x.strokePhase = 0;
+          miniN1x.walkPhase = 0;
+        }
+      } else {
+        miniN1x.idleWait = 1.4;
+      }
+      if (miniN1x.alpha <= 0.01) return;
+    } else if (miniN1x.state === 'enter') {
+      miniN1x.alpha = Math.min(1, miniN1x.alpha + dt * 4);
+      miniN1x.normX += dt * 0.24;
+      miniN1x.walkPhase += dt * 11;
+      if (miniN1x.normX >= 0.12) {
+        miniN1x.state = 'work';
+        miniN1x.timer = 0;
+      }
+    } else if (miniN1x.state === 'work') {
+      miniN1x.alpha = Math.min(1, miniN1x.alpha + dt * 4);
+      if (totalH <= cleanDoneTotal) {
+        miniN1x.state = 'celebrate';
+        miniN1x.timer = 1.75;
+        miniN1x.scoopSnow = Math.max(0, miniN1x.scoopSnow - dt * 2);
+      } else {
+        // Choose nearest / tallest remaining drift spot
+        let bestIdx = tallestIdx;
+        let bestScore = -1;
+        const curIdx = miniN1x.normX * n;
+        for (let i = 0; i < n; i++) {
+          if (dep.heights[i] < 1.1) continue;
+          const distFrac = Math.abs(i - curIdx) / n;
+          const score = dep.heights[i] * (1.2 - distFrac * 0.65);
+          if (score > bestScore) { bestScore = score; bestIdx = i; }
+        }
+        const targetNorm = bestIdx >= 0 ? Math.max(0.06, Math.min(0.94, (bestIdx + 0.5) / n)) : 0.5;
+        const dx = targetNorm - miniN1x.normX;
+        const dist = Math.abs(dx);
+        if (dist > 0.03) {
+          miniN1x.dir = dx >= 0 ? 1 : -1;
+          const step = Math.min(dist, dt * 0.22);
+          miniN1x.normX += Math.sign(dx) * step;
+          miniN1x.walkPhase += dt * 12;
+          miniN1x.strokePhase += dt * 4.5;
+        } else {
+          // Actively shoveling / sweeping here!
+          miniN1x.strokePhase += dt * (season === 'winter' ? 5.8 : 9.2);
+          miniN1x.walkPhase += dt * 3;
+          const sweepIdx = Math.max(0, Math.min(n - 1, Math.floor((miniN1x.normX + miniN1x.dir * 0.055) * n)));
+          const takeRate = (season === 'winter' ? 9.5 : 8.5) * dt;
+          let removed = 0;
+          for (let j = Math.max(0, sweepIdx - 2); j <= Math.min(n - 1, sweepIdx + 2); j++) {
+            const w = 1 - Math.abs(j - sweepIdx) * 0.28;
+            if (dep.heights[j] > 0.15) {
+              const t = Math.min(dep.heights[j], takeRate * w);
+              dep.heights[j] = Math.max(0, dep.heights[j] - t);
+              dep.dirty = true;
+              removed += t;
+            }
+          }
+          if (removed > 0) {
+            miniN1x.scoopSnow = Math.min(1, miniN1x.scoopSnow + removed * 0.45);
+            if (miniN1x.particleCooldown <= 0) {
+              const bx = r.left + 8 + (sweepIdx + 0.5) * segW;
+              const by = r.top - dep.heights[sweepIdx] * 0.5;
+              spawnSweeperBurst(bx, by, miniN1x.dir, season, dep, sweepIdx, season === 'winter' ? 2 : 1);
+              miniN1x.particleCooldown = season === 'winter' ? 0.12 : 0.14;
+            }
+          } else {
+            miniN1x.scoopSnow = Math.max(0, miniN1x.scoopSnow - dt * 1.8);
+          }
+        }
+      }
+    } else if (miniN1x.state === 'celebrate') {
+      miniN1x.timer -= dt;
+      miniN1x.scoopSnow = Math.max(0, miniN1x.scoopSnow - dt * 3);
+      miniN1x.walkPhase += dt * 9;
+      if (miniN1x.timer <= 0) {
+        miniN1x.state = 'exit';
+        miniN1x.dir = miniN1x.normX < 0.5 ? -1 : 1;
+      }
+    } else if (miniN1x.state === 'exit') {
+      miniN1x.normX += miniN1x.dir * dt * 0.30;
+      miniN1x.walkPhase += dt * 12;
+      if (miniN1x.normX < -0.07 || miniN1x.normX > 1.07) {
+        miniN1x.alpha = Math.max(0, miniN1x.alpha - dt * 4);
+        if (miniN1x.alpha <= 0.01) {
+          miniN1x.state = 'idle';
+          miniN1x.idleWait = 2.6;
+        }
+      }
+    }
+
+    // Compute world position on top edge of .device
+    const px = r.left + 8 + miniN1x.normX * capW;
+    const isWorking = miniN1x.state === 'work';
+    const isHappy = miniN1x.state === 'celebrate';
+    const hop = isHappy
+      ? Math.abs(Math.sin(miniN1x.walkPhase)) * 7.5
+      : Math.abs(Math.sin(miniN1x.walkPhase)) * (isWorking ? 1.8 : 2.6);
+    const strokeAmt = isWorking ? (Math.sin(miniN1x.strokePhase) * 0.5 + 0.5) : 0.15;
+    const bodyTilt = isWorking ? miniN1x.dir * (0.04 + strokeAmt * 0.11) : miniN1x.dir * Math.sin(miniN1x.walkPhase) * 0.06;
+    const rad = 11.5;
+    const py = r.top - rad + 2 - hop;
+
+    // Resolve live user eye colors (with heterochromia support)
+    const eyeColL = (typeof curEyeColor === 'string' && curEyeColor) ? curEyeColor : '#ffffff';
+    const pupColL = (typeof curPupilColor === 'string' && curPupilColor) ? curPupilColor : '#050609';
+    const hetOn = typeof curHeterochromia !== 'undefined' && !!curHeterochromia;
+    const eyeColR = hetOn && typeof curEyeColorRight === 'string' && curEyeColorRight ? curEyeColorRight : eyeColL;
+    const pupColR = hetOn && typeof curPupilColorRight === 'string' && curPupilColorRight ? curPupilColorRight : pupColL;
+
+    ctx.save();
+    ctx.globalAlpha = miniN1x.alpha;
+
+    // Subtle ground contact shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.34)';
+    ctx.beginPath();
+    ctx.ellipse(px, r.top + 1.5, rad * (0.9 - hop * 0.025), 2.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Draw tool behind or slightly in front? Draw body first, then tool in front so blade & bristles read crisply!
+    ctx.translate(px, py);
+    ctx.rotate(bodyTilt);
+
+    // Side button nubs (keychain silhouette!)
+    ctx.fillStyle = '#525662';
+    ctx.beginPath();
+    ctx.roundRect(rad - 1.5, -5.5, 3, 4.2, 1.2);
+    ctx.roundRect(rad - 1.5, 1.2, 2.7, 3.6, 1.2);
+    ctx.fill();
+
+    // Outer metallic-graphite bezel
+    ctx.fillStyle = '#1f2128';
+    ctx.strokeStyle = '#5a5f6c';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(0, 0, rad, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Pure black OLED screen face
+    ctx.fillStyle = '#050608';
+    ctx.beginPath();
+    ctx.arc(0, 0, rad - 2.1, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Eyes!
+    const lookX = isHappy ? 0 : miniN1x.dir * 1.6;
+    const lookY = isWorking ? 1.0 : 0;
+    const eyeY = -0.3 + lookY;
+    if (isHappy) {
+      // Cute joyful ^ ^ curved eyes
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 2.0;
+      ctx.strokeStyle = eyeColL;
+      ctx.beginPath();
+      ctx.arc(-3.6, eyeY + 1.8, 2.5, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.stroke();
+      ctx.strokeStyle = eyeColR;
+      ctx.beginPath();
+      ctx.arc(3.6, eyeY + 1.8, 2.5, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.stroke();
+    } else if (miniN1x.blinkLeft > 0) {
+      ctx.strokeStyle = eyeColL;
+      ctx.lineWidth = 1.8;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-5.8, eyeY); ctx.lineTo(-1.8, eyeY);
+      ctx.stroke();
+      ctx.strokeStyle = eyeColR;
+      ctx.beginPath();
+      ctx.moveTo(1.8, eyeY); ctx.lineTo(5.8, eyeY);
+      ctx.stroke();
+    } else {
+      const drawMiniEye = (ex, eCol, pCol) => {
+        ctx.save();
+        ctx.translate(ex + lookX * 0.65, eyeY);
+        ctx.shadowColor = eCol;
+        ctx.shadowBlur = 4;
+        ctx.fillStyle = eCol;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 2.7, 3.6, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = pCol;
+        ctx.beginPath();
+        ctx.ellipse(lookX * 0.45, lookY * 0.35, 1.15, 1.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      };
+      drawMiniEye(-3.6, eyeColL, pupColL);
+      drawMiniEye(3.6, eyeColR, pupColR);
+    }
+
+    // Little shovel (winter) or broom (autumn/spring/summer)
+    drawMiniN1xTool(ctx, season, miniN1x.dir, strokeAmt, miniN1x.scoopSnow);
+
+    ctx.restore();
   }
 
   // Initialize everything cleanly
