@@ -4399,19 +4399,20 @@ function drawToycodeVectorFace(c, id, opts = {}) {
   if (petActive) {
     petHeartsT = petElapsed >= 90 ? 99 : (petElapsed - PET_HOLD_END);
     if (petElapsed < PET_HOLD_END) {
-      petLid = tcSm01(petElapsed / 0.24);
+      petLid = tcSm01(petElapsed / 0.24) * 0.58;
       petDown = tcSm01(petElapsed / 0.48);
     } else if (petElapsed < 1.28) {
       const after = petElapsed - PET_HOLD_END;
-      petLid = 1 - tcSm01(after / 0.20);
+      petLid = (1 - tcSm01(after / 0.20)) * 0.58;
       const liftU = Math.min(1, after / 0.30);
       petDown = 1 - (1 - Math.pow(1 - liftU, 4));
       petSnapLift = Math.sin(Math.min(1, after / 0.40) * Math.PI) * (1 - Math.min(1, after / 0.40) * 0.25);
       petOpenPop = 1 + petSnapLift * 0.07;
     }
   }
-  const effGx = petActive ? (gxBase * (1 - petDown * 0.85)) : gxBase;
-  const effGy = Math.max(-1, Math.min(1, petActive ? (gyBase * (1 - petDown * 0.78) + petDown * 0.94 - petSnapLift * 0.10) : gyBase));
+  const effPetTurn = Math.max(-1, Math.min(1, typeof opts.petTurn === 'number' ? opts.petTurn : 0));
+  const effGx = petActive ? (gxBase * (1 - petDown * 0.85) + effPetTurn * petDown * 0.85) : gxBase;
+  const effGy = Math.max(-1, Math.min(1, petActive ? (gyBase * (1 - petDown * 0.78) + petDown * 1.0 - petSnapLift * 0.10) : gyBase));
 
   c.save();
   if (!isNeutral && (emo.shakeX || emo.shakeY)) {
@@ -4421,8 +4422,11 @@ function drawToycodeVectorFace(c, id, opts = {}) {
     c.translate(effGx * 3.8, effGy * 2.6);
   }
   if (petActive && (petDown > 0.001 || petSnapLift > 0.001)) {
-    const petTuckScale = 1 - petDown * 0.34;
-    c.translate(0, petDown * 56 - petSnapLift * 6.0);
+    const petTuckScale = 1 - petDown * 0.56;
+    const petArcY = petDown * (106 - Math.abs(effPetTurn) * 26) - petSnapLift * 6.0;
+    const petArcX = petDown * effPetTurn * 62;
+    c.translate(petArcX, petArcY);
+    if (Math.abs(effPetTurn) > 0.001) c.rotate(effPetTurn * petDown * 0.16);
     c.scale(petTuckScale * (1 - petSnapLift * 0.02), petTuckScale * petOpenPop);
   }
   if (spec.squint && Math.max(blink, petLid) > 0.02) {
@@ -5452,7 +5456,7 @@ function createJsFallbackPip() {
   let sleepMode = '', sleepWakeSimAt = 0, nextAutoNapSimAt = 0, prevFaceDown = false;
   let wakeTapCount = 0, lastWakeTapAt = -10, wakeTapFlashUntil = 0, wokeSleepyUntil = 0, vigorWakeGraceUntil = 0;
   let chargeOverlayUntil = 0, chargeTickAcc = 0, chargeBatAcc = 0, chargeMoodStart = -10;
-  let petStartAt = -10, petSnapPopped = false;
+  let petStartAt = -10, petSnapPopped = false, petTurnTarget = 0, petTurnSmooth = 0, petLastSide = 1, petStrokeStartAt = -10, petActiveForDrag = false;
   let qrIndex = 0, notifyBannerText = '', notifyBannerUntil = 0;
   let settingsScroll = 0, settingsScrollTarget = 0, settingsVel = 0, settingsPressedId = null, settingsDragMoved = false;
   let boardTempVis = 34.2, boardSramVis = 214, boardPsramVis = 2.4, deviceBoardStats = null;
@@ -8436,6 +8440,8 @@ function createJsFallbackPip() {
     if (r === 'pet' && st.reaction !== 'pet') {
       petStartAt = tSec;
       petSnapPopped = false;
+      petLastSide = -petLastSide;
+      petTurnTarget = petLastSide * 0.75;
     }
     st.reaction = r;
     reactLeft = dur;
@@ -8450,7 +8456,7 @@ function createJsFallbackPip() {
     const e = Math.max(0, tSec - petStartAt);
     const HOLD_END = 0.82;
     if (e < HOLD_END) {
-      const lid = sm01(e / 0.24);
+      const lid = sm01(e / 0.24) * 0.58;
       const down = sm01(e / 0.48);
       return {
         stage: 'down',
@@ -8464,7 +8470,7 @@ function createJsFallbackPip() {
       };
     }
     const after = e - HOLD_END;
-    const lid = 1 - sm01(after / 0.20);
+    const lid = (1 - sm01(after / 0.20)) * 0.58;
     const liftU = Math.min(1, after / 0.30);
     const easeOut = 1 - Math.pow(1 - liftU, 4);
     const overU = Math.min(1, after / 0.40);
@@ -8657,7 +8663,15 @@ function createJsFallbackPip() {
     '#ffd60a': 'Жёлтый',
     '#ffffff': 'Белый'
   };
-  const EYE_SHAPE_NAMES = { default: 'Обычные', retro: 'Точки', stars: 'Звёздочки' };
+  const EYE_SHAPE_NAMES = {
+    default: 'Обычные',
+    retro: 'Точки',
+    stars: 'Звёздочки',
+    starboy: 'Starboy',
+    visor: 'Визор',
+    manga: 'Аниме',
+    almond: 'Миндаль'
+  };
   const PUPIL_STYLE_NAMES = { default: 'Обычные', slit: 'Кошачьи', star: 'Звёздочки', heart: 'Сердечки', spark: 'Искры' };
   const CLOCK_STYLE_NAMES = { digital: 'Цифровые', compact: 'Компакт', analog: 'Стрелки', minimal: 'Миним.' };
   const POWER_NAMES = { 15: '15 с', 30: '30 с', 60: '1 мин', 120: '2 мин', 300: '5 мин', 0: 'Никогда' };
@@ -12886,8 +12900,8 @@ function createJsFallbackPip() {
     let rawGazeX = eyeOffset[0] * tiltFactor * closedGazeScale + lookOffset[0] + microOffset[0] + driftX;
     let rawGazeY = eyeOffset[1] * tiltFactor * closedGazeScale + lookOffset[1] + microOffset[1] + driftY;
     if (petPhaseNow) {
-      rawGazeX *= (1 - petPhaseNow.downAmt * 0.85);
-      rawGazeY = rawGazeY * (1 - petPhaseNow.downAmt * 0.78) + petPhaseNow.downAmt * 0.94 - petPhaseNow.snapLift * 0.16;
+      rawGazeX = rawGazeX * (1 - petPhaseNow.downAmt * 0.85) + petTurnSmooth * petPhaseNow.downAmt * 0.86;
+      rawGazeY = rawGazeY * (1 - petPhaseNow.downAmt * 0.78) + petPhaseNow.downAmt * 1.0 - petPhaseNow.snapLift * 0.16;
     }
     const lookX = Math.max(-1, Math.min(1, rawGazeX)) * lookRelax;
     const lookY = Math.max(-1, Math.min(1, rawGazeY)) * lookRelax;
@@ -12898,8 +12912,8 @@ function createJsFallbackPip() {
     let rawFaceX = eyeOffset[0] * (tiltFactor * 0.65) * closedGazeScale + facePose[0] + driftX * 0.45;
     let rawFaceY = eyeOffset[1] * (tiltFactor * 0.65) * closedGazeScale + facePose[1] + driftY * 0.45;
     if (petPhaseNow) {
-      rawFaceX *= (1 - petPhaseNow.downAmt * 0.85);
-      rawFaceY = rawFaceY * (1 - petPhaseNow.downAmt * 0.78) + petPhaseNow.downAmt * 0.82 - petPhaseNow.snapLift * 0.14;
+      rawFaceX = rawFaceX * (1 - petPhaseNow.downAmt * 0.85) + petTurnSmooth * petPhaseNow.downAmt * 0.72;
+      rawFaceY = rawFaceY * (1 - petPhaseNow.downAmt * 0.78) + petPhaseNow.downAmt * 1.0 - petPhaseNow.snapLift * 0.14;
     }
     const faceX = Math.max(-1, Math.min(1, rawFaceX)) * lookRelax;
     const faceY = Math.max(-1, Math.min(1, rawFaceY)) * lookRelax;
@@ -12914,7 +12928,7 @@ function createJsFallbackPip() {
     const beatPulse = (typeof simBeatPulse === 'number' && !isSleepState && _pulseAgeMs < 550) ? simBeatPulse * Math.exp(-_pulseAgeMs / 155) : 0;
     const beatBounceY = -beatPulse * 13 - beatNow * 5;
     const beatTilt = Math.sin(tSec * 7.5) * beatNow * 0.095 + (typeof simBeatDir === 'number' ? simBeatDir : 1) * beatPulse * 0.06;
-    const petShiftY = petPhaseNow ? (petPhaseNow.downAmt * 42 - petPhaseNow.snapLift * 10) : 0;
+    const petShiftY = petPhaseNow ? (petPhaseNow.downAmt * 108 - petPhaseNow.snapLift * 10) : 0;
     const emoDx = breathSway * 2.4 * lookRelax + Math.sin(tSec * 3.8) * beatNow * 5;
     const emoDy = breathWave * (4.2 * (1 - sleepClose * 0.57)) + (-Math.abs(Math.sin(tSec * 2.8)) * 5.2 * emoBuoy * lookRelax) + emoHeavyY * lookRelax + moodHopY * lookRelax + beatBounceY * lookRelax + petShiftY * lookRelax + 26 * sleepClose;
     const R_FACE = 198;
@@ -12926,7 +12940,15 @@ function createJsFallbackPip() {
     const eyePosY = th => S / 2 + Math.sin(facePitch) * 124 + ny * 26 + emoDy + (1 - Math.cos(th)) * Math.sin(facePitch) * -28;
     const exL = eyePosX(thetaL), eyL = eyePosY(thetaL);
     const exR = eyePosX(thetaR), eyR = eyePosY(thetaR);
-    const cx = (exL + exR) / 2, cy = (eyL + eyR) / 2;
+    const cx = (exL + exR) / 2;
+    let cy = (eyL + eyR) / 2;
+    if (petPhaseNow && petPhaseNow.downAmt > 0.001) {
+      const outerDx = Math.max(Math.abs(exL - S / 2), Math.abs(exR - S / 2)) + 20 * (1 - petPhaseNow.downAmt * 0.56);
+      const safeMaxY = S / 2 + Math.min(199, Math.sqrt(Math.max(0, 222 * 222 - outerDx * outerDx)));
+      if (cy > safeMaxY) {
+        cy = cy + (safeMaxY - cy) * petPhaseNow.downAmt;
+      }
+    }
     const moodColor = `rgb(${Math.round(moodRgb[0])},${Math.round(moodRgb[1])},${Math.round(moodRgb[2])})`;
     const smoothCustomColor = `rgb(${Math.round(customEyeRgb[0])},${Math.round(customEyeRgb[1])},${Math.round(customEyeRgb[2])})`;
     const color = activeMood === 'shake_happy'
@@ -12960,7 +12982,8 @@ function createJsFallbackPip() {
         mood: tcMoodOn ? activeMood : 'neutral',
         tSec,
         bg: tcBgHex,
-        petElapsed: petPhaseNow ? petPhaseNow.elapsed : -1
+        petElapsed: petPhaseNow ? petPhaseNow.elapsed : -1,
+        petTurn: petTurnSmooth
       });
       ctx.restore();
       ctx.restore();
@@ -13238,7 +13261,7 @@ function createJsFallbackPip() {
         const ca = Math.cos(prof.lidTilt), sa = Math.sin(prof.lidTilt);
         const rot = (x, y) => [ex + x * ca - y * sa, ey + x * sa + y * ca];
         const str = Math.min(1, prof.lidTop * 1.9 + Math.abs(prof.lidTilt) * 1.4);
-        const bow = (6.5 + 4.0 * str) * (h / 106);
+        const bow = (3.4 + 2.0 * str) * (h / 106);
         const topEdge = [];
         for (let i = 0; i <= 16; i++) {
           const u = 1 - 2 * (i / 16);
@@ -13251,7 +13274,7 @@ function createJsFallbackPip() {
       }
       if (prof.lidBottom > 0) {
         const cutY = h / 2 - h * prof.lidBottom;
-        const bow = (6.0 + 3.5 * Math.min(1, prof.lidBottom * 2)) * (h / 106);
+        const bow = (3.2 + 1.8 * Math.min(1, prof.lidBottom * 2)) * (h / 106);
         const botEdge = [];
         for (let i = 0; i <= 16; i++) {
           const u = -1 + 2 * (i / 16);
@@ -13272,11 +13295,11 @@ function createJsFallbackPip() {
       const hasBotCut = lidBottom > 0.015;
       const isHappySquint = hasBotCut && lidBottom > 0.16 && Math.abs(lidTilt) < 0.12 && lidTop < 0.42;
       const topStr = Math.min(1, lidTop * 1.9 + Math.abs(lidTilt) * 1.4);
-      const bowTop = (isHappySquint ? -7.5 : (7.0 + 4.8 * topStr)) * (ry0 / 60);
+      const bowTop = (isHappySquint ? -4.5 : (3.6 + 2.2 * topStr)) * (ry0 / 60);
       const tiltS = Math.abs(lidTilt) > 0.04 ? Math.sign(lidTilt) : 0;
-      const sWaveAmp = tiltS * (3.0 * topStr) * (ry0 / 60);
+      const sWaveAmp = tiltS * (1.25 * topStr) * (ry0 / 60);
       const botStr = Math.min(1, lidBottom * 2.2);
-      const bowBot = (6.5 + 4.0 * botStr) * (ry0 / 60);
+      const bowBot = (3.4 + 1.9 * botStr) * (ry0 / 60);
       const evalTop = lx => {
         if (!hasTopCut) return -ry0 * 2.5;
         const u = Math.max(-1, Math.min(1, lx / Math.max(1, rx0)));
@@ -13319,7 +13342,7 @@ function createJsFallbackPip() {
       }
       const totalLen = cum[poly.length];
       if (totalLen < 8) return;
-      const step = Math.max(7, Math.min(13, (botY - topY) * 0.35));
+      const step = Math.max(5.5, Math.min(9.5, (botY - topY) * 0.27));
       const count = Math.max(18, Math.round(totalLen / step));
       let pts = [];
       let seg = 0;
@@ -13350,7 +13373,7 @@ function createJsFallbackPip() {
       const popAmt = (!isEyeClosed && !blink) ? saccadePop : 0;
       prof.sx *= (1 + popAmt * 0.045);
       prof.sy *= (1 - popAmt * 0.035);
-      const petShrink = petPhaseNow ? (1 - petPhaseNow.downAmt * 0.34) : 1;
+      const petShrink = petPhaseNow ? (1 - petPhaseNow.downAmt * 0.56) : 1;
       if (petPhaseNow && !isEyeClosed) {
         prof.sx *= petShrink;
         prof.sy *= petShrink;
@@ -13372,7 +13395,7 @@ function createJsFallbackPip() {
         ? (x, y) => pt(ex + (x - ex) * prof.morphSx, ey + (y - ey) * prof.morphSy)
         : pt;
       const petEyeRot = (petPhaseNow && !isEyeClosed && petPhaseNow.downAmt > 0.001)
-        ? (isRight ? -1 : 1) * 0.28 * petPhaseNow.downAmt
+        ? (((isRight ? -1 : 1) * 0.28 + petTurnSmooth * 0.14) * petPhaseNow.downAmt)
         : 0;
       const ptMorph = petEyeRot !== 0
         ? (x, y) => {
@@ -13385,7 +13408,7 @@ function createJsFallbackPip() {
         const arcPts = [];
         const rxP = 44 * prof.sx;
         const arcDip = 9 * petShrink;
-        const lwP = Math.max(8.5, 12.5 * petShrink);
+        const lwP = Math.max(6.0, 12.0 * petShrink);
         for (let i = 0; i <= 18; i++) {
           const u = -1 + 2 * (i / 18);
           arcPts.push([ex + u * rxP, ey + arcDip * (1 - u * u) - 2 * petShrink]);
@@ -13620,11 +13643,57 @@ function createJsFallbackPip() {
         return;
       }
 
+      const isStarboyShape = shapeMode === 'starboy' || shapeMode === 'visor' || shapeMode === 'manga' || shapeMode === 'almond';
+      const buildStarboyEyePts = (kind, cx0, cy0, rx0, ry0, isR) => {
+        const s = isR ? 1 : -1;
+        if (kind === 'starboy') {
+          const out = [];
+          const w = rx0 * 1.12, h = ry0 * 0.96, pw = 2 / 3.3;
+          const tilt = -s * 0.05;
+          const ct = Math.cos(tilt), st = Math.sin(tilt);
+          for (let i = 0; i < 64; i++) {
+            const a = (i / 64) * Math.PI * 2;
+            const ca = Math.cos(a), sa = Math.sin(a);
+            const lx = Math.sign(ca) * Math.pow(Math.abs(ca), pw) * w;
+            let ly = Math.sign(sa) * Math.pow(Math.abs(sa), pw) * h;
+            if (sa < 0) ly *= 0.96;
+            out.push([cx0 + lx * ct - ly * st, cy0 + lx * st + ly * ct]);
+          }
+          return out;
+        }
+        if (kind === 'visor') {
+          const w = rx0 * 2.34, h = ry0 * 1.54, rr = Math.min(w * 0.34, h * 0.40);
+          return sampleRoundRectPts(cx0 - w / 2, cy0 - h / 2, w, h, rr, rr, rr, rr);
+        }
+        if (kind === 'manga') {
+          const m = (lx, ly) => [cx0 + s * lx, cy0 + ly];
+          const p0 = m(-rx0 * 0.94, -ry0 * 0.42);
+          const p1 = m(rx0 * 1.14, -ry0 * 0.56);
+          const p2 = m(rx0 * 0.92, ry0 * 0.62);
+          const p3 = m(-rx0 * 0.88, ry0 * 0.66);
+          return [
+            ...sampleCubicPts(p0[0], p0[1], ...m(-rx0 * 0.56, -ry0 * 1.16), ...m(rx0 * 0.72, -ry0 * 1.22), p1[0], p1[1], 16),
+            ...sampleCubicPts(p1[0], p1[1], ...m(rx0 * 1.18, -ry0 * 0.08), ...m(rx0 * 1.08, ry0 * 0.36), p2[0], p2[1], 14),
+            ...sampleCubicPts(p2[0], p2[1], ...m(rx0 * 0.56, ry0 * 1.10), ...m(-rx0 * 0.52, ry0 * 1.12), p3[0], p3[1], 16),
+            ...sampleCubicPts(p3[0], p3[1], ...m(-rx0 * 1.08, ry0 * 0.28), ...m(-rx0 * 1.10, -ry0 * 0.10), p0[0], p0[1], 14)
+          ];
+        }
+        // almond
+        const m = (lx, ly) => [cx0 + s * lx, cy0 + ly];
+        const l0 = m(-rx0 * 1.08, ry0 * 0.16);
+        const l1 = m(rx0 * 1.24, -ry0 * 0.28);
+        return [
+          ...sampleCubicPts(l0[0], l0[1], ...m(-rx0 * 0.54, -ry0 * 1.02), ...m(rx0 * 0.64, -ry0 * 1.08), l1[0], l1[1], 24),
+          ...sampleCubicPts(l1[0], l1[1], ...m(rx0 * 0.72, ry0 * 0.94), ...m(-rx0 * 0.56, ry0 * 1.00), l0[0], l0[1], 24)
+        ];
+      };
+
       const rx = 52 * prof.sx;
       const ry = 60 * prof.sy;
       drawBlush(ex, ey, isRight, prof, ptShape, ry * (1 - prof.lidBottom));
 
       ctx.fillStyle = color;
+      let clipPtsForLid = null;
       if (prof.kind === 'd_shape') {
         const botRad = Math.round(rx * 0.52);
         fillPts(sampleRoundRectPts(ex - rx, ey - ry * 0.85, rx * 2, ry * 1.45, rx, rx, botRad, botRad), ptShape);
@@ -13643,6 +13712,20 @@ function createJsFallbackPip() {
           if (i === 0) ctx.moveTo(wx, wy); else ctx.lineTo(wx, wy);
         }
         ctx.closePath();
+      } else if (isStarboyShape) {
+        const sbPts = buildStarboyEyePts(shapeMode, ex, ey, rx, ry, isRight);
+        fillPts(sbPts, ptShape);
+        if (shapeMode === 'almond' || shapeMode === 'manga') {
+          ctx.strokeStyle = color;
+          strokePts([...sbPts, sbPts[0]], ptShape, 5, 'round', 'round');
+        }
+        ctx.beginPath();
+        for (let i = 0; i < sbPts.length; i++) {
+          const [sx0, sy0] = ptShape(sbPts[i][0], sbPts[i][1]);
+          if (i === 0) ctx.moveTo(sx0, sy0); else ctx.lineTo(sx0, sy0);
+        }
+        ctx.closePath();
+        clipPtsForLid = (prof.lidTop > 0.015 || prof.lidBottom > 0.015 || Math.abs(prof.lidTilt) > 0.015);
       } else if (prof.lidTop > 0 || prof.lidBottom > 0 || prof.lidTilt !== 0) {
         drawRoundedLiddedEllipse(ex, ey, rx, ry, prof.lidTop, prof.lidBottom, prof.lidTilt, ptShape);
       } else {
@@ -13766,6 +13849,11 @@ function createJsFallbackPip() {
         fillPts(samplePupilContour64(tgtStyleNow), ptShape);
       }
       ctx.restore();
+      if (clipPtsForLid) {
+        ctx.save();
+        drawLidCutPts(ex, ey, rx * 1.45, ry * 2.15, prof, ptShape);
+        ctx.restore();
+      }
 
       drawDecorations(ex, ey, isRight, prof, ptShape, ry * (1 - prof.lidBottom));
     };
@@ -14429,7 +14517,7 @@ function createJsFallbackPip() {
         return;
       }
       if (down && !touchDown) {
-        touchDown = true; didPet = false; touchStart = [x, y]; touchLast = [x, y];
+        touchDown = true; didPet = false; petStrokeStartAt = -10; petActiveForDrag = false; touchStart = [x, y]; touchLast = [x, y];
         menuDragMoved = false; menuLastDragY = y; menuLastDragAt = tSec; menuVel = 0; gamesVel = 0; qrVel = 0; settingsMenuVel = 0;
         settingsDragMoved = false; settingsVel = 0;
         swipeBack.active = false;
@@ -14539,30 +14627,36 @@ function createJsFallbackPip() {
           restingCozy = false;
           restSleepyAnnounced = false;
           postponeAutoNap();
-          st.love = Math.min(1, st.love + 0.025);
-          setReact('pet', 2.4, '*мурр~*');
-          const camPet = camLookTarget();
-          lookAtUserUntil = tSec + 3.0;
-          gazeMode = 'user';
-          pupilCenterTarget = 0;
-          const ppTouch = getPetPhase();
-          if (ppTouch.stage === 'down') {
-            lookTarget = [camPet[0] * 0.20, 0.90];
-            facePoseTarget = [camPet[0] * 0.10, 0.74];
-            lookSmoothTime = 0.28;
-            faceSmoothTime = 0.36;
-          } else {
-            lookTarget = [camPet[0] * 0.48, camPet[1] * 0.48];
-            facePoseTarget = [camPet[0] * 0.24, camPet[1] * 0.24];
-            lookSmoothTime = 0.14;
-            faceSmoothTime = 0.20;
+          if (petStrokeStartAt < 0) petStrokeStartAt = tSec;
+          if (!petActiveForDrag && (tSec - petStrokeStartAt) >= 1.0) {
+            petActiveForDrag = true;
           }
-          if (hapticLeft < 0.12) triggerHaptic('SOFT_PURR', 0.45);
-          if (tSec >= nextPurrSoundAt) {
-            M._sim_say(6);
-            nextPurrSoundAt = tSec + 0.55;
+          if (petActiveForDrag) {
+            st.love = Math.min(1, st.love + 0.025);
+            setReact('pet', 2.4, '*мурр~*');
+            const camPet = camLookTarget();
+            lookAtUserUntil = tSec + 3.0;
+            gazeMode = 'user';
+            pupilCenterTarget = 0;
+            const ppTouch = getPetPhase();
+            if (ppTouch.stage === 'down') {
+              lookTarget = [petTurnTarget * 0.86, 1.0];
+              facePoseTarget = [petTurnTarget * 0.72, 1.0];
+              lookSmoothTime = 0.24;
+              faceSmoothTime = 0.30;
+            } else {
+              lookTarget = [camPet[0] * 0.48, camPet[1] * 0.48];
+              facePoseTarget = [camPet[0] * 0.24, camPet[1] * 0.24];
+              lookSmoothTime = 0.14;
+              faceSmoothTime = 0.20;
+            }
+            if (hapticLeft < 0.12) triggerHaptic('SOFT_PURR', 0.45);
+            if (tSec >= nextPurrSoundAt) {
+              M._sim_say(6);
+              nextPurrSoundAt = tSec + 0.55;
+            }
+            refreshCareMood(false);
           }
-          refreshCareMood(false);
         } else if (isListScreen(st.screen)) {
           if (swipeBack.gestureLock === 'none' && distTotal > 8) {
             if (st.screen === 'games') gamesPressedKey = null;
@@ -14698,6 +14792,8 @@ function createJsFallbackPip() {
         touchLast = [x, y];
       } else if (!down && touchDown) {
         touchDown = false;
+        petStrokeStartAt = -10;
+        petActiveForDrag = false;
         swPressedBtn = null;
         timerPressedBtn = null;
         calcSt.pressed = null;
@@ -16450,8 +16546,17 @@ function createJsFallbackPip() {
         if (st.reaction !== 'pet') {
           petStartAt = tSec;
           petSnapPopped = false;
+          petLastSide = -petLastSide;
+          petTurnTarget = petLastSide * 0.75;
         }
         blinkLeft = 0; doubleBlinkPending = false;
+      }
+      if (animMood === 'pet') {
+        const ppTurn = getPetPhase();
+        const goalTurn = ppTurn.stage === 'down' ? petTurnTarget : 0;
+        petTurnSmooth += (goalTurn - petTurnSmooth) * (1 - Math.exp(-Math.max(0.001, dt) * 5.2));
+      } else if (Math.abs(petTurnSmooth) > 0.001) {
+        petTurnSmooth += (0 - petTurnSmooth) * (1 - Math.exp(-Math.max(0.001, dt) * 8.0));
       }
       if (animMood === 'pet' && !petSnapPopped) {
         const ppNow = getPetPhase();
@@ -17183,6 +17288,10 @@ applyOsSettings(osSettings, false);
 /* ---------- Eye customization (shape & color) ---------- */
 const EYE_SHAPES = [
   ['default', 'Обычные'],
+  ['starboy', 'Starboy'],
+  ['visor', 'Визор'],
+  ['manga', 'Аниме'],
+  ['almond', 'Миндаль'],
   ['retro', 'Точки'],
   ['stars', 'Звёздочки']
 ];

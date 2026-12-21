@@ -475,6 +475,10 @@ details p{margin:8px 0 0}
                   <label for="eyeShapeSelect">Форма глаз</label>
                   <select id="eyeShapeSelect">
                     <option value="default">Обычные (n1x)</option>
+                    <option value="starboy">Starboy</option>
+                    <option value="visor">Визор</option>
+                    <option value="manga">Аниме</option>
+                    <option value="almond">Миндаль</option>
                     <option value="retro">Точки</option>
                     <option value="stars">Звёздочки</option>
                   </select>
@@ -1126,7 +1130,7 @@ if ($('exportBackup')) $('exportBackup').onclick = exportSettingsBackup;
 const EYE_PRESETS = ['#ffffff', '#6ee7d2', '#ff5a1f', '#ff5f87', '#ffd60a', '#34c759', '#bf5af2'];
 const PUPIL_PRESETS = ['#050609', '#1e293b', '#ff5a1f', '#34c759', '#38bdf8', '#bf5af2', '#ff375f'];
 const UI_PRESETS = ['#ff5a1f', '#38bdf8', '#34c759', '#bf5af2', '#ff375f', '#ffd60a', '#ffffff'];
-const VALID_EYE_SHAPES = new Set(['default', 'retro', 'stars']);
+const VALID_EYE_SHAPES = new Set(['default', 'starboy', 'visor', 'manga', 'almond', 'retro', 'stars']);
 const normalizeEyeShape = s => VALID_EYE_SHAPES.has(s) ? s : 'default';
 const VALID_PUPIL_STYLES = new Set(['default', 'slit', 'star', 'heart', 'spark']);
 const normalizePupilStyle = s => VALID_PUPIL_STYLES.has(s) ? s : 'default';
@@ -1329,7 +1333,8 @@ function renderEyePreviewFrame() {
       blink: typeof computeAutoToycodeBlink === 'function' ? computeAutoToycodeBlink(tNow) : 0,
       mood: effMood,
       tSec: tNow,
-      bg: tcBgHex
+      bg: tcBgHex,
+      petTurn: 0
     });
     ctx.restore();
     return;
@@ -1415,7 +1420,56 @@ function renderEyePreviewFrame() {
     ];
   }
 
-  const drawOne = ex => {
+  const tracePreviewStarboyShape = (kind, rx0, ry0, isR) => {
+    const s = isR ? 1 : -1;
+    ctx.beginPath();
+    if (kind === 'starboy') {
+      const w = rx0 * 1.12, h = ry0 * 0.96, pw = 2 / 3.3;
+      const tilt = -s * 0.05, ct = Math.cos(tilt), st = Math.sin(tilt);
+      for (let i = 0; i < 64; i++) {
+        const a = (i / 64) * Math.PI * 2;
+        const ca = Math.cos(a), sa = Math.sin(a);
+        const lx = Math.sign(ca) * Math.pow(Math.abs(ca), pw) * w;
+        let ly = Math.sign(sa) * Math.pow(Math.abs(sa), pw) * h;
+        if (sa < 0) ly *= 0.96;
+        const x = lx * ct - ly * st, y = lx * st + ly * ct;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      return;
+    }
+    if (kind === 'visor') {
+      const w = rx0 * 2.28, h = ry0 * 1.48, rr = Math.min(w * 0.34, h * 0.40);
+      const x = -w / 2, y = -h / 2;
+      ctx.moveTo(x + rr, y);
+      ctx.lineTo(x + w - rr, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + rr);
+      ctx.lineTo(x + w, y + h - rr);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+      ctx.lineTo(x + rr, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - rr);
+      ctx.lineTo(x, y + rr);
+      ctx.quadraticCurveTo(x, y, x + rr, y);
+      ctx.closePath();
+      return;
+    }
+    if (kind === 'manga') {
+      ctx.moveTo(s * -rx0 * 0.94, -ry0 * 0.42);
+      ctx.bezierCurveTo(s * -rx0 * 0.56, -ry0 * 1.16, s * rx0 * 0.72, -ry0 * 1.22, s * rx0 * 1.14, -ry0 * 0.56);
+      ctx.bezierCurveTo(s * rx0 * 1.18, -ry0 * 0.08, s * rx0 * 1.08, ry0 * 0.36, s * rx0 * 0.92, ry0 * 0.62);
+      ctx.bezierCurveTo(s * rx0 * 0.56, ry0 * 1.10, s * -rx0 * 0.52, ry0 * 1.12, s * -rx0 * 0.88, ry0 * 0.66);
+      ctx.bezierCurveTo(s * -rx0 * 1.08, ry0 * 0.28, s * -rx0 * 1.10, -ry0 * 0.10, s * -rx0 * 0.94, -ry0 * 0.42);
+      ctx.closePath();
+      return;
+    }
+    // almond
+    ctx.moveTo(s * -rx0 * 1.08, ry0 * 0.16);
+    ctx.bezierCurveTo(s * -rx0 * 0.54, -ry0 * 1.02, s * rx0 * 0.64, -ry0 * 1.08, s * rx0 * 1.24, -ry0 * 0.28);
+    ctx.bezierCurveTo(s * rx0 * 0.72, ry0 * 0.94, s * -rx0 * 0.56, ry0 * 1.00, s * -rx0 * 1.08, ry0 * 0.16);
+    ctx.closePath();
+  };
+
+  const drawOne = (ex, isR) => {
     const ey = H / 2;
     ctx.save();
     ctx.translate(ex, ey);
@@ -1436,10 +1490,17 @@ function renderEyePreviewFrame() {
         ctx.closePath();
         ctx.fill();
       } else {
+        const isSb = st.dispShape === 'starboy' || st.dispShape === 'visor' || st.dispShape === 'manga' || st.dispShape === 'almond';
         ctx.fillStyle = eyeCss;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, 23, 26, 0, 0, Math.PI * 2);
+        if (isSb) {
+          tracePreviewStarboyShape(st.dispShape, 23, 26, isR);
+        } else {
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 23, 26, 0, 0, Math.PI * 2);
+        }
         ctx.fill();
+        ctx.save();
+        ctx.clip();
         ctx.fillStyle = pupilCss;
         ctx.beginPath();
         ctx.moveTo(morphedPupil[0][0], morphedPupil[0][1]);
@@ -1448,6 +1509,7 @@ function renderEyePreviewFrame() {
         }
         ctx.closePath();
         ctx.fill();
+        ctx.restore();
       }
       ctx.restore();
     }
@@ -1474,8 +1536,8 @@ function renderEyePreviewFrame() {
     ctx.restore();
   };
 
-  drawOne(W / 2 - 30);
-  drawOne(W / 2 + 30);
+  drawOne(W / 2 - 30, false);
+  drawOne(W / 2 + 30, true);
 }
 
 function startEyePreviewAnim() {
@@ -5810,19 +5872,20 @@ function drawToycodeVectorFace(c, id, opts = {}) {
   if (petActive) {
     petHeartsT = petElapsed >= 90 ? 99 : (petElapsed - PET_HOLD_END);
     if (petElapsed < PET_HOLD_END) {
-      petLid = tcSm01(petElapsed / 0.24);
+      petLid = tcSm01(petElapsed / 0.24) * 0.58;
       petDown = tcSm01(petElapsed / 0.48);
     } else if (petElapsed < 1.28) {
       const after = petElapsed - PET_HOLD_END;
-      petLid = 1 - tcSm01(after / 0.20);
+      petLid = (1 - tcSm01(after / 0.20)) * 0.58;
       const liftU = Math.min(1, after / 0.30);
       petDown = 1 - (1 - Math.pow(1 - liftU, 4));
       petSnapLift = Math.sin(Math.min(1, after / 0.40) * Math.PI) * (1 - Math.min(1, after / 0.40) * 0.25);
       petOpenPop = 1 + petSnapLift * 0.07;
     }
   }
-  const effGx = petActive ? (gxBase * (1 - petDown * 0.85)) : gxBase;
-  const effGy = Math.max(-1, Math.min(1, petActive ? (gyBase * (1 - petDown * 0.78) + petDown * 0.94 - petSnapLift * 0.10) : gyBase));
+  const effPetTurn = Math.max(-1, Math.min(1, typeof opts.petTurn === 'number' ? opts.petTurn : 0));
+  const effGx = petActive ? (gxBase * (1 - petDown * 0.85) + effPetTurn * petDown * 0.85) : gxBase;
+  const effGy = Math.max(-1, Math.min(1, petActive ? (gyBase * (1 - petDown * 0.78) + petDown * 1.0 - petSnapLift * 0.10) : gyBase));
 
   c.save();
   if (!isNeutral && (emo.shakeX || emo.shakeY)) {
@@ -5832,8 +5895,11 @@ function drawToycodeVectorFace(c, id, opts = {}) {
     c.translate(effGx * 3.8, effGy * 2.6);
   }
   if (petActive && (petDown > 0.001 || petSnapLift > 0.001)) {
-    const petTuckScale = 1 - petDown * 0.34;
-    c.translate(0, petDown * 56 - petSnapLift * 6.0);
+    const petTuckScale = 1 - petDown * 0.56;
+    const petArcY = petDown * (106 - Math.abs(effPetTurn) * 26) - petSnapLift * 6.0;
+    const petArcX = petDown * effPetTurn * 62;
+    c.translate(petArcX, petArcY);
+    if (Math.abs(effPetTurn) > 0.001) c.rotate(effPetTurn * petDown * 0.16);
     c.scale(petTuckScale * (1 - petSnapLift * 0.02), petTuckScale * petOpenPop);
   }
   if (spec.squint && Math.max(blink, petLid) > 0.02) {
