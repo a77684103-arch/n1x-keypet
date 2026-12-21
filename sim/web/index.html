@@ -370,7 +370,7 @@ function getToycodeEyeBase(mood, isRight) {
   if (m === 'happy' || m === 'laughing' || m === 'yes') { p.kind = 'arcs_up'; return p; }
   if (m === 'charging') { p.kind = 'charging_bolts'; return p; }
   if (m === 'shake_happy') { p.kind = 'arcs_up'; p.closedEyes = true; return p; }
-  if (m === 'pet') { p.kind = 'arcs_up'; p.closedEyes = true; return p; }
+  if (m === 'pet') { p.sx = 1.05; p.sy = 1.06; p.pupilScale = 1.18; p.heartEye = true; return p; }
   if (m === 'joyful' || m === 'yum' || m === 'play') {
     p.kind = 'd_shape'; p.gazeY = 0.22; p.sy = 0.96; p.pupilScale = 1.12;
     return p;
@@ -1156,11 +1156,12 @@ function drawToycodeVectorZ(c, x, y, s, color) {
   c.restore();
 }
 
-function drawToycodeEmotionFx(c, emo, tSec, id) {
+function drawToycodeEmotionFx(c, emo, tSec, id, petHeartsT = 99) {
   const ex = emo.extra;
   const pal = getToycodePalette(id);
   const skipBlush = id === 'super_happy' || id === 'super_pink_heart' || id === 'pizza_face' || id === 'golden_wink' || id === 'starry_eyes' || id === 'tsundere_blue' || id === 'isabella_swirl';
-  if (emo.blush > 0.01 && !skipBlush) {
+  const blushFade = ex === 'pet_hearts' && petHeartsT < 0 ? Math.max(0.22, Math.min(1, (petHeartsT + 0.82) / 0.48)) : 1;
+  if (emo.blush * blushFade > 0.01 && !skipBlush) {
     const rawSp = TOYCODE_EYE_SPEC[id] || {};
     const bxBase = Number.isFinite(rawSp.ex) ? Math.min(104, Math.max(66, rawSp.ex + (rawSp.rx || 18) * 0.85)) : 84;
     const byBase = Number.isFinite(rawSp.ey) ? Math.min(34, rawSp.ey + (rawSp.ry || 20) + 28) : 12;
@@ -1169,7 +1170,7 @@ function drawToycodeEmotionFx(c, emo, tSec, id) {
       const bx = side * bxBase;
       const by = byBase;
       const g = c.createRadialGradient(bx, by, 4, bx, by, 30);
-      g.addColorStop(0, `rgba(255, 114, 152, ${(emo.blush * 0.44).toFixed(3)})`);
+      g.addColorStop(0, `rgba(255, 114, 152, ${(emo.blush * blushFade * 0.44).toFixed(3)})`);
       g.addColorStop(1, 'rgba(255, 114, 152, 0)');
       c.fillStyle = g;
       c.beginPath();
@@ -1278,7 +1279,42 @@ function drawToycodeEmotionFx(c, emo, tSec, id) {
     c.fill();
     c.fillStyle = 'rgba(255,255,255,0.85)';
     c.beginPath(); c.ellipse(sx - 3, sy + 2.5, 2.2, 4.5, -0.25, 0, Math.PI * 2); c.fill();
-  } else if (ex === 'pet_hearts' || ex === 'love_hearts') {
+  } else if (ex === 'pet_hearts') {
+    if (petHeartsT < 0) { c.restore(); return; }
+    const pal = ['#ff2d6f', '#ff5c94', '#ff85b3', '#ff477e', '#ffa3c4'];
+    const progressive = petHeartsT < 90;
+    for (let i = 0; i < 10; i++) {
+      const spd = 0.30 + (i % 3) * 0.08;
+      let p;
+      if (progressive) {
+        const pRaw = petHeartsT * spd - i * 0.075;
+        if (pRaw < 0) continue;
+        p = pRaw % 1;
+      } else {
+        p = (tSec * spd + i * 0.173) % 1;
+      }
+      const lane = ((i + 0.5) / 10) * 2 - 1;
+      const hx = lane * 134 + Math.sin(p * Math.PI * 2 + i * 1.3) * 14;
+      const hy = 166 - p * 336;
+      const hr = (8.5 + (i % 3) * 3.8) * (0.82 + Math.sin(p * Math.PI) * 0.25);
+      const fadeIn = Math.min(1, p / 0.12);
+      const fadeOut = Math.min(1, (1 - p) / 0.18);
+      const alpha = Math.max(0, Math.min(fadeIn, fadeOut)) * 0.94;
+      if (alpha <= 0.02) continue;
+      c.save();
+      c.globalAlpha = alpha;
+      c.translate(hx, hy);
+      c.rotate(Math.sin(p * Math.PI * 2 + i) * 0.22);
+      drawToycodeHeart(c, 0, 0, hr, pal[i % pal.length]);
+      if (hr > 10) {
+        c.fillStyle = 'rgba(255,255,255,0.65)';
+        c.beginPath();
+        c.ellipse(-hr * 0.30, -hr * 0.26, hr * 0.14, hr * 0.09, -0.45, 0, Math.PI * 2);
+        c.fill();
+      }
+      c.restore();
+    }
+  } else if (ex === 'love_hearts') {
     for (let i = 0; i < 4; i++) {
       const p = (tSec * 0.58 + i * 0.25) % 1;
       const side = i % 2 === 0 ? -1 : 1;
@@ -4354,15 +4390,43 @@ function drawToycodeVectorFace(c, id, opts = {}) {
   const bgCol = opts.bg || (typeof getToycodeBgHex === 'function' ? getToycodeBgHex() : '#ffffff');
   const isDarkBg = isToycodeDarkColor(bgCol);
 
+  // Two-stage petting choreography: smoothly close eyes, shrink & tilt outward toward bottom center -> smoothly lift & open straight at user + hearts rise
+  const tcSm01 = t => { const u = Math.max(0, Math.min(1, t)); return u * u * u * (u * (u * 6 - 15) + 10); };
+  const petActive = !isNeutral && !opts.thumb && mood === 'pet';
+  const petElapsed = petActive ? (typeof opts.petElapsed === 'number' && opts.petElapsed >= 0 ? opts.petElapsed : 99) : -1;
+  let petLid = 0, petDown = 0, petSnapLift = 0, petOpenPop = 1, petHeartsT = 99;
+  const PET_HOLD_END = 0.82;
+  if (petActive) {
+    petHeartsT = petElapsed >= 90 ? 99 : (petElapsed - PET_HOLD_END);
+    if (petElapsed < PET_HOLD_END) {
+      petLid = tcSm01(petElapsed / 0.24);
+      petDown = tcSm01(petElapsed / 0.48);
+    } else if (petElapsed < 1.28) {
+      const after = petElapsed - PET_HOLD_END;
+      petLid = 1 - tcSm01(after / 0.20);
+      const liftU = Math.min(1, after / 0.30);
+      petDown = 1 - (1 - Math.pow(1 - liftU, 4));
+      petSnapLift = Math.sin(Math.min(1, after / 0.40) * Math.PI) * (1 - Math.min(1, after / 0.40) * 0.25);
+      petOpenPop = 1 + petSnapLift * 0.07;
+    }
+  }
+  const effGx = petActive ? (gxBase * (1 - petDown * 0.85)) : gxBase;
+  const effGy = Math.max(-1, Math.min(1, petActive ? (gyBase * (1 - petDown * 0.78) + petDown * 0.94 - petSnapLift * 0.10) : gyBase));
+
   c.save();
   if (!isNeutral && (emo.shakeX || emo.shakeY)) {
     c.translate(emo.shakeX, emo.shakeY);
   }
   if (!opts.thumb) {
-    c.translate(gxBase * 3.8, gyBase * 2.6);
+    c.translate(effGx * 3.8, effGy * 2.6);
   }
-  if (spec.squint && blink > 0.02) {
-    c.scale(1, 1 - blink * 0.14);
+  if (petActive && (petDown > 0.001 || petSnapLift > 0.001)) {
+    const petTuckScale = 1 - petDown * 0.34;
+    c.translate(0, petDown * 56 - petSnapLift * 6.0);
+    c.scale(petTuckScale * (1 - petSnapLift * 0.02), petTuckScale * petOpenPop);
+  }
+  if (spec.squint && Math.max(blink, petLid) > 0.02) {
+    c.scale(1, 1 - Math.max(blink, petLid) * (petLid > 0.02 ? 0.26 : 0.14));
   }
 
   // Unified super_pink_heart-style emotion language for ALL 14 ToyCodes:
@@ -4417,7 +4481,7 @@ function drawToycodeVectorFace(c, id, opts = {}) {
       moodLid = 0.24;
     }
   }
-  const effBlink = opts.thumb ? 0 : Math.max(blink, moodLid);
+  const effBlink = opts.thumb ? 0 : Math.max(blink, moodLid, petLid);
 
   if (isSmooth) {
     // 100% pure Canvas2D silky-smooth gradient vector art
@@ -4428,7 +4492,7 @@ function drawToycodeVectorFace(c, id, opts = {}) {
         sctx.clearRect(0, 0, scv.width, scv.height);
         sctx.save();
         sctx.translate(scv.width / 2, scv.height / 2);
-        drawToycodeSmoothFace(sctx, id, gxBase, gyBase, effBlink, tSec, emo, isDarkBg);
+        drawToycodeSmoothFace(sctx, id, effGx, effGy, effBlink, tSec, emo, isDarkBg);
         sctx.restore();
         c.save();
         c.shadowColor = 'rgba(255, 255, 255, 0.34)';
@@ -4444,10 +4508,10 @@ function drawToycodeVectorFace(c, id, opts = {}) {
         c.drawImage(scv, -scv.width / 2, -scv.height / 2);
         c.restore();
       } else {
-        drawToycodeSmoothFace(c, id, gxBase, gyBase, effBlink, tSec, emo, isDarkBg);
+        drawToycodeSmoothFace(c, id, effGx, effGy, effBlink, tSec, emo, isDarkBg);
       }
     } else {
-      drawToycodeSmoothFace(c, id, gxBase, gyBase, effBlink, tSec, emo, isDarkBg);
+      drawToycodeSmoothFace(c, id, effGx, effGy, effBlink, tSec, emo, isDarkBg);
     }
   } else {
     // Razor-sharp 1:1 exact SVG Path2D vector rendering for classic graphic ToyCodes
@@ -4572,9 +4636,14 @@ function drawToycodeVectorFace(c, id, opts = {}) {
         c.closePath();
         c.fill();
         c.restore();
-        // Smooth curved lash edge sliding down gracefully with the eyelid
+        // Smooth curved lash edge sliding down gracefully with the eyelid (tilted outward left/right while lowered in pet mood)
         const lw = Math.max(3.0, Math.min(4.6, spec.rx * 0.22));
         c.save();
+        if (petActive && petDown > 0.001) {
+          c.translate(ex, lidY);
+          c.rotate(-side * 0.26 * petDown);
+          c.translate(-ex, -lidY);
+        }
         c.globalAlpha = Math.min(1, b * 3.0);
         c.strokeStyle = isDarkBg ? '#f4f7fc' : spec.fg;
         c.lineWidth = lw;
@@ -4588,8 +4657,25 @@ function drawToycodeVectorFace(c, id, opts = {}) {
     }
   }
 
+  if (!isNeutral && mood === 'pet' && !spec.squint && !opts.thumb && petLid < 0.45) {
+    const heartFade = Math.min(1, (0.45 - petLid) / 0.25);
+    const pulse = (1 + Math.sin(tSec * 6.4) * 0.08) * (0.85 + 0.15 * heartFade);
+    const hr = Math.max(7.2, Math.min(spec.rx * 0.56, spec.ry * 0.56)) * pulse;
+    for (const side of [-1, 1]) {
+      const px = side * spec.ex + effGx * 3.5;
+      const py = spec.ey + effGy * 2.5 + 1.5;
+      c.save();
+      c.globalAlpha = heartFade;
+      drawToycodeHeart(c, px, py, hr, '#ff2d6f');
+      c.fillStyle = 'rgba(255,255,255,0.78)';
+      c.beginPath();
+      c.ellipse(px - hr * 0.30, py - hr * 0.26, hr * 0.16, hr * 0.10, -0.45, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+    }
+  }
   if (!isNeutral) {
-    drawToycodeEmotionFx(c, emo, tSec, id);
+    drawToycodeEmotionFx(c, emo, tSec, id, petHeartsT);
   }
   c.restore();
 }
@@ -5366,6 +5452,7 @@ function createJsFallbackPip() {
   let sleepMode = '', sleepWakeSimAt = 0, nextAutoNapSimAt = 0, prevFaceDown = false;
   let wakeTapCount = 0, lastWakeTapAt = -10, wakeTapFlashUntil = 0, wokeSleepyUntil = 0, vigorWakeGraceUntil = 0;
   let chargeOverlayUntil = 0, chargeTickAcc = 0, chargeBatAcc = 0, chargeMoodStart = -10;
+  let petStartAt = -10, petSnapPopped = false;
   let qrIndex = 0, notifyBannerText = '', notifyBannerUntil = 0;
   let settingsScroll = 0, settingsScrollTarget = 0, settingsVel = 0, settingsPressedId = null, settingsDragMoved = false;
   let boardTempVis = 34.2, boardSramVis = 214, boardPsramVis = 2.4, deviceBoardStats = null;
@@ -7534,7 +7621,7 @@ function createJsFallbackPip() {
     }
   }
   const CLOSED_EYE_MOODS = new Set([
-    'happy', 'laughing', 'yes', 'pet', 'shake_happy', 'asleep', 'calm',
+    'happy', 'laughing', 'yes', 'shake_happy', 'asleep', 'calm',
     'exhausted', 'cheeky', 'poke', 'ouch', 'no'
   ]);
   const BLINK_DISABLED_MOODS = new Set([
@@ -8164,6 +8251,7 @@ function createJsFallbackPip() {
   }
   const EMOTION_PUPIL_MAP = {
     love: 'heart',
+    pet: 'heart',
     pleading: 'heart',
     shy: 'heart',
     yum: 'heart',
@@ -8202,7 +8290,7 @@ function createJsFallbackPip() {
     if (m === 'happy' || m === 'laughing' || m === 'yes') { p.kind = 'arcs_up'; return p; }
     if (m === 'charging') { p.kind = 'charging_bolts'; p.extra = 'charging_sparks'; return p; }
     if (m === 'shake_happy') { p.kind = 'arcs_up'; p.closedEyes = true; return p; }
-    if (m === 'pet') { p.kind = 'arcs_up'; p.closedEyes = true; p.extra = 'pet_hearts'; return p; }
+    if (m === 'pet') { p.kind = 'normal'; p.sx = 1.06; p.sy = 1.08; p.pupilScale = 1.18; p.blush = true; p.extra = 'pet_hearts'; return p; }
     if (m === 'joyful' || m === 'yum' || m === 'play') {
       p.kind = 'd_shape'; p.gazeY = 0.25; p.sy = 0.94; p.pupilScale = 1.14;
       return p;
@@ -8345,6 +8433,10 @@ function createJsFallbackPip() {
     return p;
   }
   function setReact(r, dur = 2.4, text = '') {
+    if (r === 'pet' && st.reaction !== 'pet') {
+      petStartAt = tSec;
+      petSnapPopped = false;
+    }
     st.reaction = r;
     reactLeft = dur;
     reactDurTotal = dur;
@@ -8352,6 +8444,41 @@ function createJsFallbackPip() {
       reactText = text;
       reactTextUntil = tSec + Math.max(dur, 1.5);
     }
+  }
+  function getPetPhase() {
+    const sm01 = t => { const u = Math.max(0, Math.min(1, t)); return u * u * u * (u * (u * 6 - 15) + 10); };
+    const e = Math.max(0, tSec - petStartAt);
+    const HOLD_END = 0.82;
+    if (e < HOLD_END) {
+      const lid = sm01(e / 0.24);
+      const down = sm01(e / 0.48);
+      return {
+        stage: 'down',
+        elapsed: e,
+        lid,
+        downAmt: down,
+        snapLift: 0,
+        openPop: 1,
+        heartsStarted: false,
+        heartsElapsed: -1
+      };
+    }
+    const after = e - HOLD_END;
+    const lid = 1 - sm01(after / 0.20);
+    const liftU = Math.min(1, after / 0.30);
+    const easeOut = 1 - Math.pow(1 - liftU, 4);
+    const overU = Math.min(1, after / 0.40);
+    const overshoot = after < 0.40 ? Math.sin(overU * Math.PI) * (1 - overU * 0.25) : 0;
+    return {
+      stage: after < 0.42 ? 'snap' : 'hold',
+      elapsed: e,
+      lid,
+      downAmt: 1 - easeOut,
+      snapLift: overshoot,
+      openPop: 1 + overshoot * 0.07,
+      heartsStarted: true,
+      heartsElapsed: after
+    };
   }
   function getChargePhase() {
     const sm01 = t => { const u = Math.max(0, Math.min(1, t)); return u * u * (3 - 2 * u); };
@@ -12753,18 +12880,27 @@ function createJsFallbackPip() {
       Math.cos(wT * 0.94 + 0.4) * 0.014 +
       Math.sin(wT * 1.89) * 0.007
     );
+    const petPhaseNow = (!isSleepState && activeMood === 'pet') ? getPetPhase() : null;
     const tiltFactor = osCfg.eco ? 0 : (tSec < lookAtUserUntil ? 0.25 : 0.55);
     const lookRelax = 1 - sleepClose;
-    const rawGazeX = eyeOffset[0] * tiltFactor * closedGazeScale + lookOffset[0] + microOffset[0] + driftX;
-    const rawGazeY = eyeOffset[1] * tiltFactor * closedGazeScale + lookOffset[1] + microOffset[1] + driftY;
+    let rawGazeX = eyeOffset[0] * tiltFactor * closedGazeScale + lookOffset[0] + microOffset[0] + driftX;
+    let rawGazeY = eyeOffset[1] * tiltFactor * closedGazeScale + lookOffset[1] + microOffset[1] + driftY;
+    if (petPhaseNow) {
+      rawGazeX *= (1 - petPhaseNow.downAmt * 0.85);
+      rawGazeY = rawGazeY * (1 - petPhaseNow.downAmt * 0.78) + petPhaseNow.downAmt * 0.94 - petPhaseNow.snapLift * 0.16;
+    }
     const lookX = Math.max(-1, Math.min(1, rawGazeX)) * lookRelax;
     const lookY = Math.max(-1, Math.min(1, rawGazeY)) * lookRelax;
     const lookLen = Math.hypot(lookX, lookY);
     const nx = lookLen > 1 ? lookX / lookLen : lookX;
     const ny = lookLen > 1 ? lookY / lookLen : lookY;
 
-    const rawFaceX = eyeOffset[0] * (tiltFactor * 0.65) * closedGazeScale + facePose[0] + driftX * 0.45;
-    const rawFaceY = eyeOffset[1] * (tiltFactor * 0.65) * closedGazeScale + facePose[1] + driftY * 0.45;
+    let rawFaceX = eyeOffset[0] * (tiltFactor * 0.65) * closedGazeScale + facePose[0] + driftX * 0.45;
+    let rawFaceY = eyeOffset[1] * (tiltFactor * 0.65) * closedGazeScale + facePose[1] + driftY * 0.45;
+    if (petPhaseNow) {
+      rawFaceX *= (1 - petPhaseNow.downAmt * 0.85);
+      rawFaceY = rawFaceY * (1 - petPhaseNow.downAmt * 0.78) + petPhaseNow.downAmt * 0.82 - petPhaseNow.snapLift * 0.14;
+    }
     const faceX = Math.max(-1, Math.min(1, rawFaceX)) * lookRelax;
     const faceY = Math.max(-1, Math.min(1, rawFaceY)) * lookRelax;
     const faceYaw = faceX * 0.64;
@@ -12778,10 +12914,11 @@ function createJsFallbackPip() {
     const beatPulse = (typeof simBeatPulse === 'number' && !isSleepState && _pulseAgeMs < 550) ? simBeatPulse * Math.exp(-_pulseAgeMs / 155) : 0;
     const beatBounceY = -beatPulse * 13 - beatNow * 5;
     const beatTilt = Math.sin(tSec * 7.5) * beatNow * 0.095 + (typeof simBeatDir === 'number' ? simBeatDir : 1) * beatPulse * 0.06;
+    const petShiftY = petPhaseNow ? (petPhaseNow.downAmt * 42 - petPhaseNow.snapLift * 10) : 0;
     const emoDx = breathSway * 2.4 * lookRelax + Math.sin(tSec * 3.8) * beatNow * 5;
-    const emoDy = breathWave * (4.2 * (1 - sleepClose * 0.57)) + (-Math.abs(Math.sin(tSec * 2.8)) * 5.2 * emoBuoy * lookRelax) + emoHeavyY * lookRelax + moodHopY * lookRelax + beatBounceY * lookRelax + 26 * sleepClose;
+    const emoDy = breathWave * (4.2 * (1 - sleepClose * 0.57)) + (-Math.abs(Math.sin(tSec * 2.8)) * 5.2 * emoBuoy * lookRelax) + emoHeavyY * lookRelax + moodHopY * lookRelax + beatBounceY * lookRelax + petShiftY * lookRelax + 26 * sleepClose;
     const R_FACE = 198;
-    const EYE_HALF_ANG = 0.60 + eyeSpread * lookRelax;
+    const EYE_HALF_ANG = (0.60 + eyeSpread * lookRelax) * (petPhaseNow ? (1 - petPhaseNow.downAmt * 0.42) : 1);
     const thetaL = -EYE_HALF_ANG + faceYaw;
     const thetaR = EYE_HALF_ANG + faceYaw;
     const pitchSquash = 1 - 0.14 * Math.abs(Math.sin(facePitch));
@@ -12822,7 +12959,8 @@ function createJsFallbackPip() {
         blink: tcBlink,
         mood: tcMoodOn ? activeMood : 'neutral',
         tSec,
-        bg: tcBgHex
+        bg: tcBgHex,
+        petElapsed: petPhaseNow ? petPhaseNow.elapsed : -1
       });
       ctx.restore();
       ctx.restore();
@@ -13212,13 +13350,51 @@ function createJsFallbackPip() {
       const popAmt = (!isEyeClosed && !blink) ? saccadePop : 0;
       prof.sx *= (1 + popAmt * 0.045);
       prof.sy *= (1 - popAmt * 0.035);
+      const petShrink = petPhaseNow ? (1 - petPhaseNow.downAmt * 0.34) : 1;
+      if (petPhaseNow && !isEyeClosed) {
+        prof.sx *= petShrink;
+        prof.sy *= petShrink;
+        if (petPhaseNow.lid >= 0.78) {
+          // Drawn right after ptMorph below
+        } else if (petPhaseNow.lid > 0.02) {
+          prof.sy *= Math.max(0.08, 1 - petPhaseNow.lid * 0.94);
+          prof.sx *= 1 + petPhaseNow.lid * 0.09;
+        } else if (petPhaseNow.openPop > 1.001) {
+          prof.sy *= petPhaseNow.openPop;
+          prof.sx *= 1 - (petPhaseNow.openPop - 1) * 0.25;
+        }
+      }
       if (!blink && blinkAmt > 0.01 && !isEyeClosed) {
         prof.sy *= Math.max(0.08, 1 - blinkAmt * 0.94);
         prof.sx *= 1 + blinkAmt * 0.08;
       }
-      const ptMorph = (prof.morphSy < 0.999 || prof.morphSx !== 1)
+      const ptMorphBase = (prof.morphSy < 0.999 || prof.morphSx !== 1)
         ? (x, y) => pt(ex + (x - ex) * prof.morphSx, ey + (y - ey) * prof.morphSy)
         : pt;
+      const petEyeRot = (petPhaseNow && !isEyeClosed && petPhaseNow.downAmt > 0.001)
+        ? (isRight ? -1 : 1) * 0.28 * petPhaseNow.downAmt
+        : 0;
+      const ptMorph = petEyeRot !== 0
+        ? (x, y) => {
+            const dx = x - ex, dy = y - ey;
+            const ca = Math.cos(petEyeRot), sa = Math.sin(petEyeRot);
+            return ptMorphBase(ex + dx * ca - dy * sa, ey + dx * sa + dy * ca);
+          }
+        : ptMorphBase;
+      if (petPhaseNow && !isEyeClosed && petPhaseNow.lid >= 0.78) {
+        const arcPts = [];
+        const rxP = 44 * prof.sx;
+        const arcDip = 9 * petShrink;
+        const lwP = Math.max(8.5, 12.5 * petShrink);
+        for (let i = 0; i <= 18; i++) {
+          const u = -1 + 2 * (i / 18);
+          arcPts.push([ex + u * rxP, ey + arcDip * (1 - u * u) - 2 * petShrink]);
+        }
+        drawNeonStrokeGlow(arcPts, ptMorph, lwP, 'round', 'round');
+        ctx.strokeStyle = color;
+        strokePts(arcPts, ptMorph, lwP, 'round', 'round');
+        return;
+      }
 
       if (prof.kind === 'arcs_down') {
         const pts = sampleArcPts(ex, ey - 10, 42 * prof.sx, Math.PI * 0.14, Math.PI * 0.86, 22);
@@ -13237,9 +13413,6 @@ function createJsFallbackPip() {
           drawNeonStrokeGlow([[ex - 41, ey], [ex + 41, ey]], pt, 14);
           ctx.fillStyle = color;
           fillPts(sampleRoundRectPts(ex - 48, ey - 7, 96, 14, 7, 7, 7, 7), pt);
-        }
-        if (prof.extra === 'pet_hearts') {
-          drawPetHearts(ex, ey, isRight, pt);
         }
         return;
       }
@@ -13705,6 +13878,50 @@ function createJsFallbackPip() {
       ctx.fillStyle = '#ff6b98';
       fillPts(sampleHeartPts(hx, hy, pulse), (a, b) => [a, b]);
       ctx.restore();
+    } else if (extraType === 'pet_hearts') {
+      // Hearts start rising from the very bottom only once eyes snap up & open toward the user
+      if (petPhaseNow && !petPhaseNow.heartsStarted) {
+        // Hold off until the sharp upward glance & eye open completes
+      } else {
+        const petPal = ['#ff2d6f', '#ff5c94', '#ff85b3', '#ff477e', '#ffa3c4'];
+        const count = 14;
+        const hT = petPhaseNow ? petPhaseNow.heartsElapsed : tSec;
+        for (let i = 0; i < count; i++) {
+          const spd = 0.28 + (i % 4) * 0.065;
+          let p;
+          if (petPhaseNow) {
+            const pRaw = hT * spd - i * 0.068;
+            if (pRaw < 0) continue;
+            p = pRaw % 1;
+          } else {
+            p = (tSec * spd + i * 0.137) % 1;
+          }
+          const lane = (i + 0.5) / count;
+          const baseX = 48 + lane * (S - 96);
+          const sway = Math.sin(p * Math.PI * 2 + i * 1.45) * (16 + (i % 3) * 6);
+          const hx = baseX + sway;
+          const hy = S + 26 - p * (S + 62);
+          const size = (0.30 + (i % 3) * 0.12) * (0.86 + Math.sin(p * Math.PI) * 0.24);
+          const fadeIn = Math.min(1, p / 0.11);
+          const fadeOut = Math.min(1, (1 - p) / 0.16);
+          const alpha = Math.max(0, Math.min(fadeIn, fadeOut)) * 0.92;
+          if (alpha <= 0.02) continue;
+          const tilt = Math.sin(p * Math.PI * 2 + i * 0.9) * 0.24;
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.translate(hx, hy);
+          ctx.rotate(tilt);
+          ctx.fillStyle = petPal[i % petPal.length];
+          fillPts(sampleHeartPts(0, 0, size), (a, b) => [a, b]);
+          if (size > 0.36) {
+            ctx.fillStyle = 'rgba(255,255,255,0.68)';
+            ctx.beginPath();
+            ctx.ellipse(-11 * size, -12 * size, 5.2 * size, 3.4 * size, -0.45, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+      }
     } else if (extraType === 'question') {
       const qBob = Math.sin(tSec * 3.4) * 5;
       const qRot = Math.sin(tSec * 2.6) * 0.14;
@@ -14323,7 +14540,23 @@ function createJsFallbackPip() {
           restSleepyAnnounced = false;
           postponeAutoNap();
           st.love = Math.min(1, st.love + 0.025);
-          setReact('pet', 1.6, '*мурр~*');
+          setReact('pet', 2.4, '*мурр~*');
+          const camPet = camLookTarget();
+          lookAtUserUntil = tSec + 3.0;
+          gazeMode = 'user';
+          pupilCenterTarget = 0;
+          const ppTouch = getPetPhase();
+          if (ppTouch.stage === 'down') {
+            lookTarget = [camPet[0] * 0.20, 0.90];
+            facePoseTarget = [camPet[0] * 0.10, 0.74];
+            lookSmoothTime = 0.28;
+            faceSmoothTime = 0.36;
+          } else {
+            lookTarget = [camPet[0] * 0.48, camPet[1] * 0.48];
+            facePoseTarget = [camPet[0] * 0.24, camPet[1] * 0.24];
+            lookSmoothTime = 0.14;
+            faceSmoothTime = 0.20;
+          }
           if (hapticLeft < 0.12) triggerHaptic('SOFT_PURR', 0.45);
           if (tSec >= nextPurrSoundAt) {
             M._sim_say(6);
@@ -15860,8 +16093,13 @@ function createJsFallbackPip() {
         if (tSec < lookAtUserUntil && (gazeMode === 'user' || gazeMode === 'turned_peek')) {
           const camPt = camLookTarget();
           if (gazeMode === 'user') {
-            lookTarget = [camPt[0] * 0.55, camPt[1] * 0.55];
-            facePoseTarget = [camPt[0] * 0.35, camPt[1] * 0.35];
+            if (activeMoodNow === 'pet' && getPetPhase().stage === 'down') {
+              lookTarget = [camPt[0] * 0.22, 0.86];
+              facePoseTarget = [camPt[0] * 0.12, 0.68];
+            } else {
+              lookTarget = [camPt[0] * 0.55, camPt[1] * 0.55];
+              facePoseTarget = [camPt[0] * 0.35, camPt[1] * 0.35];
+            }
           }
         }
         if (tSec >= nextGazeAt) {
@@ -15876,12 +16114,16 @@ function createJsFallbackPip() {
             lookSmoothTime = 0.09;
             faceSmoothTime = 0.28;
             dwell = (1.1 + Math.random() * 1.4) * pacingScale;
-          } else if (activeMoodNow === 'pleading') {
+          } else if (activeMoodNow === 'pleading' || activeMoodNow === 'pet') {
             const camPt = camLookTarget();
             gazeMode = 'user';
             pupilCenterTarget = 0;
-            lookTarget = [camPt[0] * 0.5, camPt[1] * 0.5 - 0.08];
-            facePoseTarget = [camPt[0] * 0.35, -0.06];
+            lookTarget = activeMoodNow === 'pet'
+              ? [camPt[0] * 0.48, camPt[1] * 0.48]
+              : [camPt[0] * 0.5, camPt[1] * 0.5 - 0.08];
+            facePoseTarget = activeMoodNow === 'pet'
+              ? [camPt[0] * 0.24, camPt[1] * 0.24]
+              : [camPt[0] * 0.35, -0.06];
             idleRollTarget = (Math.random() < 0.7 ? (Math.random() < 0.5 ? -1 : 1) * 0.14 : 0);
             lookAtUserUntil = tSec + 2.4;
             lookSmoothTime = 0.20;
@@ -16100,9 +16342,11 @@ function createJsFallbackPip() {
           if (typeof window._pipScheduleAutoPupil === 'function') window._pipScheduleAutoPupil(false);
         }
       }
-      const wantPupilStyle = (!autoPupOn && emoPupOn)
-        ? getEmotionPupilStyle(activeMoodNow)
-        : (curEyeStyleNow.pupilStyle || 'default');
+      const wantPupilStyle = activeMoodNow === 'pet'
+        ? 'heart'
+        : ((!autoPupOn && emoPupOn)
+          ? getEmotionPupilStyle(activeMoodNow)
+          : (curEyeStyleNow.pupilStyle || 'default'));
       window._pipLivePupilStyle = wantPupilStyle;
       if (wantPupilStyle !== pupilAnim.curStyle) {
         pupilAnim.prevStyle = pupilAnim.morph >= 0.55 ? pupilAnim.curStyle : pupilAnim.prevStyle;
@@ -16201,6 +16445,35 @@ function createJsFallbackPip() {
           ea.springSyV += 4.2;
         }
         spawnMoodTransitionParticles(lastAnimMood, 'charging', 'pop');
+      }
+      if (animMood === 'pet' && lastAnimMood !== 'pet') {
+        if (st.reaction !== 'pet') {
+          petStartAt = tSec;
+          petSnapPopped = false;
+        }
+        blinkLeft = 0; doubleBlinkPending = false;
+      }
+      if (animMood === 'pet' && !petSnapPopped) {
+        const ppNow = getPetPhase();
+        if (ppNow.heartsStarted) {
+          petSnapPopped = true;
+          const camPetSnap = camLookTarget();
+          lookAtUserUntil = tSec + 3.0;
+          gazeMode = 'user';
+          pupilCenterTarget = 0;
+          lookTarget = [camPetSnap[0] * 0.48, camPetSnap[1] * 0.48];
+          facePoseTarget = [camPetSnap[0] * 0.24, camPetSnap[1] * 0.24];
+          lookSmoothTime = 0.14;
+          faceSmoothTime = 0.20;
+          moodHopYV -= 68;
+          eyeSpreadV += 0.08;
+          moodGlowBoostV += 1.2;
+          for (let i = 0; i < 2; i++) {
+            const ea = eyeAnim[i];
+            ea.springSxV -= 0.5;
+            ea.springSyV += 1.8;
+          }
+        }
       }
       lastAnimMood = animMood;
 

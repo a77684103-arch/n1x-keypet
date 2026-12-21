@@ -1781,7 +1781,7 @@ function getToycodeEyeBase(mood, isRight) {
   if (m === 'happy' || m === 'laughing' || m === 'yes') { p.kind = 'arcs_up'; return p; }
   if (m === 'charging') { p.kind = 'charging_bolts'; return p; }
   if (m === 'shake_happy') { p.kind = 'arcs_up'; p.closedEyes = true; return p; }
-  if (m === 'pet') { p.kind = 'arcs_up'; p.closedEyes = true; return p; }
+  if (m === 'pet') { p.sx = 1.05; p.sy = 1.06; p.pupilScale = 1.18; p.heartEye = true; return p; }
   if (m === 'joyful' || m === 'yum' || m === 'play') {
     p.kind = 'd_shape'; p.gazeY = 0.22; p.sy = 0.96; p.pupilScale = 1.12;
     return p;
@@ -2567,11 +2567,12 @@ function drawToycodeVectorZ(c, x, y, s, color) {
   c.restore();
 }
 
-function drawToycodeEmotionFx(c, emo, tSec, id) {
+function drawToycodeEmotionFx(c, emo, tSec, id, petHeartsT = 99) {
   const ex = emo.extra;
   const pal = getToycodePalette(id);
   const skipBlush = id === 'super_happy' || id === 'super_pink_heart' || id === 'pizza_face' || id === 'golden_wink' || id === 'starry_eyes' || id === 'tsundere_blue' || id === 'isabella_swirl';
-  if (emo.blush > 0.01 && !skipBlush) {
+  const blushFade = ex === 'pet_hearts' && petHeartsT < 0 ? Math.max(0.22, Math.min(1, (petHeartsT + 0.82) / 0.48)) : 1;
+  if (emo.blush * blushFade > 0.01 && !skipBlush) {
     const rawSp = TOYCODE_EYE_SPEC[id] || {};
     const bxBase = Number.isFinite(rawSp.ex) ? Math.min(104, Math.max(66, rawSp.ex + (rawSp.rx || 18) * 0.85)) : 84;
     const byBase = Number.isFinite(rawSp.ey) ? Math.min(34, rawSp.ey + (rawSp.ry || 20) + 28) : 12;
@@ -2580,7 +2581,7 @@ function drawToycodeEmotionFx(c, emo, tSec, id) {
       const bx = side * bxBase;
       const by = byBase;
       const g = c.createRadialGradient(bx, by, 4, bx, by, 30);
-      g.addColorStop(0, `rgba(255, 114, 152, ${(emo.blush * 0.44).toFixed(3)})`);
+      g.addColorStop(0, `rgba(255, 114, 152, ${(emo.blush * blushFade * 0.44).toFixed(3)})`);
       g.addColorStop(1, 'rgba(255, 114, 152, 0)');
       c.fillStyle = g;
       c.beginPath();
@@ -2689,7 +2690,42 @@ function drawToycodeEmotionFx(c, emo, tSec, id) {
     c.fill();
     c.fillStyle = 'rgba(255,255,255,0.85)';
     c.beginPath(); c.ellipse(sx - 3, sy + 2.5, 2.2, 4.5, -0.25, 0, Math.PI * 2); c.fill();
-  } else if (ex === 'pet_hearts' || ex === 'love_hearts') {
+  } else if (ex === 'pet_hearts') {
+    if (petHeartsT < 0) { c.restore(); return; }
+    const pal = ['#ff2d6f', '#ff5c94', '#ff85b3', '#ff477e', '#ffa3c4'];
+    const progressive = petHeartsT < 90;
+    for (let i = 0; i < 10; i++) {
+      const spd = 0.30 + (i % 3) * 0.08;
+      let p;
+      if (progressive) {
+        const pRaw = petHeartsT * spd - i * 0.075;
+        if (pRaw < 0) continue;
+        p = pRaw % 1;
+      } else {
+        p = (tSec * spd + i * 0.173) % 1;
+      }
+      const lane = ((i + 0.5) / 10) * 2 - 1;
+      const hx = lane * 134 + Math.sin(p * Math.PI * 2 + i * 1.3) * 14;
+      const hy = 166 - p * 336;
+      const hr = (8.5 + (i % 3) * 3.8) * (0.82 + Math.sin(p * Math.PI) * 0.25);
+      const fadeIn = Math.min(1, p / 0.12);
+      const fadeOut = Math.min(1, (1 - p) / 0.18);
+      const alpha = Math.max(0, Math.min(fadeIn, fadeOut)) * 0.94;
+      if (alpha <= 0.02) continue;
+      c.save();
+      c.globalAlpha = alpha;
+      c.translate(hx, hy);
+      c.rotate(Math.sin(p * Math.PI * 2 + i) * 0.22);
+      drawToycodeHeart(c, 0, 0, hr, pal[i % pal.length]);
+      if (hr > 10) {
+        c.fillStyle = 'rgba(255,255,255,0.65)';
+        c.beginPath();
+        c.ellipse(-hr * 0.30, -hr * 0.26, hr * 0.14, hr * 0.09, -0.45, 0, Math.PI * 2);
+        c.fill();
+      }
+      c.restore();
+    }
+  } else if (ex === 'love_hearts') {
     for (let i = 0; i < 4; i++) {
       const p = (tSec * 0.58 + i * 0.25) % 1;
       const side = i % 2 === 0 ? -1 : 1;
@@ -5765,15 +5801,43 @@ function drawToycodeVectorFace(c, id, opts = {}) {
   const bgCol = opts.bg || (typeof getToycodeBgHex === 'function' ? getToycodeBgHex() : '#ffffff');
   const isDarkBg = isToycodeDarkColor(bgCol);
 
+  // Two-stage petting choreography: smoothly close eyes, shrink & tilt outward toward bottom center -> smoothly lift & open straight at user + hearts rise
+  const tcSm01 = t => { const u = Math.max(0, Math.min(1, t)); return u * u * u * (u * (u * 6 - 15) + 10); };
+  const petActive = !isNeutral && !opts.thumb && mood === 'pet';
+  const petElapsed = petActive ? (typeof opts.petElapsed === 'number' && opts.petElapsed >= 0 ? opts.petElapsed : 99) : -1;
+  let petLid = 0, petDown = 0, petSnapLift = 0, petOpenPop = 1, petHeartsT = 99;
+  const PET_HOLD_END = 0.82;
+  if (petActive) {
+    petHeartsT = petElapsed >= 90 ? 99 : (petElapsed - PET_HOLD_END);
+    if (petElapsed < PET_HOLD_END) {
+      petLid = tcSm01(petElapsed / 0.24);
+      petDown = tcSm01(petElapsed / 0.48);
+    } else if (petElapsed < 1.28) {
+      const after = petElapsed - PET_HOLD_END;
+      petLid = 1 - tcSm01(after / 0.20);
+      const liftU = Math.min(1, after / 0.30);
+      petDown = 1 - (1 - Math.pow(1 - liftU, 4));
+      petSnapLift = Math.sin(Math.min(1, after / 0.40) * Math.PI) * (1 - Math.min(1, after / 0.40) * 0.25);
+      petOpenPop = 1 + petSnapLift * 0.07;
+    }
+  }
+  const effGx = petActive ? (gxBase * (1 - petDown * 0.85)) : gxBase;
+  const effGy = Math.max(-1, Math.min(1, petActive ? (gyBase * (1 - petDown * 0.78) + petDown * 0.94 - petSnapLift * 0.10) : gyBase));
+
   c.save();
   if (!isNeutral && (emo.shakeX || emo.shakeY)) {
     c.translate(emo.shakeX, emo.shakeY);
   }
   if (!opts.thumb) {
-    c.translate(gxBase * 3.8, gyBase * 2.6);
+    c.translate(effGx * 3.8, effGy * 2.6);
   }
-  if (spec.squint && blink > 0.02) {
-    c.scale(1, 1 - blink * 0.14);
+  if (petActive && (petDown > 0.001 || petSnapLift > 0.001)) {
+    const petTuckScale = 1 - petDown * 0.34;
+    c.translate(0, petDown * 56 - petSnapLift * 6.0);
+    c.scale(petTuckScale * (1 - petSnapLift * 0.02), petTuckScale * petOpenPop);
+  }
+  if (spec.squint && Math.max(blink, petLid) > 0.02) {
+    c.scale(1, 1 - Math.max(blink, petLid) * (petLid > 0.02 ? 0.26 : 0.14));
   }
 
   // Unified super_pink_heart-style emotion language for ALL 14 ToyCodes:
@@ -5828,7 +5892,7 @@ function drawToycodeVectorFace(c, id, opts = {}) {
       moodLid = 0.24;
     }
   }
-  const effBlink = opts.thumb ? 0 : Math.max(blink, moodLid);
+  const effBlink = opts.thumb ? 0 : Math.max(blink, moodLid, petLid);
 
   if (isSmooth) {
     // 100% pure Canvas2D silky-smooth gradient vector art
@@ -5839,7 +5903,7 @@ function drawToycodeVectorFace(c, id, opts = {}) {
         sctx.clearRect(0, 0, scv.width, scv.height);
         sctx.save();
         sctx.translate(scv.width / 2, scv.height / 2);
-        drawToycodeSmoothFace(sctx, id, gxBase, gyBase, effBlink, tSec, emo, isDarkBg);
+        drawToycodeSmoothFace(sctx, id, effGx, effGy, effBlink, tSec, emo, isDarkBg);
         sctx.restore();
         c.save();
         c.shadowColor = 'rgba(255, 255, 255, 0.34)';
@@ -5855,10 +5919,10 @@ function drawToycodeVectorFace(c, id, opts = {}) {
         c.drawImage(scv, -scv.width / 2, -scv.height / 2);
         c.restore();
       } else {
-        drawToycodeSmoothFace(c, id, gxBase, gyBase, effBlink, tSec, emo, isDarkBg);
+        drawToycodeSmoothFace(c, id, effGx, effGy, effBlink, tSec, emo, isDarkBg);
       }
     } else {
-      drawToycodeSmoothFace(c, id, gxBase, gyBase, effBlink, tSec, emo, isDarkBg);
+      drawToycodeSmoothFace(c, id, effGx, effGy, effBlink, tSec, emo, isDarkBg);
     }
   } else {
     // Razor-sharp 1:1 exact SVG Path2D vector rendering for classic graphic ToyCodes
@@ -5983,9 +6047,14 @@ function drawToycodeVectorFace(c, id, opts = {}) {
         c.closePath();
         c.fill();
         c.restore();
-        // Smooth curved lash edge sliding down gracefully with the eyelid
+        // Smooth curved lash edge sliding down gracefully with the eyelid (tilted outward left/right while lowered in pet mood)
         const lw = Math.max(3.0, Math.min(4.6, spec.rx * 0.22));
         c.save();
+        if (petActive && petDown > 0.001) {
+          c.translate(ex, lidY);
+          c.rotate(-side * 0.26 * petDown);
+          c.translate(-ex, -lidY);
+        }
         c.globalAlpha = Math.min(1, b * 3.0);
         c.strokeStyle = isDarkBg ? '#f4f7fc' : spec.fg;
         c.lineWidth = lw;
@@ -5999,8 +6068,25 @@ function drawToycodeVectorFace(c, id, opts = {}) {
     }
   }
 
+  if (!isNeutral && mood === 'pet' && !spec.squint && !opts.thumb && petLid < 0.45) {
+    const heartFade = Math.min(1, (0.45 - petLid) / 0.25);
+    const pulse = (1 + Math.sin(tSec * 6.4) * 0.08) * (0.85 + 0.15 * heartFade);
+    const hr = Math.max(7.2, Math.min(spec.rx * 0.56, spec.ry * 0.56)) * pulse;
+    for (const side of [-1, 1]) {
+      const px = side * spec.ex + effGx * 3.5;
+      const py = spec.ey + effGy * 2.5 + 1.5;
+      c.save();
+      c.globalAlpha = heartFade;
+      drawToycodeHeart(c, px, py, hr, '#ff2d6f');
+      c.fillStyle = 'rgba(255,255,255,0.78)';
+      c.beginPath();
+      c.ellipse(px - hr * 0.30, py - hr * 0.26, hr * 0.16, hr * 0.10, -0.45, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+    }
+  }
   if (!isNeutral) {
-    drawToycodeEmotionFx(c, emo, tSec, id);
+    drawToycodeEmotionFx(c, emo, tSec, id, petHeartsT);
   }
   c.restore();
 }
