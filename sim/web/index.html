@@ -20123,5 +20123,306 @@ requestAnimationFrame(frame);
 const advance = secs => { for (let t = 0; t < secs; t += 1 / 60) tick(last + 1000 / 60); };
 window.sim = { M, tgt, cur, dev, advance };
 </script>
+<script>
+(() => {
+  // Only render inside standalone /simulator/ tab; when embedded in docs/index.html the parent handles snow & mini n1x.
+  if (window.self !== window.top) return;
+  const viewEl = document.getElementById('view');
+  if (!viewEl) return;
+  const cv = document.createElement('canvas');
+  cv.id = 'simSeasonOverlay';
+  cv.setAttribute('aria-hidden', 'true');
+  cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5;';
+  viewEl.appendChild(cv);
+  const ctx = cv.getContext('2d');
+  if (!ctx) return;
+
+  const LS_SEASON = 'keypet.season';
+  const detectSeason = () => {
+    const m = new Date().getMonth();
+    if (m === 11 || m === 0 || m === 1) return 'winter';
+    if (m >= 2 && m <= 4) return 'spring';
+    if (m >= 5 && m <= 7) return 'summer';
+    return 'autumn';
+  };
+  let seasonMode = 'auto';
+  try { seasonMode = localStorage.getItem(LS_SEASON) || 'auto'; } catch {}
+  const getSeason = () => (seasonMode === 'auto' ? detectSeason() : (['winter','spring','summer','autumn','off'].includes(seasonMode) ? seasonMode : detectSeason()));
+  addEventListener('storage', e => {
+    if (e.key === LS_SEASON) { seasonMode = e.newValue || 'auto'; resetAll(); }
+  });
+  addEventListener('message', e => {
+    if (e.data && e.data.type === 'pip-season' && typeof e.data.season === 'string') {
+      seasonMode = e.data.season;
+      resetAll();
+    }
+  });
+
+  const AUTUMN_COLS = ['#f4c430', '#f27420', '#d6382e', '#e8981f', '#b82b24'];
+  const SAKURA_COLS = ['#ffd1dc', '#ffb7c5', '#ff99b4', '#fff0f3', '#ffc2d4'];
+  let W = 600, H = 600, dpr = 1;
+  let heights = new Float32Array(48);
+  let falling = [];
+  let burst = [];
+  const ms = { state: 'idle', normX: -0.05, dir: 1, strokePhase: 0, walkPhase: 0, timer: 0, idleWait: 1.4, blinkTimer: 2.2, blinkLeft: 0, scoop: 0, alpha: 0, cd: 0 };
+
+  function resize() {
+    const r = viewEl.getBoundingClientRect();
+    W = Math.max(200, Math.round(r.width));
+    H = Math.max(200, Math.round(r.height));
+    dpr = Math.min(2, devicePixelRatio || 1);
+    cv.width = Math.round(W * dpr);
+    cv.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const cols = Math.max(18, Math.min(84, Math.floor(W / 12)));
+    if (heights.length !== cols) {
+      heights = new Float32Array(cols);
+      seedDust(getSeason());
+    }
+  }
+  function seedDust(s) {
+    if (s === 'off') { heights.fill(0); return; }
+    const maxH = s === 'winter' ? 11 : 6;
+    for (let i = 0; i < heights.length; i++) {
+      const edge = Math.sin((i / Math.max(1, heights.length - 1)) * Math.PI);
+      heights[i] = edge * maxH * (0.45 + 0.55 * Math.pow(Math.sin(i * 0.72), 2));
+    }
+  }
+  function spawnItem(s, randY) {
+    const col = s === 'winter' ? '#f4f9ff' : s === 'autumn' ? AUTUMN_COLS[Math.floor(Math.random() * AUTUMN_COLS.length)] : SAKURA_COLS[Math.floor(Math.random() * SAKURA_COLS.length)];
+    return {
+      x: Math.random() * W,
+      y: randY ? Math.random() * H : -10 - Math.random() * 40,
+      vx: s === 'winter' ? (-8 + Math.random() * 16) : (10 + Math.random() * 18),
+      vy: s === 'winter' ? (28 + Math.random() * 34) : (34 + Math.random() * 32),
+      swayAmp: s === 'winter' ? (12 + Math.random() * 16) : (20 + Math.random() * 20),
+      swayFreq: 0.7 + Math.random() * 1.1,
+      phase: Math.random() * Math.PI * 2,
+      sz: s === 'winter' ? (1.8 + Math.random() * 2.6) : (4.5 + Math.random() * 3.5),
+      rot: Math.random() * Math.PI * 2,
+      vrot: (Math.random() - 0.5) * (s === 'winter' ? 0.5 : 3.0),
+      col,
+      alpha: s === 'winter' ? (0.55 + Math.random() * 0.4) : (0.75 + Math.random() * 0.22)
+    };
+  }
+  function resetAll() {
+    const s = getSeason();
+    falling = [];
+    burst = [];
+    if (s !== 'off') {
+      const cnt = s === 'winter' ? 54 : 34;
+      for (let i = 0; i < cnt; i++) falling.push(spawnItem(s, true));
+    }
+    seedDust(s);
+    ms.state = 'idle'; ms.normX = -0.05; ms.alpha = 0; ms.scoop = 0; ms.idleWait = 1.4;
+  }
+  resize();
+  resetAll();
+  addEventListener('resize', resize);
+
+  viewEl.addEventListener('mousemove', e => {
+    const r = viewEl.getBoundingClientRect();
+    const px = e.clientX - r.left, py = e.clientY - r.top;
+    if (py < H - 46) return;
+    const n = heights.length, segW = W / n, idx = Math.floor(px / segW);
+    for (let i = Math.max(0, idx - 3); i <= Math.min(n - 1, idx + 3); i++) {
+      if (heights[i] > 0.5) {
+        const take = Math.min(heights[i], 3.5);
+        heights[i] = Math.max(0, heights[i] - take);
+        if (burst.length < 100) {
+          burst.push({ x: (i + 0.5) * segW, y: H - heights[i], vx: (Math.random() - 0.5) * 140, vy: -80 - Math.random() * 90, sz: 2.2 + Math.random() * 2.2, col: '#f4f9ff', age: 0, life: 0.65 + Math.random() * 0.35 });
+        }
+      }
+    }
+  }, { passive: true });
+
+  function drawFlake(c, p, s) {
+    c.save(); c.translate(p.x, p.y); c.rotate(p.rot || 0);
+    c.fillStyle = p.col;
+    if (s === 'winter') {
+      c.beginPath(); c.arc(0, 0, p.sz, 0, Math.PI * 2); c.fill();
+    } else {
+      c.beginPath(); c.ellipse(0, 0, p.sz, p.sz * 0.55, 0, 0, Math.PI * 2); c.fill();
+    }
+    c.restore();
+  }
+  function drawTool(c, s, dir, strokeAmt, scoop) {
+    const reach = 12 + strokeAmt * 4.5;
+    c.save(); c.scale(dir, 1);
+    c.strokeStyle = '#d7b48a'; c.lineWidth = 2.1; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(-2, 4); c.lineTo(reach, 8 + strokeAmt * 2); c.stroke();
+    if (s === 'winter') {
+      c.fillStyle = '#5bb8ff';
+      c.beginPath(); c.roundRect(reach - 1, 5 + strokeAmt * 2, 7.5, 6.2, 1.5); c.fill();
+      if (scoop > 0.08) {
+        c.fillStyle = '#f4f9ff';
+        c.beginPath(); c.arc(reach + 3, 5 + strokeAmt * 2, 2.2 + scoop * 2.1, Math.PI, 0); c.fill();
+      }
+    } else {
+      c.fillStyle = '#e0a94c';
+      c.beginPath(); c.moveTo(reach - 1, 6 + strokeAmt * 2); c.lineTo(reach + 6, 4 + strokeAmt * 2); c.lineTo(reach + 7, 11 + strokeAmt * 2); c.lineTo(reach - 1, 11 + strokeAmt * 2); c.closePath(); c.fill();
+    }
+    c.restore();
+  }
+
+  let lastAt = performance.now();
+  function loop(now) {
+    requestAnimationFrame(loop);
+    if (document.hidden) { lastAt = now; return; }
+    const dt = Math.min(0.05, Math.max(0.004, (now - lastAt) / 1000));
+    lastAt = now;
+    const s = getSeason();
+    ctx.clearRect(0, 0, W, H);
+    if (s === 'off') return;
+
+    const tSec = now * 0.001;
+    const n = heights.length, segW = W / n;
+    for (let i = 0; i < falling.length; i++) {
+      const p = falling[i];
+      p.x += (p.vx + Math.sin(tSec * p.swayFreq + p.phase) * p.swayAmp * 0.4) * dt;
+      p.y += p.vy * dt;
+      p.rot += p.vrot * dt;
+      if (p.y >= H - 4) {
+        const idx = Math.max(0, Math.min(n - 1, Math.floor(p.x / segW)));
+        const cap = s === 'winter' ? 18 : 10;
+        const add = s === 'winter' ? 1.8 : 1.2;
+        heights[idx] = Math.min(cap, heights[idx] + add);
+        if (idx > 0) heights[idx - 1] = Math.min(cap, heights[idx - 1] + add * 0.5);
+        if (idx < n - 1) heights[idx + 1] = Math.min(cap, heights[idx + 1] + add * 0.5);
+        falling[i] = spawnItem(s, false);
+        continue;
+      }
+      if (p.x < -30 || p.x > W + 30) { falling[i] = spawnItem(s, false); continue; }
+      ctx.save(); ctx.globalAlpha = p.alpha; drawFlake(ctx, p, s); ctx.restore();
+    }
+
+    // Bottom snowdrift
+    let totalH = 0, maxH = 0, tallIdx = 0;
+    for (let i = 0; i < n; i++) { totalH += heights[i]; if (heights[i] > maxH) { maxH = heights[i]; tallIdx = i; } }
+    if (totalH > 1) {
+      if (s === 'winter') {
+        ctx.beginPath(); ctx.moveTo(0, H);
+        for (let i = 0; i < n; i++) ctx.lineTo((i + 0.5) * segW, H - heights[i] * 0.85);
+        ctx.lineTo(W, H); ctx.closePath(); ctx.fillStyle = 'rgba(182,214,248,0.45)'; ctx.fill();
+        ctx.beginPath(); ctx.moveTo(0, H);
+        for (let i = 0; i < n; i++) {
+          const x = (i + 0.5) * segW, y = H - heights[i];
+          if (i === 0) ctx.lineTo(x, y);
+          else { const px = (i - 0.5) * segW, py = H - heights[i - 1]; ctx.quadraticCurveTo(px, py, (px + x) / 2, (py + y) / 2); }
+        }
+        ctx.lineTo(W, H); ctx.closePath(); ctx.fillStyle = '#f4f9ff'; ctx.fill();
+      } else {
+        for (let i = 0; i < n; i++) {
+          if (heights[i] < 0.7) continue;
+          ctx.fillStyle = s === 'autumn' ? AUTUMN_COLS[i % AUTUMN_COLS.length] : SAKURA_COLS[i % SAKURA_COLS.length];
+          ctx.beginPath(); ctx.ellipse((i + 0.5) * segW, H - heights[i] * 0.45, 5.2, 2.8, (i % 5) * 0.4, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    }
+
+    // Mini n1x shoveling snow along the bottom of the standalone simulator
+    const triggerTotal = s === 'winter' ? 68 : 42;
+    const doneTotal = s === 'winter' ? 18 : 12;
+    const speedScale = Math.max(0.45, Math.min(1.0, 260 / Math.max(200, W)));
+    ms.blinkTimer -= dt;
+    if (ms.blinkTimer <= 0) { ms.blinkLeft = 0.13; ms.blinkTimer = 2.4 + Math.random() * 2.6; }
+    if (ms.blinkLeft > 0) ms.blinkLeft = Math.max(0, ms.blinkLeft - dt);
+    ms.cd = Math.max(0, ms.cd - dt);
+
+    if (ms.state === 'idle') {
+      ms.alpha = Math.max(0, ms.alpha - dt * 3);
+      if (totalH > triggerTotal || maxH > (s === 'winter' ? 7 : 4.5)) {
+        ms.idleWait -= dt;
+        if (ms.idleWait <= 0) { ms.state = 'enter'; ms.normX = -0.04; ms.dir = 1; }
+      } else ms.idleWait = 1.4;
+    } else if (ms.state === 'enter') {
+      ms.alpha = Math.min(1, ms.alpha + dt * 4);
+      ms.normX += dt * 0.24 * speedScale; ms.walkPhase += dt * 11;
+      if (ms.normX >= 0.06) { ms.state = 'work'; ms.timer = 0; }
+    } else if (ms.state === 'work') {
+      ms.alpha = Math.min(1, ms.alpha + dt * 4);
+      if (totalH <= doneTotal) { ms.state = 'celebrate'; ms.timer = 1.6; }
+      else {
+        const tgtN = Math.max(0.04, Math.min(0.96, (tallIdx + 0.5) / n));
+        const dx = tgtN - ms.normX;
+        if (Math.abs(dx) > 0.018) {
+          ms.dir = dx >= 0 ? 1 : -1;
+          ms.normX += Math.sign(dx) * Math.min(Math.abs(dx), dt * 0.24 * speedScale);
+          ms.walkPhase += dt * 12; ms.strokePhase += dt * 4.5;
+        } else {
+          ms.strokePhase += dt * 6.2; ms.walkPhase += dt * 3;
+          const swIdx = Math.max(0, Math.min(n - 1, Math.floor((ms.normX + ms.dir * 0.025) * n)));
+          let rem = 0;
+          for (let j = Math.max(0, swIdx - 3); j <= Math.min(n - 1, swIdx + 3); j++) {
+            const take = Math.min(heights[j], (s === 'winter' ? 14 : 11) * dt * Math.max(0.25, 1 - Math.abs(j - swIdx) * 0.22));
+            if (take > 0) { heights[j] -= take; rem += take; }
+          }
+          if (rem > 0) {
+            ms.scoop = Math.min(1, ms.scoop + rem * 0.45);
+            if (ms.cd <= 0 && burst.length < 100) {
+              burst.push({ x: (swIdx + 0.5) * segW, y: H - heights[swIdx] * 0.5, vx: ms.dir * (60 + Math.random() * 80), vy: -70 - Math.random() * 85, sz: s === 'winter' ? 2.4 : 4.2, col: s === 'winter' ? '#f4f9ff' : '#ffd1dc', age: 0, life: 0.7 });
+              ms.cd = 0.12;
+            }
+          } else ms.scoop = Math.max(0, ms.scoop - dt * 1.8);
+        }
+      }
+    } else if (ms.state === 'celebrate') {
+      ms.timer -= dt; ms.scoop = Math.max(0, ms.scoop - dt * 3); ms.walkPhase += dt * 9;
+      if (ms.timer <= 0) { ms.state = 'exit'; ms.dir = ms.normX < 0.5 ? -1 : 1; }
+    } else if (ms.state === 'exit') {
+      ms.normX += ms.dir * dt * 0.30 * speedScale; ms.walkPhase += dt * 12;
+      if (ms.normX < -0.06 || ms.normX > 1.06) {
+        ms.alpha = Math.max(0, ms.alpha - dt * 4);
+        if (ms.alpha <= 0.01) { ms.state = 'idle'; ms.idleWait = 2.4; }
+      }
+    }
+
+    if (ms.alpha > 0.02) {
+      const px = ms.normX * W;
+      const isW = ms.state === 'work', isH = ms.state === 'celebrate';
+      const hop = isH ? Math.abs(Math.sin(ms.walkPhase)) * 7.5 : Math.abs(Math.sin(ms.walkPhase)) * (isW ? 1.8 : 2.6);
+      const stAmt = isW ? (Math.sin(ms.strokePhase) * 0.5 + 0.5) : 0.15;
+      const rad = 11.5, py = H - rad - 1 - hop;
+      const eL = (localStorage.getItem('keypet.eyeColor') || '#ffffff');
+      const pL = (localStorage.getItem('keypet.pupilColor') || '#050609');
+      const het = localStorage.getItem('keypet.heterochromia') === '1';
+      const eR = het ? (localStorage.getItem('keypet.eyeColorRight') || eL) : eL;
+      const pR = het ? (localStorage.getItem('keypet.pupilColorRight') || pL) : pL;
+      ctx.save(); ctx.globalAlpha = ms.alpha; ctx.translate(px, py);
+      ctx.rotate(isW ? ms.dir * (0.04 + stAmt * 0.11) : ms.dir * Math.sin(ms.walkPhase) * 0.06);
+      ctx.fillStyle = '#1f2128'; ctx.strokeStyle = '#5a5f6c'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(0, 0, rad, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#050608'; ctx.beginPath(); ctx.arc(0, 0, rad - 2.1, 0, Math.PI * 2); ctx.fill();
+      const lx = isH ? 0 : ms.dir * 1.6, ly = isW ? 1.0 : 0;
+      if (isH) {
+        ctx.lineCap = 'round'; ctx.lineWidth = 2;
+        ctx.strokeStyle = eL; ctx.beginPath(); ctx.arc(-3.6, 1.5, 2.5, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+        ctx.strokeStyle = eR; ctx.beginPath(); ctx.arc(3.6, 1.5, 2.5, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+      } else if (ms.blinkLeft > 0) {
+        ctx.lineCap = 'round'; ctx.lineWidth = 1.8;
+        ctx.strokeStyle = eL; ctx.beginPath(); ctx.moveTo(-5.8, -0.3 + ly); ctx.lineTo(-1.8, -0.3 + ly); ctx.stroke();
+        ctx.strokeStyle = eR; ctx.beginPath(); ctx.moveTo(1.8, -0.3 + ly); ctx.lineTo(5.8, -0.3 + ly); ctx.stroke();
+      } else {
+        for (const [ex, ec, pc] of [[-3.6, eL, pL], [3.6, eR, pR]]) {
+          ctx.fillStyle = ec; ctx.beginPath(); ctx.ellipse(ex + lx * 0.65, -0.3 + ly, 2.7, 3.6, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = pc; ctx.beginPath(); ctx.ellipse(ex + lx * 1.1, -0.3 + ly * 1.35, 1.15, 1.5, 0, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      drawTool(ctx, s, ms.dir, stAmt, ms.scoop);
+      ctx.restore();
+    }
+
+    const nextB = [];
+    for (const bp of burst) {
+      bp.age += dt; if (bp.age >= bp.life) continue;
+      bp.vy += 260 * dt; bp.x += bp.vx * dt; bp.y += bp.vy * dt;
+      ctx.save(); ctx.globalAlpha = Math.max(0, 1 - bp.age / bp.life); drawFlake(ctx, bp, s); ctx.restore();
+      nextB.push(bp);
+    }
+    burst = nextB;
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
 </body>
 </html>

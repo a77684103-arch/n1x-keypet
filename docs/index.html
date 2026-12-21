@@ -290,7 +290,9 @@ details p{margin:8px 0 0}
           <a href="/simulator/" target="_blank" rel="noopener"><button type="button">Открыть во весь экран</button></a>
         </div>
       </div>
-      <iframe id="simFrame" title="KeyPet 3D Simulator" style="width:100%;height:76vh;min-height:620px;border:1px solid var(--line);border-radius:16px;background:#000000;"></iframe>
+      <div id="simFrameWrap" class="sim-season-box" style="position:relative;margin-top:28px;border-radius:16px">
+        <iframe id="simFrame" title="KeyPet 3D Simulator" style="display:block;width:100%;height:76vh;min-height:620px;border:1px solid var(--line);border-radius:16px;background:#000000;"></iframe>
+      </div>
     </section>
 
     <section data-tab="settings">
@@ -10106,6 +10108,7 @@ if ($('mood')) {
           safeSet(LS.season, seasonMode);
           resetSeasonParticles(true);
           renderSeasonBars();
+          if (typeof postToSim === 'function') postToSim({ type: 'pip-season', season: seasonMode });
         };
       });
     });
@@ -10150,7 +10153,7 @@ if ($('mood')) {
 
   function getOrCreateDeposit(el, w) {
     let dep = tileDeposits.get(el);
-    const cols = Math.max(8, Math.min(72, Math.floor(w / 10)));
+    const cols = Math.max(8, Math.min(96, Math.floor(w / 10)));
     if (!dep || dep.heights.length !== cols) {
       const oldCap = dep && dep.cap && dep.cap.parentNode === el ? dep.cap : null;
       const cap = oldCap || el.querySelector(':scope > .tile-season-cap') || document.createElement('canvas');
@@ -10316,9 +10319,9 @@ if ($('mood')) {
   }
 
   function scanVisibleTiles(now) {
-    if (!tileEls.length || now - tileListAt > 900) {
+    if (!tileEls.length || now - tileListAt > 500) {
       tileListAt = now;
-      tileEls = Array.from(document.querySelectorAll('.card, .device'));
+      tileEls = Array.from(document.querySelectorAll('.card, .device, .sim-season-box'));
     }
     const vis = [];
     for (const el of tileEls) {
@@ -10542,40 +10545,49 @@ if ($('mood')) {
     }
     burst = nextBurst;
 
-    // Mini n1x helper clearing snow (shovel) or leaves/petals (broom) on top of the sidebar .device card
-    updateAndDrawMiniSweeper(sCtx, dt, now, season);
+    // Mini n1x helpers clearing snow (shovel) or leaves/petals (broom) on .device and #simFrameWrap
+    updateAndDrawMiniSweeperFor(sCtx, dt, now, season, document.querySelector('.device'), miniN1x, false);
+    updateAndDrawMiniSweeperFor(sCtx, dt, now, season, document.getElementById('simFrameWrap'), miniSimN1x, true);
   }
 
   // ---- Mini n1x seasonal cleaner (shovel in winter, broom for leaves/petals) ----
-  const miniN1x = {
-    state: 'idle', // 'idle' | 'enter' | 'work' | 'celebrate' | 'exit'
-    normX: -0.06,  // relative to device cap width [0..1]
-    dir: 1,
-    targetIdx: -1,
-    strokePhase: 0,
-    walkPhase: 0,
-    timer: 0,
-    idleWait: 1.5,
-    blinkTimer: 2.2,
-    blinkLeft: 0,
-    scoopSnow: 0,
-    alpha: 0,
-    particleCooldown: 0,
-  };
+  function createMiniSweeperState() {
+    return {
+      state: 'idle', // 'idle' | 'enter' | 'work' | 'celebrate' | 'exit'
+      normX: -0.06,  // relative to target cap width [0..1]
+      dir: 1,
+      targetIdx: -1,
+      strokePhase: 0,
+      walkPhase: 0,
+      timer: 0,
+      idleWait: 1.5,
+      blinkTimer: 2.2,
+      blinkLeft: 0,
+      scoopSnow: 0,
+      alpha: 0,
+      particleCooldown: 0,
+    };
+  }
+  const miniN1x = createMiniSweeperState();
+  const miniSimN1x = createMiniSweeperState();
 
-  function resetMiniSweeper(hard = false) {
+  function resetMiniSweeperOne(ms, hard = false) {
     if (hard) {
-      miniN1x.state = 'idle';
-      miniN1x.normX = -0.06;
-      miniN1x.dir = 1;
-      miniN1x.targetIdx = -1;
-      miniN1x.timer = 0;
-      miniN1x.idleWait = 1.6;
-      miniN1x.scoopSnow = 0;
-      miniN1x.alpha = 0;
+      ms.state = 'idle';
+      ms.normX = -0.06;
+      ms.dir = 1;
+      ms.targetIdx = -1;
+      ms.timer = 0;
+      ms.idleWait = 1.6;
+      ms.scoopSnow = 0;
+      ms.alpha = 0;
     } else {
-      miniN1x.scoopSnow = 0;
+      ms.scoopSnow = 0;
     }
+  }
+  function resetMiniSweeper(hard = false) {
+    resetMiniSweeperOne(miniN1x, hard);
+    resetMiniSweeperOne(miniSimN1x, hard);
   }
 
   function spawnSweeperBurst(bx, by, dir, season, dep, colIdx, count = 2) {
@@ -10716,99 +10728,100 @@ if ($('mood')) {
     ctx.restore();
   }
 
-  function updateAndDrawMiniSweeper(ctx, dt, now, season) {
-    if (season === 'off') return;
-    const deviceEl = document.querySelector('.device');
-    if (!deviceEl) return;
-    const r = deviceEl.getBoundingClientRect();
+  function updateAndDrawMiniSweeperFor(ctx, dt, now, season, targetEl, ms, isWide = false) {
+    if (season === 'off' || !targetEl) return;
+    const r = targetEl.getBoundingClientRect();
     if (r.width < 110 || r.height < 60 || r.top < 14 || r.top > vh - 12 || r.right < 0 || r.left > vw) return;
 
     const capW = r.width - 16;
-    const dep = tileDeposits.get(deviceEl);
+    const dep = tileDeposits.get(targetEl);
     if (!dep || !dep.heights.length) return;
     const n = dep.heights.length;
     const segW = capW / n;
 
-    // Measure current pile on .device
+    // Measure current pile on target
     let totalH = 0, maxH = 0, tallestIdx = -1;
     for (let i = 0; i < n; i++) {
       const h = dep.heights[i];
       totalH += h;
       if (h > maxH) { maxH = h; tallestIdx = i; }
     }
-    const triggerTotal = season === 'winter' ? 42 : 28;
+    const triggerTotal = isWide ? (season === 'winter' ? 68 : 42) : (season === 'winter' ? 42 : 28);
     const triggerMax = season === 'winter' ? 6.5 : 4.2;
-    const cleanDoneTotal = season === 'winter' ? 10 : 7;
+    const cleanDoneTotal = isWide ? (season === 'winter' ? 18 : 12) : (season === 'winter' ? 10 : 7);
+    const speedScale = Math.max(0.45, Math.min(1.0, 240 / Math.max(180, capW)));
 
     // Blinking
-    miniN1x.blinkTimer -= dt;
-    if (miniN1x.blinkTimer <= 0) {
-      miniN1x.blinkLeft = 0.13;
-      miniN1x.blinkTimer = 2.4 + Math.random() * 2.8;
+    ms.blinkTimer -= dt;
+    if (ms.blinkTimer <= 0) {
+      ms.blinkLeft = 0.13;
+      ms.blinkTimer = 2.4 + Math.random() * 2.8;
     }
-    if (miniN1x.blinkLeft > 0) miniN1x.blinkLeft = Math.max(0, miniN1x.blinkLeft - dt);
-    miniN1x.particleCooldown = Math.max(0, miniN1x.particleCooldown - dt);
+    if (ms.blinkLeft > 0) ms.blinkLeft = Math.max(0, ms.blinkLeft - dt);
+    ms.particleCooldown = Math.max(0, ms.particleCooldown - dt);
 
     // State machine
-    if (miniN1x.state === 'idle') {
-      miniN1x.alpha = Math.max(0, miniN1x.alpha - dt * 3);
+    if (ms.state === 'idle') {
+      ms.alpha = Math.max(0, ms.alpha - dt * 3);
       if (totalH > triggerTotal || maxH > triggerMax) {
-        miniN1x.idleWait -= dt;
-        if (miniN1x.idleWait <= 0) {
-          miniN1x.state = 'enter';
-          miniN1x.normX = -0.05;
-          miniN1x.dir = 1;
-          miniN1x.targetIdx = tallestIdx;
-          miniN1x.strokePhase = 0;
-          miniN1x.walkPhase = 0;
+        ms.idleWait -= dt;
+        if (ms.idleWait <= 0) {
+          ms.state = 'enter';
+          ms.normX = -0.04;
+          ms.dir = 1;
+          ms.targetIdx = tallestIdx;
+          ms.strokePhase = 0;
+          ms.walkPhase = 0;
         }
       } else {
-        miniN1x.idleWait = 1.4;
+        ms.idleWait = 1.4;
       }
-      if (miniN1x.alpha <= 0.01) return;
-    } else if (miniN1x.state === 'enter') {
-      miniN1x.alpha = Math.min(1, miniN1x.alpha + dt * 4);
-      miniN1x.normX += dt * 0.24;
-      miniN1x.walkPhase += dt * 11;
-      if (miniN1x.normX >= 0.12) {
-        miniN1x.state = 'work';
-        miniN1x.timer = 0;
+      if (ms.alpha <= 0.01) return;
+    } else if (ms.state === 'enter') {
+      ms.alpha = Math.min(1, ms.alpha + dt * 4);
+      ms.normX += dt * 0.24 * speedScale;
+      ms.walkPhase += dt * 11;
+      if (ms.normX >= (isWide ? 0.06 : 0.12)) {
+        ms.state = 'work';
+        ms.timer = 0;
       }
-    } else if (miniN1x.state === 'work') {
-      miniN1x.alpha = Math.min(1, miniN1x.alpha + dt * 4);
+    } else if (ms.state === 'work') {
+      ms.alpha = Math.min(1, ms.alpha + dt * 4);
       if (totalH <= cleanDoneTotal) {
-        miniN1x.state = 'celebrate';
-        miniN1x.timer = 1.75;
-        miniN1x.scoopSnow = Math.max(0, miniN1x.scoopSnow - dt * 2);
+        ms.state = 'celebrate';
+        ms.timer = 1.75;
+        ms.scoopSnow = Math.max(0, ms.scoopSnow - dt * 2);
       } else {
         // Choose nearest / tallest remaining drift spot
         let bestIdx = tallestIdx;
         let bestScore = -1;
-        const curIdx = miniN1x.normX * n;
+        const curIdx = ms.normX * n;
         for (let i = 0; i < n; i++) {
           if (dep.heights[i] < 1.1) continue;
           const distFrac = Math.abs(i - curIdx) / n;
           const score = dep.heights[i] * (1.2 - distFrac * 0.65);
           if (score > bestScore) { bestScore = score; bestIdx = i; }
         }
-        const targetNorm = bestIdx >= 0 ? Math.max(0.06, Math.min(0.94, (bestIdx + 0.5) / n)) : 0.5;
-        const dx = targetNorm - miniN1x.normX;
+        const targetNorm = bestIdx >= 0 ? Math.max(0.04, Math.min(0.96, (bestIdx + 0.5) / n)) : 0.5;
+        const dx = targetNorm - ms.normX;
         const dist = Math.abs(dx);
-        if (dist > 0.03) {
-          miniN1x.dir = dx >= 0 ? 1 : -1;
-          const step = Math.min(dist, dt * 0.22);
-          miniN1x.normX += Math.sign(dx) * step;
-          miniN1x.walkPhase += dt * 12;
-          miniN1x.strokePhase += dt * 4.5;
+        const reach = isWide ? 0.016 : 0.03;
+        if (dist > reach) {
+          ms.dir = dx >= 0 ? 1 : -1;
+          const step = Math.min(dist, dt * 0.24 * speedScale);
+          ms.normX += Math.sign(dx) * step;
+          ms.walkPhase += dt * 12;
+          ms.strokePhase += dt * 4.5;
         } else {
           // Actively shoveling / sweeping here!
-          miniN1x.strokePhase += dt * (season === 'winter' ? 5.8 : 9.2);
-          miniN1x.walkPhase += dt * 3;
-          const sweepIdx = Math.max(0, Math.min(n - 1, Math.floor((miniN1x.normX + miniN1x.dir * 0.055) * n)));
-          const takeRate = (season === 'winter' ? 9.5 : 8.5) * dt;
+          ms.strokePhase += dt * (season === 'winter' ? 5.8 : 9.2);
+          ms.walkPhase += dt * 3;
+          const sweepIdx = Math.max(0, Math.min(n - 1, Math.floor((ms.normX + ms.dir * (isWide ? 0.025 : 0.055)) * n)));
+          const takeRate = (season === 'winter' ? (isWide ? 14.5 : 9.5) : (isWide ? 12.5 : 8.5)) * dt;
+          const span = isWide ? 3 : 2;
           let removed = 0;
-          for (let j = Math.max(0, sweepIdx - 2); j <= Math.min(n - 1, sweepIdx + 2); j++) {
-            const w = 1 - Math.abs(j - sweepIdx) * 0.28;
+          for (let j = Math.max(0, sweepIdx - span); j <= Math.min(n - 1, sweepIdx + span); j++) {
+            const w = Math.max(0.25, 1 - Math.abs(j - sweepIdx) * (isWide ? 0.22 : 0.28));
             if (dep.heights[j] > 0.15) {
               const t = Math.min(dep.heights[j], takeRate * w);
               dep.heights[j] = Math.max(0, dep.heights[j] - t);
@@ -10817,47 +10830,47 @@ if ($('mood')) {
             }
           }
           if (removed > 0) {
-            miniN1x.scoopSnow = Math.min(1, miniN1x.scoopSnow + removed * 0.45);
-            if (miniN1x.particleCooldown <= 0) {
+            ms.scoopSnow = Math.min(1, ms.scoopSnow + removed * 0.45);
+            if (ms.particleCooldown <= 0) {
               const bx = r.left + 8 + (sweepIdx + 0.5) * segW;
               const by = r.top - dep.heights[sweepIdx] * 0.5;
-              spawnSweeperBurst(bx, by, miniN1x.dir, season, dep, sweepIdx, season === 'winter' ? 2 : 1);
-              miniN1x.particleCooldown = season === 'winter' ? 0.12 : 0.14;
+              spawnSweeperBurst(bx, by, ms.dir, season, dep, sweepIdx, season === 'winter' ? 2 : 1);
+              ms.particleCooldown = season === 'winter' ? 0.11 : 0.14;
             }
           } else {
-            miniN1x.scoopSnow = Math.max(0, miniN1x.scoopSnow - dt * 1.8);
+            ms.scoopSnow = Math.max(0, ms.scoopSnow - dt * 1.8);
           }
         }
       }
-    } else if (miniN1x.state === 'celebrate') {
-      miniN1x.timer -= dt;
-      miniN1x.scoopSnow = Math.max(0, miniN1x.scoopSnow - dt * 3);
-      miniN1x.walkPhase += dt * 9;
-      if (miniN1x.timer <= 0) {
-        miniN1x.state = 'exit';
-        miniN1x.dir = miniN1x.normX < 0.5 ? -1 : 1;
+    } else if (ms.state === 'celebrate') {
+      ms.timer -= dt;
+      ms.scoopSnow = Math.max(0, ms.scoopSnow - dt * 3);
+      ms.walkPhase += dt * 9;
+      if (ms.timer <= 0) {
+        ms.state = 'exit';
+        ms.dir = ms.normX < 0.5 ? -1 : 1;
       }
-    } else if (miniN1x.state === 'exit') {
-      miniN1x.normX += miniN1x.dir * dt * 0.30;
-      miniN1x.walkPhase += dt * 12;
-      if (miniN1x.normX < -0.07 || miniN1x.normX > 1.07) {
-        miniN1x.alpha = Math.max(0, miniN1x.alpha - dt * 4);
-        if (miniN1x.alpha <= 0.01) {
-          miniN1x.state = 'idle';
-          miniN1x.idleWait = 2.6;
+    } else if (ms.state === 'exit') {
+      ms.normX += ms.dir * dt * 0.30 * speedScale;
+      ms.walkPhase += dt * 12;
+      if (ms.normX < -0.06 || ms.normX > 1.06) {
+        ms.alpha = Math.max(0, ms.alpha - dt * 4);
+        if (ms.alpha <= 0.01) {
+          ms.state = 'idle';
+          ms.idleWait = 2.4;
         }
       }
     }
 
-    // Compute world position on top edge of .device
-    const px = r.left + 8 + miniN1x.normX * capW;
-    const isWorking = miniN1x.state === 'work';
-    const isHappy = miniN1x.state === 'celebrate';
+    // Compute world position on top edge of target element
+    const px = r.left + 8 + ms.normX * capW;
+    const isWorking = ms.state === 'work';
+    const isHappy = ms.state === 'celebrate';
     const hop = isHappy
-      ? Math.abs(Math.sin(miniN1x.walkPhase)) * 7.5
-      : Math.abs(Math.sin(miniN1x.walkPhase)) * (isWorking ? 1.8 : 2.6);
-    const strokeAmt = isWorking ? (Math.sin(miniN1x.strokePhase) * 0.5 + 0.5) : 0.15;
-    const bodyTilt = isWorking ? miniN1x.dir * (0.04 + strokeAmt * 0.11) : miniN1x.dir * Math.sin(miniN1x.walkPhase) * 0.06;
+      ? Math.abs(Math.sin(ms.walkPhase)) * 7.5
+      : Math.abs(Math.sin(ms.walkPhase)) * (isWorking ? 1.8 : 2.6);
+    const strokeAmt = isWorking ? (Math.sin(ms.strokePhase) * 0.5 + 0.5) : 0.15;
+    const bodyTilt = isWorking ? ms.dir * (0.04 + strokeAmt * 0.11) : ms.dir * Math.sin(ms.walkPhase) * 0.06;
     const rad = 11.5;
     const py = r.top - rad + 2 - hop;
 
@@ -10869,7 +10882,7 @@ if ($('mood')) {
     const pupColR = hetOn && typeof curPupilColorRight === 'string' && curPupilColorRight ? curPupilColorRight : pupColL;
 
     ctx.save();
-    ctx.globalAlpha = miniN1x.alpha;
+    ctx.globalAlpha = ms.alpha;
 
     // Subtle ground contact shadow
     ctx.fillStyle = 'rgba(0,0,0,0.34)';
@@ -10877,7 +10890,6 @@ if ($('mood')) {
     ctx.ellipse(px, r.top + 1.5, rad * (0.9 - hop * 0.025), 2.8, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Draw tool behind or slightly in front? Draw body first, then tool in front so blade & bristles read crisply!
     ctx.translate(px, py);
     ctx.rotate(bodyTilt);
 
@@ -10904,11 +10916,10 @@ if ($('mood')) {
     ctx.fill();
 
     // Eyes!
-    const lookX = isHappy ? 0 : miniN1x.dir * 1.6;
+    const lookX = isHappy ? 0 : ms.dir * 1.6;
     const lookY = isWorking ? 1.0 : 0;
     const eyeY = -0.3 + lookY;
     if (isHappy) {
-      // Cute joyful ^ ^ curved eyes
       ctx.lineCap = 'round';
       ctx.lineWidth = 2.0;
       ctx.strokeStyle = eyeColL;
@@ -10919,7 +10930,7 @@ if ($('mood')) {
       ctx.beginPath();
       ctx.arc(3.6, eyeY + 1.8, 2.5, Math.PI * 1.15, Math.PI * 1.85);
       ctx.stroke();
-    } else if (miniN1x.blinkLeft > 0) {
+    } else if (ms.blinkLeft > 0) {
       ctx.strokeStyle = eyeColL;
       ctx.lineWidth = 1.8;
       ctx.lineCap = 'round';
@@ -10952,7 +10963,7 @@ if ($('mood')) {
     }
 
     // Little shovel (winter) or broom (autumn/spring/summer)
-    drawMiniN1xTool(ctx, season, miniN1x.dir, strokeAmt, miniN1x.scoopSnow);
+    drawMiniN1xTool(ctx, season, ms.dir, strokeAmt, ms.scoopSnow);
 
     ctx.restore();
   }
