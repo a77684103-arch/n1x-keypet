@@ -5620,6 +5620,7 @@ function createJsFallbackPip() {
     const uiAcc = /^#[0-9a-f]{6}$/i.test(raw || '') ? raw : '#ff5a1f';
     if (uiAcc.toLowerCase() === '#ff5a1f') {
       if (st.theme === 3) return '#34c759';
+      if (st.theme === 5) return '#ff1ec8';
     }
     return uiAcc;
   };
@@ -6835,7 +6836,7 @@ function createJsFallbackPip() {
       M._sim_say(1);
       triggerHaptic('HAPPY_CHIRP', 0.35);
     } else if (period === 'evening') {
-      if (st.auto && !st.asleep) st.mood = 'calm';
+      if (st.auto && !st.asleep && !(typeof isAbstractEyeActive === 'function' && isAbstractEyeActive())) st.mood = 'calm';
     } else if (period === 'night') {
       yawnAnimUntil = tSec + 2.8;
       nextNightYawnAt = tSec + 38;
@@ -7631,111 +7632,269 @@ function createJsFallbackPip() {
   let absMiniWasActive = false;
   let absMiniLastCount = -1;
   function getAbsGlitchState(t, seed = 0) {
-    const win = Math.floor(t * 0.42 + seed * 1.37);
+    const win = Math.floor(t * 0.62 + seed * 1.37);
     const h = Math.sin(win * 127.1 + seed * 311.7) * 43758.5453;
     const frac = h - Math.floor(h);
-    if (frac > 0.36) return null;
-    const inWin = (t * 0.42 + seed * 1.37) - win;
-    const start = 0.08 + ((Math.sin(win * 73.3 + seed * 19.1) * 43758.5453) % 1 + 1) % 1 * 0.72;
-    const dur = 0.055 + ((Math.sin(win * 41.9 + seed * 53.7) * 43758.5453) % 1 + 1) % 1 * 0.045;
+    if (frac > 0.58) return null;
+    const inWin = (t * 0.62 + seed * 1.37) - win;
+    const start = 0.04 + ((Math.sin(win * 73.3 + seed * 19.1) * 43758.5453) % 1 + 1) % 1 * 0.68;
+    const dur = 0.075 + ((Math.sin(win * 41.9 + seed * 53.7) * 43758.5453) % 1 + 1) % 1 * 0.095;
     if (inWin < start || inWin > start + dur) return null;
-    const step = Math.floor(t * 30 + seed * 7.3);
+    const step = Math.floor(t * 38 + seed * 7.3);
     const jx = Math.sin(step * 91.7 + seed * 17.3);
     const jy = Math.cos(step * 113.1 + seed * 29.7);
-    const amp = 0.55 + 0.45 * Math.abs(Math.sin(step * 43.3));
-    return { jx, jy, amp, step };
+    const amp = 0.65 + 0.55 * Math.abs(Math.sin(step * 43.3));
+    const snap = Math.sin(step * 61.9 + seed * 11.1);
+    return { jx, jy, amp, step, snap, blood: (step % 5 === 0) };
   }
   let absMiniSpecks = [];
   const ABS_EYE_PALETTES = [
-    { glow: '#ff28b8', base: '#a200ff', rings: ['#ff1898', '#ff70e2', '#ffffff', '#ff22b5', '#b517ff', '#ffffff', '#ff4bc6', '#ffffff'] },
-    { glow: '#9b30ff', base: '#5a00e0', rings: ['#8a2bff', '#be52ff', '#ffffff', '#6c2eff', '#d866ff', '#ffffff', '#4a70ff', '#ffffff'] },
-    { glow: '#ffe600', base: '#3eff2e', rings: ['#4dff38', '#ffe600', '#ffffff', '#ffd900', '#fff480', '#ffffff', '#ffbe00', '#c89600'] },
-    { glow: '#18ffba', base: '#00c8ff', rings: ['#ff2fb2', '#ffe600', '#38ff5a', '#00e5ff', '#ffffff', '#52ff92', '#c8ff66', '#ffffff'] },
-    { glow: '#00c8ff', base: '#2c4dff', rings: ['#7b2fff', '#2260ff', '#00ccff', '#ffffff', '#2f9bff', '#ffffff', '#00eaff', '#68b4ff'] },
-    { glow: '#ff7b00', base: '#ff1898', rings: ['#ff1898', '#ff6a00', '#ffffff', '#ffc400', '#ff4da6', '#ffffff', '#ffe040', '#ff9900'] }
+    // Exact palettes from the reference photo:
+    // 1. Hot pink / magenta + crisp white (with violet tips; primary spiral palette)
+    { id: 'pink', glow: '#ff1ec8', base: '#841eff', tipCol: '#8c1eff', rings: ['#ff14c8', '#ffffff', '#ff28c2', '#ffffff', '#e61aff', '#ffffff'], spCol: '#ff14c8', pupilRing: '#b8008f', pupil: '#14031c', spiralW: 0.52 },
+    // 2. Electric purple / violet + pure white bullseye
+    { id: 'purple', glow: '#a024ff', base: '#7800ff', tipCol: '#c61eff', rings: ['#8b1cff', '#ffffff', '#7200ff', '#ffffff', '#9c24ff', '#ffffff'], spCol: '#a626ff', pupilRing: '#5a00b8', pupil: '#10031e', spiralW: 0.24 },
+    // 3. Sunny yellow / gold + white bullseye with lime-green corner tip
+    { id: 'yellow', glow: '#ffe600', base: '#ffe000', tipCol: '#34eb3a', rings: ['#ffe800', '#ffffff', '#ffd900', '#ffffff', '#ffe400', '#ffffff', '#d48a00'], spCol: '#ffd800', pupilRing: '#b87200', pupil: '#160c00', spiralW: 0.10 },
+    // 4. Rainbow teal / lime / yellow / cyan + white with violet-magenta tips
+    { id: 'teal', glow: '#28ff9a', base: '#9e26ff', tipCol: '#ff22a8', rings: ['#34e84c', '#e6ff1a', '#00bfff', '#ffffff', '#2cff88', '#00e5ff', '#ffffff'], spCol: '#00e5ff', pupilRing: '#0c4e68', pupil: '#0b0724', spiralW: 0.10 },
+    // 5. Electric royal blue / cyan + white with purple tips
+    { id: 'blue', glow: '#00c8ff', base: '#7a1eff', tipCol: '#9820ff', rings: ['#1f5eff', '#00d0ff', '#ffffff', '#1e7eff', '#ffffff', '#00d8ff'], spCol: '#00ccff', pupilRing: '#103890', pupil: '#080b22', spiralW: 0.14 },
+    // 6. Warm sunset orange / coral / yellow + white
+    { id: 'orange', glow: '#ff7800', base: '#ff1e96', tipCol: '#ff1e96', rings: ['#ff6a00', '#ffd000', '#ffffff', '#ff3ea0', '#ffaa00', '#ffffff'], spCol: '#ff7800', pupilRing: '#b53a00', pupil: '#1c0505', spiralW: 0.10 }
   ];
   function traceAbsAlmondPath(c, rx, ry) {
-    const cy = ry * 1.33;
+    // Crisp pointed horizontal almond eye matching the photo silhouette
+    const cy = ry * 1.34;
     c.beginPath();
     c.moveTo(-rx, 0);
     c.bezierCurveTo(-rx * 0.42, -cy, rx * 0.42, -cy, rx, 0);
     c.bezierCurveTo(rx * 0.42, cy, -rx * 0.42, cy, -rx, 0);
     c.closePath();
   }
-  function generateAbsMiniSpecks(count = 28) {
-    const cols = ['#ff42c6', '#00e5ff', '#ffe600', '#9d4bff', '#58ff6a', '#ff8c24', '#ffffff'];
+  function traceAbsCardPath(c, x, y, w, h, cut = 14) {
+    const k = Math.max(4, Math.min(cut, Math.min(w, h) * 0.42));
+    c.beginPath();
+    c.moveTo(x + k, y);
+    c.lineTo(x + w - k, y);
+    c.lineTo(x + w, y + k);
+    c.lineTo(x + w, y + h - k);
+    c.lineTo(x + w - k, y + h);
+    c.lineTo(x + k, y + h);
+    c.lineTo(x, y + h - k);
+    c.lineTo(x, y + k);
+    c.closePath();
+  }
+  const ABS_MENU_EYES = [
+    { x: 64,  y: 122, rx: 24, ry: 11, tilt: -0.26, pal: 0, sp: true,  ph: 0.4, rt: 0.19 },
+    { x: 416, y: 118, rx: 22, ry: 10, tilt:  0.22, pal: 3, sp: false, ph: 1.7, rt: 0.23 },
+    { x: 48,  y: 256, rx: 20, ry: 9,  tilt:  0.16, pal: 1, sp: false, ph: 2.8, rt: 0.17 },
+    { x: 432, y: 274, rx: 23, ry: 10, tilt: -0.18, pal: 4, sp: true,  ph: 3.9, rt: 0.21 },
+    { x: 104, y: 406, rx: 25, ry: 11, tilt:  0.28, pal: 2, sp: false, ph: 0.9, rt: 0.15 },
+    { x: 382, y: 404, rx: 22, ry: 10, tilt: -0.24, pal: 5, sp: false, ph: 5.1, rt: 0.25 },
+    { x: 186, y: 42,  rx: 18, ry: 8,  tilt: -0.10, pal: 4, sp: false, ph: 2.1, rt: 0.20 },
+    { x: 304, y: 46,  rx: 19, ry: 8.5,tilt:  0.12, pal: 0, sp: true,  ph: 4.3, rt: 0.18 },
+    { x: 240, y: 444, rx: 21, ry: 9.5,tilt:  0.04, pal: 1, sp: false, ph: 1.2, rt: 0.16 }
+  ];
+  const ABS_MENU_SHARDS = Array.from({ length: 28 }, (_, i) => {
+    const h = n => { const s = Math.sin(i * 127.1 + n * 311.7) * 43758.5453; return s - Math.floor(s); };
+    const cols = ['#ff14c8', '#00ffd5', '#e6ff00', '#8c1eff', '#ff003c', '#34e84c'];
+    const ang = h(1) * Math.PI * 2;
+    const rad = 110 + h(2) * 116;
+    const isBar = h(3) < 0.56;
+    return {
+      x: 240 + Math.cos(ang) * rad,
+      y: 240 + Math.sin(ang) * rad,
+      w: isBar ? (8 + h(4) * 26) : (2 + h(4) * 2.5),
+      h: isBar ? (1.4 + h(5) * 2.8) : (2 + h(5) * 2.5),
+      col: cols[Math.floor(h(6) * cols.length)],
+      ph: h(7) * Math.PI * 2,
+      isBar
+    };
+  });
+  function drawAbsMenuBackdrop(c, tNow, ecoMode) {
+    c.save();
+    c.fillStyle = '#000000';
+    c.fillRect(0, 0, S, S);
+    const vig = c.createRadialGradient(S / 2, S / 2, 70, S / 2, S / 2, S / 2);
+    vig.addColorStop(0, 'rgba(18, 2, 28, 0.24)');
+    vig.addColorStop(0.68, 'rgba(32, 0, 44, 0.28)');
+    vig.addColorStop(1, 'rgba(72, 0, 28, 0.44)');
+    c.fillStyle = vig;
+    c.fillRect(0, 0, S, S);
+
+    // Subtle glitch scanlines across the void
+    c.fillStyle = 'rgba(255, 255, 255, 0.022)';
+    for (let y = 0; y < S; y += 6) c.fillRect(0, y, S, 1);
+
+    const gBg = ecoMode ? null : getAbsGlitchState(tNow, 9.4);
+    // Horizontal tear bar on glitch ticks
+    if (gBg) {
+      const ty = 48 + Math.abs(Math.sin(gBg.step * 17.3)) * (S - 96);
+      const th = 3 + Math.abs(Math.cos(gBg.step * 23.1)) * 9;
+      c.fillStyle = gBg.blood ? 'rgba(255, 0, 60, 0.16)' : 'rgba(0, 255, 213, 0.11)';
+      c.fillRect(0, ty, S, th);
+      c.fillStyle = 'rgba(255, 20, 200, 0.11)';
+      c.fillRect(0, ty + th, S, 2);
+    }
+
+    // Corrupted pixel shards & specks
+    for (const sp of ABS_MENU_SHARDS) {
+      const tw = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(tNow * 2.1 + sp.ph));
+      const jx = gBg ? Math.sin(gBg.step * 11.7 + sp.ph) * 5 : 0;
+      c.globalAlpha = (sp.isBar ? 0.22 : 0.34) * tw;
+      c.fillStyle = (gBg && gBg.blood) ? '#ff003c' : sp.col;
+      c.fillRect(sp.x - sp.w * 0.5 + jx, sp.y - sp.h * 0.5, sp.w, sp.h);
+    }
+
+    // Eerie lurking almond mini-eyes around the bezel (no highlight dots)
+    for (const m of ABS_MENU_EYES) {
+      const pal = ABS_EYE_PALETTES[m.pal % ABS_EYE_PALETTES.length];
+      const gM = ecoMode ? null : getAbsGlitchState(tNow, m.ph + 1.9);
+      const bWave = Math.sin(tNow * m.rt * Math.PI * 2 + m.ph);
+      const bSquash = bWave > 0.94 ? Math.max(0.08, 1 - (bWave - 0.94) / 0.06) : 1;
+      const dX = ecoMode ? 0 : Math.sign(Math.sin(Math.floor(tNow * 2.4 + m.ph) * 19.7)) * m.rx * 0.14;
+      const dY = ecoMode ? 0 : Math.sign(Math.cos(Math.floor(tNow * 2.1 + m.ph) * 13.3)) * m.ry * 0.12;
+      const jx = gM ? gM.jx * 3.2 : 0;
+      const jy = gM ? gM.jy * 2.0 : 0;
+      c.save();
+      c.translate(m.x + jx, m.y + jy);
+      c.rotate(m.tilt + (gM ? gM.jx * 0.12 : 0));
+      c.scale(1, bSquash);
+      c.globalAlpha = gM ? 0.58 : 0.38;
+      if (gM) {
+        c.save();
+        c.globalAlpha = 0.24;
+        c.translate(-2.8, 0.8);
+        c.fillStyle = '#00ffd5';
+        traceAbsAlmondPath(c, m.rx, m.ry);
+        c.fill();
+        c.translate(5.6, -1.6);
+        c.fillStyle = '#ff003c';
+        traceAbsAlmondPath(c, m.rx, m.ry);
+        c.fill();
+        c.restore();
+      }
+      // Subtle glow
+      c.save();
+      c.globalAlpha *= 0.4;
+      c.fillStyle = (gM && gM.blood) ? '#ff003c' : pal.glow;
+      traceAbsAlmondPath(c, m.rx * 1.18, m.ry * 1.28);
+      c.fill();
+      c.restore();
+
+      traceAbsAlmondPath(c, m.rx, m.ry);
+      c.fillStyle = (gM && gM.blood) ? '#3d001a' : pal.tipCol;
+      c.fill();
+      c.save();
+      c.clip();
+      if (m.sp) {
+        c.fillStyle = (gM && gM.blood) ? '#ff003c' : pal.spCol;
+        c.beginPath(); c.arc(0, 0, m.rx * 0.9, 0, Math.PI * 2); c.fill();
+        const rot = (ecoMode ? 0 : tNow * 2.1) + m.ph;
+        c.strokeStyle = '#ffffff';
+        c.lineWidth = Math.max(1.4, m.ry * 0.34);
+        c.beginPath();
+        for (let s = 0; s <= 26; s++) {
+          const u = s / 26, a = rot + u * Math.PI * 5.2, rad = m.rx * 0.95 * u;
+          const px = dX * 0.3 + Math.cos(a) * rad, py = dY * 0.3 + Math.sin(a) * rad;
+          if (s === 0) c.moveTo(px, py); else c.lineTo(px, py);
+        }
+        c.stroke();
+      } else {
+        const rings = pal.rings;
+        for (let k = 0; k < rings.length; k++) {
+          const u = k / Math.max(1, rings.length);
+          c.fillStyle = (gM && ((gM.step + k) % 4 === 0)) ? '#ff003c' : rings[k];
+          c.beginPath();
+          c.arc(dX * (0.25 + u * 0.6), dY * (0.25 + u * 0.6), Math.max(1, m.rx * (0.94 - u * 0.72)), 0, Math.PI * 2);
+          c.fill();
+        }
+      }
+      c.fillStyle = '#030006';
+      c.beginPath();
+      c.arc(dX * 0.8, dY * 0.8, Math.max(1.4, m.ry * 0.22), 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+      c.restore();
+    }
+    c.restore();
+  }
+  function generateAbsMiniSpecks(count = 44) {
+    const cols = ['#ff00aa', '#00ffd5', '#e6ff00', '#7a00ff', '#ff143c', '#38ff5e', '#ffffff', '#ff28c8'];
     const out = [];
-    for (let a = 0; a < 500 && out.length < count; a++) {
+    for (let a = 0; a < 850 && out.length < count; a++) {
       const ang = Math.random() * Math.PI * 2;
-      const rad = 58 + Math.random() * 156;
+      const rad = 52 + Math.random() * 164;
       const ox = Math.cos(ang) * rad;
       const oy = Math.sin(ang) * rad;
-      if (Math.hypot(ox, oy) > 214) continue;
-      const dxL = (ox + 106) / 108, dyL = oy / 122;
-      const dxR = (ox - 106) / 108, dyR = oy / 122;
+      if (Math.hypot(ox, oy) > 216) continue;
+      const dxL = (ox + 108) / 106, dyL = oy / 76;
+      const dxR = (ox - 108) / 106, dyR = oy / 76;
       if (dxL * dxL + dyL * dyL < 1 || dxR * dxR + dyR * dyR < 1) continue;
+      const isShard = Math.random() < 0.48;
       out.push({
         ox, oy,
-        r: 0.9 + Math.random() * 1.7,
+        r: isShard ? (1.8 + Math.random() * 2.8) : (0.8 + Math.random() * 1.7),
+        w: isShard ? (5 + Math.random() * 14) : 0,
+        h: isShard ? (1.5 + Math.random() * 3.2) : 0,
+        isShard,
         col: cols[Math.floor(Math.random() * cols.length)],
         ph: Math.random() * Math.PI * 2,
-        rt: 0.8 + Math.random() * 2.1
+        rt: 1.4 + Math.random() * 3.6
       });
     }
     return out;
   }
   function generateAbsMiniEyes(count = 18) {
     const out = [];
-    for (let attempt = 0; attempt < 2200 && out.length < count; attempt++) {
+    for (let attempt = 0; attempt < 2400 && out.length < count; attempt++) {
       const ang = Math.random() * Math.PI * 2;
-      const isTiny = Math.random() < 0.45;
-      const rx = isTiny ? (8.5 + Math.random() * 3.8) : (12.8 + Math.random() * 6.2);
-      const ry = rx * (0.48 + Math.random() * 0.14);
+      const szRoll = Math.random();
+      const rx = szRoll < 0.36 ? (9.5 + Math.random() * 3.8) : (szRoll < 0.80 ? (14.5 + Math.random() * 6.5) : (21 + Math.random() * 5.5));
+      const ry = rx * (0.45 + Math.random() * 0.08);
       const maxR = rx;
-      const rad = 58 + Math.random() * (218 - maxR - 58);
+      const rad = 46 + Math.random() * (220 - maxR - 46);
       const ox = Math.cos(ang) * rad;
       const oy = Math.sin(ang) * rad;
-      // Stay cleanly inside the circular bezel
-      if (Math.hypot(ox, oy) + maxR > 218) continue;
-      // Keep generous clearance around the two real big alien eyes
-      const dxL = (ox + 106) / (104 + maxR), dyL = oy / (118 + maxR);
-      const dxR = (ox - 106) / (104 + maxR), dyR = oy / (118 + maxR);
+      if (Math.hypot(ox, oy) + maxR * 0.85 > 220) continue;
+      // Leave clean room around the two wide pointed-almond main eyes
+      const dxL = (ox + 108) / (98 + maxR * 0.85), dyL = oy / (64 + ry * 1.15);
+      const dxR = (ox - 108) / (98 + maxR * 0.85), dyR = oy / (64 + ry * 1.15);
       if (dxL * dxL + dyL * dyL < 1 || dxR * dxR + dyR * dyR < 1) continue;
-      // Natural cluster spacing matching almond silhouette
-      const pad = 5 + Math.random() * 10;
+      const pad = 4 + Math.random() * 9;
       let hit = false;
       for (const o of out) {
-        if (Math.hypot(ox - o.ox, oy - o.oy) < (maxR + o.rx) * 0.84 + pad) {
+        if (Math.hypot(ox - o.ox, oy - o.oy) < (maxR + o.rx) * 0.78 + pad) {
           hit = true;
           break;
         }
       }
       if (hit) continue;
-      const pal = ABS_EYE_PALETTES[Math.floor(Math.random() * ABS_EYE_PALETTES.length)];
-      const isSpiral = Math.random() < 0.30;
-      const shift = Math.floor(Math.random() * 3);
-      const ringCount = 5 + Math.floor(Math.random() * 3);
-      const rings = [];
-      for (let r = 0; r < ringCount; r++) {
-        rings.push(pal.rings[(r + shift) % pal.rings.length]);
-      }
-      // Guarantee sharp white contrast bands inside the rings
-      if (rings.indexOf('#ffffff') === -1 && rings.length > 3) rings[2] = '#ffffff';
+      // Weighted pick matching the photo (strong presence of purple, pink spiral, yellow, teal rainbow)
+      const pRoll = Math.random();
+      const palIdx = pRoll < 0.24 ? 1 : (pRoll < 0.44 ? 0 : (pRoll < 0.64 ? 2 : (pRoll < 0.82 ? 3 : (pRoll < 0.93 ? 4 : 5))));
+      const pal = ABS_EYE_PALETTES[palIdx];
+      const isSpiral = Math.random() < (pal.spiralW || 0.16);
       out.push({
         ox, oy, rx, ry,
-        tilt: (Math.random() - 0.5) * 1.15,
-        squint: Math.random() < 0.25 ? (0.78 + Math.random() * 0.16) : 1,
-        gazeX: (Math.random() - 0.5) * rx * 0.18,
-        gazeY: (Math.random() - 0.5) * ry * 0.18,
+        // Gentle horizontal-ish angles like the photo
+        tilt: (Math.random() - 0.5) * 0.64,
+        squint: 1,
+        gazeX: (Math.random() - 0.5) * rx * 0.10,
+        gazeY: (Math.random() - 0.5) * ry * 0.10,
         phase: Math.random() * Math.PI * 2,
-        rate: 0.16 + Math.random() * 0.22,
-        driftAmp: 1.4 + Math.random() * 2.4,
+        rate: 0.14 + Math.random() * 0.20,
+        driftAmp: 1.0 + Math.random() * 1.8,
         glow: pal.glow,
         base: pal.base,
-        rings,
+        tipCol: pal.tipCol,
+        rings: pal.rings.slice(),
         isSpiral,
         spDir: Math.random() < 0.5 ? 1 : -1,
-        spCol: pal.rings[0],
+        spCol: pal.spCol,
+        pupilRing: pal.pupilRing,
+        pupilCol: pal.pupil,
         scleraColor: pal.base
       });
     }
@@ -8086,18 +8245,26 @@ function createJsFallbackPip() {
     const baseNow = currentSimNow != null ? currentSimNow : Date.now() / 1000;
     if (!st.asleep) nextAutoNapSimAt = Math.max(nextAutoNapSimAt, baseNow + 360 + Math.random() * 300);
   }
+  const isAbstractEyeActive = () => (typeof getEyeStyle === 'function' ? getEyeStyle().shape : '') === 'abstract';
+  const getOpenMoodsOnly = list => {
+    const filtered = list.filter(m => !CLOSED_EYE_MOODS.has(m));
+    return filtered.length ? filtered : ['neutral'];
+  };
   function refreshCareMood(forceCycle = false) {
     if (!st.auto || st.asleep || tSec < wokeSleepyUntil) return;
     if (forceCycle && st.screen !== 'pip') return;
+    const absOpenOnly = isAbstractEyeActive();
+    const autoPool = absOpenOnly ? getOpenMoodsOnly(AUTO_MOODS) : AUTO_MOODS;
     const urgents = getCareStatus();
     if (urgents.length > 0) {
-      const needPool = urgents.flatMap(u => u.moods);
+      const rawNeedPool = urgents.flatMap(u => u.moods);
+      const needPool = absOpenOnly ? getOpenMoodsOnly(rawNeedPool) : rawNeedPool;
       if (forceCycle) {
-        const pool = (Math.random() < 0.72) ? needPool : AUTO_MOODS;
+        const pool = (Math.random() < 0.72) ? needPool : autoPool;
         const choices = pool.filter(m => m !== st.mood);
-        const src = choices.length ? choices : AUTO_MOODS.filter(m => m !== st.mood);
+        const src = choices.length ? choices : autoPool.filter(m => m !== st.mood);
         st.mood = src[Math.floor(Math.random() * src.length)] || 'curious';
-      } else if (!needPool.includes(st.mood) && !AUTO_MOODS.includes(st.mood)) {
+      } else if ((!needPool.includes(st.mood) && !autoPool.includes(st.mood)) || (absOpenOnly && CLOSED_EYE_MOODS.has(st.mood))) {
         st.mood = needPool[0];
         lastMoodAt = tSec;
       }
@@ -8109,9 +8276,9 @@ function createJsFallbackPip() {
         facePoseTarget = [0, -0.05];
         lookTarget = [0, -0.06];
       }
-    } else if (forceCycle || ['angry', 'furious'].includes(st.mood)) {
-      const pool = AUTO_MOODS.filter(m => m !== st.mood);
-      st.mood = pool[Math.floor(Math.random() * pool.length)];
+    } else if (forceCycle || ['angry', 'furious'].includes(st.mood) || (absOpenOnly && CLOSED_EYE_MOODS.has(st.mood))) {
+      const pool = autoPool.filter(m => m !== st.mood);
+      st.mood = pool[Math.floor(Math.random() * pool.length)] || 'neutral';
     }
   }
   function feedPip() {
@@ -8204,7 +8371,7 @@ function createJsFallbackPip() {
     const pClk = getClockTimePartsSim(baseMs, curClk);
     const tel = getBoardTelemetry(0);
     const soundOn = st.volume > 0 && os.feats[3] !== false;
-    const themeName = st.theme === 4 ? 'Nothing OS' : st.theme === 3 ? 'Диагностика' : 'Приборка';
+    const themeName = st.theme === 5 ? 'Абстракция' : st.theme === 4 ? 'Nothing OS' : st.theme === 3 ? 'Диагностика' : 'Приборка';
     const effAcc = getEffectiveAcc();
     return [
       { id: 'settings_display', label: 'Экран и питание', sub: `Яркость ${Math.round(os.bright || 80)}% · ${os.eco ? 'Эко вкл' : 'Обычный'}`, badge: effAcc, icon: 'display' },
@@ -8958,31 +9125,83 @@ function createJsFallbackPip() {
       ctx.scale(scale, scale);
       ctx.translate(-S / 2, -r.cy);
       const isNothing = st.theme === 4;
+      const isAbsTheme = st.theme === 5;
       const itemAcc = getEffectiveAcc();
-      const fill = isNothing
+      const gRow = isAbsTheme ? getAbsGlitchState(tSec, r.index * 2.13 + 0.7) : null;
+      const gRowActive = isAbsTheme && (isHover || focusAmt > 0.35) && gRow;
+      if (gRowActive) {
+        ctx.translate(gRow.jx * 2.2 * gRow.amp, gRow.jy * 0.8);
+      }
+      const fill = isAbsTheme
+        ? (isPress ? '#2a0024' : isHover ? '#1c0328' : focusAmt > 0.02 ? mixHexColor(itemAcc, [10, 0, 18], 1 - 0.22 * focusAmt) : 'rgba(6, 1, 12, 0.90)')
+        : isNothing
         ? (isPress ? mixHexColor(itemAcc, [0, 0, 0], 0.88) : isHover ? mixHexColor(itemAcc, [0, 0, 0], 0.93) : focusAmt > 0.02 ? mixHexColor(itemAcc, [0, 0, 0], 1 - 0.055 * focusAmt) : '#050506')
         : (isPress ? mixHexColor(itemAcc, [0, 0, 0], 0.87) : isHover ? mixHexColor(itemAcc, [0, 0, 0], 0.93) : focusAmt > 0.02 ? mixHexColor(itemAcc, [0, 0, 0], 1 - 0.055 * focusAmt) : '#000000');
-      const baseBorderA = isNothing ? 0.35 : 0.26;
+      const baseBorderA = isAbsTheme ? 0.56 : isNothing ? 0.35 : 0.26;
       const borderA = isHover ? 1 : (baseBorderA + (1 - baseBorderA) * focusAmt);
-      const border = borderA >= 0.98 ? itemAcc : accRgba(itemAcc, borderA.toFixed(3));
-      ctx.fillStyle = fill;
-      ctx.strokeStyle = border;
-      ctx.lineWidth = isNothing ? 1.4 : (1.1 + 0.42 * (isHover ? 1 : focusAmt));
-      if (isNothing) ctx.setLineDash([2, 4]);
-      ctx.beginPath();
-      ctx.roundRect(r.x, r.y, r.w, r.h, 40);
-      ctx.fill();
-      ctx.stroke();
-      if (isNothing) {
-        ctx.setLineDash([]);
-        if (isHover || focusAmt > 0.25) {
+      const border = isAbsTheme
+        ? (gRowActive && gRow.blood ? '#ff003c' : (borderA >= 0.98 ? itemAcc : accRgba(itemAcc, borderA.toFixed(3))))
+        : (borderA >= 0.98 ? itemAcc : accRgba(itemAcc, borderA.toFixed(3)));
+      if (isAbsTheme) {
+        // Chromatic cyan/red split ghost behind focused/hovered row
+        if (isHover || focusAmt > 0.35) {
+          const splitOff = gRowActive ? 3.2 : 1.7;
           ctx.save();
-          ctx.globalAlpha *= isHover ? 1 : focusAmt;
-          ctx.fillStyle = itemAcc;
-          ctx.beginPath();
-          ctx.arc(r.x + r.w - 20, r.y + r.h / 2, 4, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.globalAlpha *= (isHover ? 0.62 : 0.42 * focusAmt);
+          ctx.strokeStyle = '#00ffd5';
+          ctx.lineWidth = 1.6;
+          traceAbsCardPath(ctx, r.x - splitOff, r.y + 0.6, r.w, r.h, 16);
+          ctx.stroke();
+          ctx.strokeStyle = '#ff003c';
+          traceAbsCardPath(ctx, r.x + splitOff, r.y - 0.6, r.w, r.h, 16);
+          ctx.stroke();
           ctx.restore();
+        }
+        ctx.fillStyle = fill;
+        ctx.strokeStyle = border;
+        ctx.lineWidth = isHover ? 2.1 : (1.35 + 0.7 * focusAmt);
+        traceAbsCardPath(ctx, r.x, r.y, r.w, r.h, 16);
+        ctx.fill();
+        ctx.stroke();
+        // Inner dark razor rim + staring diamond eye focus mark
+        ctx.save();
+        ctx.strokeStyle = 'rgba(0, 255, 213, 0.22)';
+        ctx.lineWidth = 1;
+        traceAbsCardPath(ctx, r.x + 3.5, r.y + 3.5, r.w - 7, r.h - 7, 13);
+        ctx.stroke();
+        if (isHover || focusAmt > 0.25) {
+          ctx.globalAlpha *= isHover ? 1 : focusAmt;
+          const ex = r.x + r.w - 22, ey = r.y + r.h / 2;
+          ctx.save();
+          ctx.translate(ex, ey);
+          ctx.fillStyle = gRowActive && gRow.blood ? '#ff003c' : '#ffffff';
+          traceAbsAlmondPath(ctx, 9, 4.6);
+          ctx.fill();
+          ctx.fillStyle = '#05000a';
+          ctx.beginPath(); ctx.arc(0, 0, 2.2, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+        ctx.restore();
+      } else {
+        ctx.fillStyle = fill;
+        ctx.strokeStyle = border;
+        ctx.lineWidth = isNothing ? 1.4 : (1.1 + 0.42 * (isHover ? 1 : focusAmt));
+        if (isNothing) ctx.setLineDash([2, 4]);
+        ctx.beginPath();
+        ctx.roundRect(r.x, r.y, r.w, r.h, 40);
+        ctx.fill();
+        ctx.stroke();
+        if (isNothing) {
+          ctx.setLineDash([]);
+          if (isHover || focusAmt > 0.25) {
+            ctx.save();
+            ctx.globalAlpha *= isHover ? 1 : focusAmt;
+            ctx.fillStyle = itemAcc;
+            ctx.beginPath();
+            ctx.arc(r.x + r.w - 20, r.y + r.h / 2, 4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
         }
       }
 
@@ -8990,21 +9209,51 @@ function createJsFallbackPip() {
       const medCx = r.x + 12 + medR;
       const medCy = r.y + r.h / 2;
       const badgeCol = r.item.isEmpty ? mixHexColor(itemAcc, [0, 0, 0], 0.55) : itemAcc;
-      ctx.fillStyle = badgeCol;
-      ctx.beginPath();
-      ctx.arc(medCx, medCy, medR, 0, Math.PI * 2);
-      ctx.fill();
+      if (isAbsTheme) {
+        const palA = ABS_EYE_PALETTES[r.index % ABS_EYE_PALETTES.length];
+        const ringCol = gRowActive && gRow.blood ? '#ff003c' : palA.glow;
+        ctx.save();
+        ctx.translate(medCx, medCy);
+        ctx.fillStyle = ringCol;
+        ctx.globalAlpha *= 0.28;
+        ctx.beginPath(); ctx.arc(0, 0, medR + 4, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = r.alpha * enterAlpha;
+        ctx.fillStyle = '#07000e';
+        ctx.strokeStyle = ringCol;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.arc(0, 0, medR - 1, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(0, 0, medR - 5.5, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+        ctx.fillStyle = badgeCol;
+        ctx.beginPath(); ctx.arc(medCx, medCy, medR - 8, 0, Math.PI * 2); ctx.fill();
+      } else {
+        ctx.fillStyle = badgeCol;
+        ctx.beginPath();
+        ctx.arc(medCx, medCy, medR, 0, Math.PI * 2);
+        ctx.fill();
+      }
       drawMedallionGlyph(ctx, r.item.icon, medCx, medCy, badgeCol);
 
       const textX = medCx + medR + 16;
-      const maxTextW = r.x + r.w - textX - 22;
+      const maxTextW = r.x + r.w - textX - (isAbsTheme ? 34 : 22);
       ctx.textAlign = 'left';
       ctx.textBaseline = 'alphabetic';
-      ctx.fillStyle = '#f2f2f5';
-      ctx.font = `600 22px ${font}`;
+      ctx.font = `700 ${isAbsTheme ? 21 : 22}px ${font}`;
+      if (isAbsTheme && gRowActive) {
+        ctx.save();
+        ctx.globalAlpha *= 0.65;
+        ctx.fillStyle = '#00ffd5';
+        ctx.fillText(r.item.label, textX - 1.8, r.y + 37, maxTextW);
+        ctx.fillStyle = '#ff003c';
+        ctx.fillText(r.item.label, textX + 1.8, r.y + 37, maxTextW);
+        ctx.restore();
+      }
+      ctx.fillStyle = isAbsTheme ? '#f9f5ff' : '#f2f2f5';
       ctx.fillText(r.item.label, textX, r.y + 37, maxTextW);
-      ctx.fillStyle = '#8e8e93';
-      ctx.font = `400 15.5px ${font}`;
+      ctx.fillStyle = isAbsTheme ? '#bfa4d8' : '#8e8e93';
+      ctx.font = `400 15px ${font}`;
       ctx.fillText(r.item.sub, textX, r.y + 62, maxTextW);
       ctx.restore();
     }
@@ -9155,7 +9404,7 @@ function createJsFallbackPip() {
         { id: 'cat_display', kind: 'nav', target: 'settings_display', label: 'Экран и питание', sub: `Яркость ${Math.round(os.bright || 80)}% · ${os.eco ? 'Эко вкл' : 'Обычный'}`, badge: '#ff9f0a', on: true },
         { id: 'cat_clock', kind: 'nav', target: 'settings_clock', label: 'Часы и дата', sub: `${pClk.hh}:${pClk.mm}${pClk.ampm ? ' ' + pClk.ampm : ''} · ${pClk.dateShort} · ${pClk.tzLabel || 'Авто'}`, badge: '#38bdf8', on: true },
         { id: 'cat_board', kind: 'nav', target: 'settings_board', label: 'Инфо о плате', sub: `АКБ ${tel.batPct}% · ${tel.sramUsedKb}KB · ${tel.tempC.toFixed(1)}°C`, badge: '#34c759', on: true },
-        { id: 'cat_eyes', kind: 'nav', target: 'settings_eyes', label: 'Глаза и вид', sub: `${curToy !== 'none' ? TOYCODE_NAMES[curToy] : (EYE_SHAPE_NAMES[curEye.shape] || 'Обычные')} · ${st.theme === 4 ? 'Nothing OS' : st.theme === 3 ? 'Диагностика' : 'Приборка'}`, badge: '#bf5af2', on: true },
+        { id: 'cat_eyes', kind: 'nav', target: 'settings_eyes', label: 'Глаза и вид', sub: `${curToy !== 'none' ? TOYCODE_NAMES[curToy] : (EYE_SHAPE_NAMES[curEye.shape] || 'Обычные')} · ${st.theme === 5 ? 'Абстракция' : st.theme === 4 ? 'Nothing OS' : st.theme === 3 ? 'Диагностика' : 'Приборка'}`, badge: '#bf5af2', on: true },
         { id: 'cat_toycodes', kind: 'nav', target: 'settings_toycodes', label: 'Тойкоды', sub: TOYCODE_NAMES[curToy] || 'Выкл', badge: '#38bdf8', on: curToy !== 'none' },
         { id: 'cat_sensors', kind: 'nav', target: 'settings_sensors', label: 'Датчики и звук', sub: `Звук ${soundOn ? 'вкл' : 'выкл'} · Авто-сон ${POWER_NAMES[os.power] || os.power + 'с'}`, badge: '#ff5a1f', on: true }
       ];
@@ -9166,7 +9415,7 @@ function createJsFallbackPip() {
         { id: 'bright', kind: 'step', label: 'Яркость экрана', val: `${br}%`, frac: br / 100, on: true },
         { id: 'eco', kind: 'toggle', label: 'Эконом. режим', val: os.eco ? 'Вкл' : 'Выкл', on: !!os.eco },
         { id: 'power', kind: 'step', label: 'Авто-сон', val: POWER_NAMES[os.power] || `${os.power} с`, on: os.power !== 0 },
-        { id: 'theme', kind: 'cycle', label: 'Тема ОС', val: st.theme === 4 ? 'Nothing OS' : st.theme === 3 ? 'Диагностика' : 'Приборка', on: true },
+        { id: 'theme', kind: 'cycle', label: 'Тема ОС', val: st.theme === 5 ? 'Абстракция' : st.theme === 4 ? 'Nothing OS' : st.theme === 3 ? 'Диагностика' : 'Приборка', on: true },
         { id: 'uiColor', kind: 'cycle', label: 'Цвет интерфейса', val: UI_COLOR_NAMES[uiHexLow] || uiHexLow.toUpperCase(), on: true, swatch: uiHexLow }
       ];
     }
@@ -9597,12 +9846,22 @@ function createJsFallbackPip() {
     ctx.fillStyle = 'rgba(0, 0, 0, 0.94)';
     ctx.strokeStyle = charging ? pillAcc : accRgba(pillAcc, 0.45);
     ctx.lineWidth = 1.2;
-    if (st.theme === 4) ctx.setLineDash([2, 3]);
-    ctx.beginPath();
-    ctx.roundRect(cx - w / 2, cy - h / 2, w, h, h / 2);
-    ctx.fill();
-    ctx.stroke();
-    if (st.theme === 4) ctx.setLineDash([]);
+    if (st.theme === 5) {
+      traceAbsCardPath(ctx, cx - w / 2, cy - h / 2, w, h, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(0, 255, 213, 0.35)';
+      ctx.lineWidth = 0.9;
+      traceAbsCardPath(ctx, cx - w / 2 - 1.5, cy - h / 2 + 0.5, w, h, 8);
+      ctx.stroke();
+    } else {
+      if (st.theme === 4) ctx.setLineDash([2, 3]);
+      ctx.beginPath();
+      ctx.roundRect(cx - w / 2, cy - h / 2, w, h, h / 2);
+      ctx.fill();
+      ctx.stroke();
+      if (st.theme === 4) ctx.setLineDash([]);
+    }
 
     const bx = cx - w / 2 + 13;
     const by = cy - 7;
@@ -9639,12 +9898,22 @@ function createJsFallbackPip() {
     ctx.fillStyle = 'rgba(0, 0, 0, 0.94)';
     ctx.strokeStyle = accRgba(pillAcc, 0.45);
     ctx.lineWidth = 1.2;
-    if (st.theme === 4) ctx.setLineDash([2, 3]);
-    ctx.beginPath();
-    ctx.roundRect(cx - w / 2, cy - h / 2, w, h, h / 2);
-    ctx.fill();
-    ctx.stroke();
-    if (st.theme === 4) ctx.setLineDash([]);
+    if (st.theme === 5) {
+      traceAbsCardPath(ctx, cx - w / 2, cy - h / 2, w, h, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(0, 255, 213, 0.35)';
+      ctx.lineWidth = 0.9;
+      traceAbsCardPath(ctx, cx - w / 2 - 1.5, cy - h / 2 + 0.5, w, h, 8);
+      ctx.stroke();
+    } else {
+      if (st.theme === 4) ctx.setLineDash([2, 3]);
+      ctx.beginPath();
+      ctx.roundRect(cx - w / 2, cy - h / 2, w, h, h / 2);
+      ctx.fill();
+      ctx.stroke();
+      if (st.theme === 4) ctx.setLineDash([]);
+    }
 
     const ix = cx - w / 2 + 17;
     ctx.fillStyle = pillAcc;
@@ -9950,6 +10219,8 @@ function createJsFallbackPip() {
     lastEyeGlows.length = 0;
     if (st.theme === 4 && !dotMatrixPass && st.screen !== 'pip') {
       ctx.drawImage(nothingLatticeCanvas, 0, 0);
+    } else if (st.theme === 5 && !dotMatrixPass && st.screen !== 'pip') {
+      drawAbsMenuBackdrop(ctx, tSec, st.eco);
     } else {
       ctx.fillStyle = '#000000';
       ctx.fillRect(0, 0, S, S);
@@ -9957,7 +10228,7 @@ function createJsFallbackPip() {
     const osCfg = typeof getOsSettings === 'function' ? getOsSettings() : { theme: 1, bright: 80, eco: false, power: 30, privacy: 1, links: [], feats: { 0: true, 1: true, 2: true, 3: true, 4: true, 6: true } };
     const acc = getEffectiveAcc();
     const accInk = accContrastInk(acc);
-    const font = (st.theme === 3 || st.theme === 4) ? '"Courier New", monospace' : '"Plus Jakarta Sans", system-ui, sans-serif';
+    const font = (st.theme === 3 || st.theme === 4 || st.theme === 5) ? '"Courier New", monospace' : '"Plus Jakarta Sans", system-ui, sans-serif';
     if (isListScreen(st.screen)) {
       renderPillListScreen(st.screen, font);
       return;
@@ -10063,9 +10334,20 @@ function createJsFallbackPip() {
             ? (clockCfg.showSec ? 68 : 96)
             : (clockCfg.showSec ? 64 : 88);
           const timeWeight = style === 'minimal' ? 300 : 700;
-          ctx.fillStyle = col;
           ctx.font = `${timeWeight} ${timeSize}px ${font}`;
           ctx.textBaseline = 'middle';
+          if (st.theme === 5) {
+            const gClk = osCfg.eco ? null : getAbsGlitchState(tSec, 4.2);
+            const off = gClk ? 4.2 : 2.1;
+            ctx.save();
+            ctx.globalAlpha = 0.62;
+            ctx.fillStyle = '#00ffd5';
+            ctx.fillText(timeStr, cx - off, cy - 6);
+            ctx.fillStyle = '#ff003c';
+            ctx.fillText(timeStr, cx + off, cy - 6);
+            ctx.restore();
+          }
+          ctx.fillStyle = col;
           ctx.fillText(timeStr, cx, cy - 6);
           ctx.textBaseline = 'alphabetic';
         }
@@ -10628,43 +10910,65 @@ function createJsFallbackPip() {
           ctx.lineTo(gx - gOff - 10, GY + 19);
           ctx.stroke();
         }
-        // Bird sprite
+        // Pip (n1x) hero sprite for Flappy Bird
         const birdY = flappy.state === 'ready' ? (222 + Math.sin(tSec * 4.5) * 7) : flappy.y;
         const birdTilt = flappy.state === 'ready'
           ? Math.sin(tSec * 4.5) * 0.08
           : Math.max(-0.48, Math.min(1.2, flappy.vy / 460));
+        const pipStyleNow = typeof getEyeStyle === 'function' ? getEyeStyle() : { color: '#ffffff', pupilColor: '#050609', heterochromia: false, colorRight: '#6ee7d2', pupilColorRight: '#050609' };
+        const pipEL = pipStyleNow.color || '#ffffff';
+        const pipPL = pipStyleNow.pupilColor || '#050609';
+        const pipER = pipStyleNow.heterochromia ? (pipStyleNow.colorRight || pipEL) : pipEL;
+        const pipPR = pipStyleNow.heterochromia ? (pipStyleNow.pupilColorRight || pipPL) : pipPL;
+        const wingAngle = flappy.wingT > 0 ? -0.58 : (flappy.state === 'ready' ? Math.sin(tSec * 9) * 0.28 : 0.22);
         ctx.save();
         ctx.translate(148, birdY);
         ctx.rotate(birdTilt);
-        ctx.fillStyle = flappy.state === 'dead' ? '#fca5a5' : '#ffd60a';
-        ctx.strokeStyle = flappy.state === 'dead' ? '#ef4444' : '#d98a00';
-        ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.ellipse(0, 0, 16, 13, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = 'rgba(255,255,255,0.35)';
-        ctx.beginPath(); ctx.ellipse(-2, -5, 9, 4.5, -0.15, 0, Math.PI * 2); ctx.fill();
-        const wingAngle = flappy.wingT > 0 ? -0.45 : (flappy.state === 'ready' ? Math.sin(tSec * 9) * 0.25 : 0.15);
+        // Cute flapping little side wing behind bezel
         ctx.save();
-        ctx.translate(-5, 1);
+        ctx.translate(-9, 2);
         ctx.rotate(wingAngle);
-        ctx.fillStyle = '#ff9f0a';
-        ctx.beginPath(); ctx.ellipse(0, 2, 8.5, 5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = flappy.state === 'dead' ? '#fca5a5' : '#e5e7eb';
+        ctx.strokeStyle = '#5a5f6c';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.ellipse(-4, 2, 9, 4.8, -0.18, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         ctx.restore();
-        // Eye & Beak
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath(); ctx.arc(6.5, -4, 4.8, 0, Math.PI * 2); ctx.fill();
-        if (flappy.state === 'dead') {
-          ctx.strokeStyle = '#141416'; ctx.lineWidth = 1.8;
-          ctx.beginPath();
-          ctx.moveTo(4.5, -6); ctx.lineTo(8.5, -2);
-          ctx.moveTo(8.5, -6); ctx.lineTo(4.5, -2);
-          ctx.stroke();
-        } else {
-          ctx.fillStyle = '#141416';
-          ctx.beginPath(); ctx.arc(7.8, -4, 2.2, 0, Math.PI * 2); ctx.fill();
-        }
-        ctx.fillStyle = '#ff5a1f';
+        // Top keychain loop
+        ctx.strokeStyle = '#737988';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(0, -17.5, 3.6, Math.PI * 0.9, Math.PI * 2.1); ctx.stroke();
+        // Side button nubs
+        ctx.fillStyle = '#525662';
         ctx.beginPath();
-        ctx.moveTo(12, -2); ctx.lineTo(22, 1.5); ctx.lineTo(12, 5.5); ctx.closePath(); ctx.fill();
+        ctx.roundRect(14, -7, 3.5, 5, 1.3);
+        ctx.roundRect(14, 1.5, 3.2, 4.2, 1.3);
+        ctx.fill();
+        // Metallic Pip bezel
+        ctx.fillStyle = flappy.state === 'dead' ? '#451a1a' : '#1f2128';
+        ctx.strokeStyle = flappy.state === 'dead' ? '#ef4444' : '#717786';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(0, 0, 15.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        // Black OLED face
+        ctx.fillStyle = '#050608';
+        ctx.beginPath(); ctx.arc(0, 0, 12.8, 0, Math.PI * 2); ctx.fill();
+        // Pip eyes looking forward
+        if (flappy.state === 'dead') {
+          ctx.strokeStyle = '#fca5a5'; ctx.lineWidth = 2.1; ctx.lineCap = 'round';
+          for (const ex of [-4.6, 4.6]) {
+            ctx.beginPath();
+            ctx.moveTo(ex - 2.6, -2.6); ctx.lineTo(ex + 2.6, 2.6);
+            ctx.moveTo(ex + 2.6, -2.6); ctx.lineTo(ex - 2.6, 2.6);
+            ctx.stroke();
+          }
+        } else {
+          const flLookY = flappy.wingT > 0 ? -1.4 : Math.max(-1.2, Math.min(1.6, flappy.vy / 260));
+          for (const [ex, ec, pc] of [[-4.4, pipEL, pipPL], [4.4, pipER, pipPR]]) {
+            ctx.fillStyle = ec;
+            ctx.beginPath(); ctx.ellipse(ex + 1.2, flLookY * 0.6, 3.1, flappy.wingT > 0 ? 4.4 : 4.0, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = pc;
+            ctx.beginPath(); ctx.ellipse(ex + 2.0, flLookY * 0.9, 1.35, 1.75, 0, 0, Math.PI * 2); ctx.fill();
+          }
+        }
         ctx.restore();
 
         // HUD
@@ -10962,37 +11266,63 @@ function createJsFallbackPip() {
           }
         }
 
-        // Pixel Chrome T-Rex (16x17 grid at 3px/cell = 48x51)
-        const DX = 92, DY = GY - 51 - Math.round(dino.y), P = 3;
-        const SPRITE_IDLE = [
-          '........████████',
-          '.......█████████',
-          '.......██.██████',
-          '.......█████████',
-          '.......█████....',
-          '.......████████.',
-          '......█████.....',
-          '.█...███████....',
-          '.██.██████████..',
-          '.████████████.█.',
-          '.███████████....',
-          '..█████████.....',
-          '...███████......',
-          '....██..██......',
-          '....██..██......',
-          '....███.███.....'
-        ];
-        const SPRITE_RUN1 = [...SPRITE_IDLE.slice(0, 13), '....██..███.....', '....██..........', '....███.........'];
-        const SPRITE_RUN2 = [...SPRITE_IDLE.slice(0, 13), '....███.██......', '........██......', '........███.....'];
-        const SPRITE_DEAD = [...SPRITE_IDLE.slice(0, 2), '.......█..██████', ...SPRITE_IDLE.slice(3)];
-        const spr = dino.dead ? SPRITE_DEAD : (!dino.running || dino.y > 2) ? SPRITE_IDLE : (dino.legF ? SPRITE_RUN1 : SPRITE_RUN2);
-        ctx.fillStyle = dino.dead ? '#fca5a5' : '#e5e7eb';
-        for (let r = 0; r < spr.length; r++) {
-          const row = spr[r];
-          for (let c = 0; c < row.length; c++) {
-            if (row[c] === '█') ctx.fillRect(DX + c * P, DY + r * P, P, P);
+        // Pip (n1x) hero runner replacing Chrome T-Rex
+        const pipDinoStyle = typeof getEyeStyle === 'function' ? getEyeStyle() : { color: '#ffffff', pupilColor: '#050609', heterochromia: false, colorRight: '#6ee7d2', pupilColorRight: '#050609' };
+        const dEL = pipDinoStyle.color || '#ffffff';
+        const dPL = pipDinoStyle.pupilColor || '#050609';
+        const dER = pipDinoStyle.heterochromia ? (pipDinoStyle.colorRight || dEL) : dEL;
+        const dPR = pipDinoStyle.heterochromia ? (pipDinoStyle.pupilColorRight || dPL) : dPL;
+        const dRad = 21;
+        const dBounce = (dino.running && !dino.dead && dino.y <= 2) ? (dino.legF ? -3.5 : 0) : 0;
+        const dCx = 116;
+        const dCy = GY - dRad - 4 - Math.round(dino.y) + dBounce;
+        ctx.save();
+        ctx.translate(dCx, dCy);
+        ctx.rotate(dino.dead ? -0.18 : (dino.y > 2 ? -0.14 : (dino.running ? (dino.legF ? 0.08 : -0.04) : 0)));
+        // Little scrambling feet beneath Pip
+        const footSwing = (!dino.running || dino.dead) ? 0 : (dino.y > 2 ? 4 : (dino.legF ? 5 : -5));
+        ctx.fillStyle = dino.dead ? '#fca5a5' : '#9aa1b2';
+        ctx.beginPath();
+        ctx.roundRect(-9 - footSwing * 0.6, dRad - 3, 7, 7, 3);
+        ctx.roundRect(2 + footSwing * 0.6, dRad - 3, 7, 7, 3);
+        ctx.fill();
+        // Top keychain loop
+        ctx.strokeStyle = '#737988';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.arc(0, -dRad - 2, 4.5, Math.PI * 0.9, Math.PI * 2.1); ctx.stroke();
+        // Side button nubs
+        ctx.fillStyle = '#525662';
+        ctx.beginPath();
+        ctx.roundRect(dRad - 2, -9.5, 4.5, 6.5, 1.8);
+        ctx.roundRect(dRad - 2, 2.2, 4.0, 5.5, 1.6);
+        ctx.fill();
+        // Metallic Pip bezel
+        ctx.fillStyle = dino.dead ? '#451a1a' : '#1f2128';
+        ctx.strokeStyle = dino.dead ? '#ef4444' : '#717786';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.arc(0, 0, dRad, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        // OLED screen face
+        ctx.fillStyle = '#050608';
+        ctx.beginPath(); ctx.arc(0, 0, dRad - 3.4, 0, Math.PI * 2); ctx.fill();
+        // Pip eyes looking forward along the track
+        if (dino.dead) {
+          ctx.strokeStyle = '#fca5a5'; ctx.lineWidth = 2.6; ctx.lineCap = 'round';
+          for (const ex of [-6.2, 6.2]) {
+            ctx.beginPath();
+            ctx.moveTo(ex - 3.4, -3.4); ctx.lineTo(ex + 3.4, 3.4);
+            ctx.moveTo(ex + 3.4, -3.4); ctx.lineTo(ex - 3.4, 3.4);
+            ctx.stroke();
+          }
+        } else {
+          const dLookY = dino.y > 4 ? -1.8 : 0.4;
+          for (const [ex, ec, pc] of [[-5.8, dEL, dPL], [5.8, dER, dPR]]) {
+            ctx.fillStyle = ec;
+            ctx.beginPath(); ctx.ellipse(ex + 2.0, dLookY, 4.2, dino.y > 4 ? 5.8 : 5.4, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = pc;
+            ctx.beginPath(); ctx.ellipse(ex + 3.0, dLookY, 1.8, 2.3, 0, 0, Math.PI * 2); ctx.fill();
           }
         }
+        ctx.restore();
 
         if (!dino.running && !dino.dead) {
           ctx.fillStyle = '#9ca3af';
@@ -11942,18 +12272,51 @@ function createJsFallbackPip() {
           ctx.beginPath(); ctx.arc(pt.x, pt.y, rad, 0, Math.PI * 2); ctx.fill();
         }
 
-        // Snake head with cute eyes
+        // Pip (n1x) head replacing snake head
+        const pipSnStyle = typeof getEyeStyle === 'function' ? getEyeStyle() : { color: '#ffffff', pupilColor: '#050609', heterochromia: false, colorRight: '#6ee7d2', pupilColorRight: '#050609' };
+        const sEL = pipSnStyle.color || '#ffffff';
+        const sPL = pipSnStyle.pupilColor || '#050609';
+        const sER = pipSnStyle.heterochromia ? (pipSnStyle.colorRight || sEL) : sEL;
+        const sPR = pipSnStyle.heterochromia ? (pipSnStyle.pupilColorRight || sPL) : sPL;
         ctx.save();
         ctx.translate(rsnSt.x, rsnSt.y);
+        if (rsnSt.glowT > 0) {
+          ctx.fillStyle = 'rgba(255,216,74,0.28)';
+          ctx.beginPath(); ctx.arc(0, 0, 15.5, 0, Math.PI * 2); ctx.fill();
+        }
         ctx.rotate(rsnSt.angle);
-        ctx.fillStyle = rsnSt.glowT > 0 ? '#fff08a' : '#7efcc4';
-        ctx.beginPath(); ctx.arc(0, 0, 8.8, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#071410';
-        ctx.beginPath(); ctx.arc(3.5, -3.2, 2.0, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(3.5, 3.2, 2.0, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath(); ctx.arc(4.2, -3.6, 0.8, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(4.2, 2.8, 0.8, 0, Math.PI * 2); ctx.fill();
+        // Side button nubs
+        ctx.fillStyle = '#525662';
+        ctx.beginPath();
+        ctx.roundRect(9.2, -5.2, 2.8, 3.8, 1.1);
+        ctx.roundRect(9.2, 1.2, 2.6, 3.4, 1.1);
+        ctx.fill();
+        // Metallic Pip bezel
+        ctx.fillStyle = '#1f2128';
+        ctx.strokeStyle = rsnSt.glowT > 0 ? '#ffd84a' : '#38e89e';
+        ctx.lineWidth = 1.9;
+        ctx.beginPath(); ctx.arc(0, 0, 11.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        // OLED screen face
+        ctx.fillStyle = '#050608';
+        ctx.beginPath(); ctx.arc(0, 0, 9.0, 0, Math.PI * 2); ctx.fill();
+        // Keep eyes upright-facing along travel direction
+        ctx.rotate(Math.PI / 2);
+        if (rsnSt.state === 'dead') {
+          ctx.strokeStyle = '#fca5a5'; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+          for (const ex of [-3.1, 3.1]) {
+            ctx.beginPath();
+            ctx.moveTo(ex - 1.8, -1.8); ctx.lineTo(ex + 1.8, 1.8);
+            ctx.moveTo(ex + 1.8, -1.8); ctx.lineTo(ex - 1.8, 1.8);
+            ctx.stroke();
+          }
+        } else {
+          for (const [ex, ec, pc] of [[-3.1, sEL, sPL], [3.1, sER, sPR]]) {
+            ctx.fillStyle = ec;
+            ctx.beginPath(); ctx.ellipse(ex, -1.2, 2.3, 3.1, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = pc;
+            ctx.beginPath(); ctx.ellipse(ex, -1.8, 1.0, 1.35, 0, 0, Math.PI * 2); ctx.fill();
+          }
+        }
         ctx.restore();
 
         // Particles
@@ -12900,6 +13263,7 @@ function createJsFallbackPip() {
       } else if (isSettingsScreen(st.screen)) {
         const hoveredS = menuHover.active ? hitOsSettingRow(menuHover.x, menuHover.y) : null;
         const isNothingS = st.theme === 4;
+        const isAbsS = st.theme === 5;
         const isHub = st.screen === 'settings';
         ctx.save();
         ctx.beginPath(); ctx.arc(S / 2, S / 2, S / 2, 0, Math.PI * 2); ctx.clip();
@@ -12908,31 +13272,63 @@ function createJsFallbackPip() {
           const isH = hoveredS && hoveredS.id === r.id;
           const isP = settingsPressedId === r.id;
           const sc = r.scale * (isP ? 0.97 : 1);
+          const gSet = isAbsS && isH ? getAbsGlitchState(tSec, r.y * 0.13) : null;
           ctx.save();
           ctx.globalAlpha = r.alpha;
-          ctx.translate(S / 2, r.cy);
+          ctx.translate(S / 2 + (gSet ? gSet.jx * 2 : 0), r.cy);
           ctx.scale(sc, sc);
           ctx.translate(-S / 2, -r.cy);
-          ctx.fillStyle = isNothingS
+          ctx.fillStyle = isAbsS
+            ? (isP ? '#2a0024' : isH ? '#1a0224' : 'rgba(6, 1, 12, 0.90)')
+            : isNothingS
             ? (isP ? mixHexColor(acc, [0, 0, 0], 0.88) : isH ? mixHexColor(acc, [0, 0, 0], 0.93) : '#050506')
             : (isP ? mixHexColor(acc, [0, 0, 0], 0.86) : isH ? mixHexColor(acc, [0, 0, 0], 0.92) : '#06070a');
-          ctx.strokeStyle = isH ? acc : accRgba(acc, 0.34);
-          ctx.lineWidth = isH ? 1.8 : 1.3;
-          if (isNothingS) ctx.setLineDash([2, 4]);
-          ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 24); ctx.fill(); ctx.stroke();
-          if (isNothingS) ctx.setLineDash([]);
+          ctx.strokeStyle = isAbsS ? (gSet && gSet.blood ? '#ff003c' : (isH ? acc : accRgba(acc, 0.56))) : (isH ? acc : accRgba(acc, 0.34));
+          ctx.lineWidth = isH ? 1.9 : 1.3;
+          if (isAbsS) {
+            if (isH) {
+              ctx.save();
+              ctx.globalAlpha *= 0.5;
+              ctx.strokeStyle = '#00ffd5';
+              traceAbsCardPath(ctx, r.x - 2.2, r.y + 0.5, r.w, r.h, 11);
+              ctx.stroke();
+              ctx.strokeStyle = '#ff003c';
+              traceAbsCardPath(ctx, r.x + 2.2, r.y - 0.5, r.w, r.h, 11);
+              ctx.stroke();
+              ctx.restore();
+            }
+            traceAbsCardPath(ctx, r.x, r.y, r.w, r.h, 11);
+            ctx.fill(); ctx.stroke();
+          } else {
+            if (isNothingS) ctx.setLineDash([2, 4]);
+            ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 24); ctx.fill(); ctx.stroke();
+            if (isNothingS) ctx.setLineDash([]);
+          }
 
           if (typeof r.frac === 'number') {
             ctx.save();
-            ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 24); ctx.clip();
-            ctx.fillStyle = accRgba(acc, 0.18);
+            if (isAbsS) traceAbsCardPath(ctx, r.x, r.y, r.w, r.h, 11);
+            else { ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 24); }
+            ctx.clip();
+            ctx.fillStyle = accRgba(acc, isAbsS ? 0.24 : 0.18);
             ctx.fillRect(r.x, r.y, Math.round(r.w * Math.max(0, Math.min(1, r.frac))), r.h);
             ctx.restore();
           }
 
           if (isHub) {
-            ctx.fillStyle = r.badge || acc;
-            ctx.beginPath(); ctx.arc(r.x + 22, r.y + r.h / 2, 5.5, 0, Math.PI * 2); ctx.fill();
+            if (isAbsS) {
+              ctx.save();
+              ctx.translate(r.x + 22, r.y + r.h / 2);
+              ctx.fillStyle = r.badge || acc;
+              traceAbsAlmondPath(ctx, 8.5, 4.4);
+              ctx.fill();
+              ctx.fillStyle = '#05000a';
+              ctx.beginPath(); ctx.arc(0, 0, 2.0, 0, Math.PI * 2); ctx.fill();
+              ctx.restore();
+            } else {
+              ctx.fillStyle = r.badge || acc;
+              ctx.beginPath(); ctx.arc(r.x + 22, r.y + r.h / 2, 5.5, 0, Math.PI * 2); ctx.fill();
+            }
             ctx.textAlign = 'left';
             ctx.textBaseline = 'middle';
             ctx.fillStyle = '#f2f2f7';
@@ -13031,8 +13427,17 @@ function createJsFallbackPip() {
 
         ctx.textAlign = 'center';
         ctx.textBaseline = 'alphabetic';
-        ctx.fillStyle = acc;
         ctx.font = `700 15px ${font}`;
+        if (isAbsS) {
+          ctx.save();
+          ctx.globalAlpha = 0.65;
+          ctx.fillStyle = '#00ffd5';
+          ctx.fillText(SETTINGS_TITLES[st.screen] || 'НАСТРОЙКИ', S / 2 - 1.5, 74);
+          ctx.fillStyle = '#ff003c';
+          ctx.fillText(SETTINGS_TITLES[st.screen] || 'НАСТРОЙКИ', S / 2 + 1.5, 74);
+          ctx.restore();
+        }
+        ctx.fillStyle = isAbsS ? '#ffffff' : acc;
         ctx.fillText(SETTINGS_TITLES[st.screen] || 'НАСТРОЙКИ', S / 2, 74);
 
         const maxSS = getOsSettingsMaxScroll();
@@ -13852,6 +14257,10 @@ function createJsFallbackPip() {
       const pupilRgb = (isRight && heterochromiaActive) ? rightPupilRgb : pupilRgbBase;
       const ey = cy;
       const prof = getEmotionProfile(activeMood, isRight);
+      if ((dispEyeShape || customShape) === 'abstract' && !st.asleep && !st.reaction && CLOSED_EYE_MOODS.has(activeMood)) {
+        prof.kind = 'normal';
+        prof.closedEyes = false;
+      }
       const isEyeClosed = prof.closedEyes || prof.kind === 'arcs_up' || prof.kind === 'arcs_down' || prof.kind === 'droop_line' || prof.kind === 'wince';
       if (!isEyeClosed && !blink && !(petPhaseNow && petPhaseNow.lid > 0.05)) {
         const skipSquintMood = activeMood === 'surprised' || activeMood === 'shocked' || activeMood === 'angry' || activeMood === 'furious' || activeMood === 'charging' || activeMood === 'love' || activeMood === 'pet' || activeMood === 'playful' || activeMood === 'glitch' || activeMood === 'wince';
@@ -14192,7 +14601,7 @@ function createJsFallbackPip() {
           const w = rx0 * 2.34, h = ry0 * 1.54, rr = Math.min(w * 0.34, h * 0.40);
           return sampleRoundRectPts(cx0 - w / 2, cy0 - h / 2, w, h, rr, rr, rr, rr);
         }
-        if (kind === 'manga' || kind === 'abstract') {
+        if (kind === 'manga') {
           const out = [];
           const baseRy = rx0 * (60 / 52);
           const squashY = Math.max(0.06, ry0 / Math.max(1, baseRy));
@@ -14209,6 +14618,28 @@ function createJsFallbackPip() {
             out.push([cx0 + rxRot, cy0 + ryRot * squashY]);
           }
           return out;
+        }
+        if (kind === 'abstract') {
+          // Sharp-pointed hypnotic almond eye silhouette with unsettling TADC asymmetry & glitch spasm
+          const gAbsShape = (!osCfg.eco && customAbsGlitch) ? getAbsGlitchState(tSec, isRight ? 2.1 : 0.7) : null;
+          const baseRy = rx0 * (60 / 52);
+          const squashY = Math.max(0.06, ry0 / Math.max(1, baseRy));
+          const asymScale = isRight ? 1.04 : 0.97;
+          const w = rx0 * 1.16 * asymScale + (gAbsShape ? gAbsShape.jx * 2.8 * gAbsShape.amp : 0);
+          const h = baseRy * 0.51 * (isRight ? 1.06 : 0.96) + (gAbsShape ? gAbsShape.jy * 2.0 * gAbsShape.amp : 0);
+          const cyCtrl = h * 1.34;
+          const tilt = (s * -0.09 + (gAbsShape ? gAbsShape.jx * 0.08 : 0)) * Math.min(1, squashY * 1.4);
+          const ct = Math.cos(tilt), st = Math.sin(tilt);
+          const rotPt = (lx, ly) => {
+            const jig = gAbsShape ? Math.sin(gAbsShape.step * 17.3 + lx * 0.25) * 1.6 * gAbsShape.amp : 0;
+            return [cx0 + lx * ct - ly * st + jig, cy0 + (lx * st + ly * ct) * squashY];
+          };
+          const pL = rotPt(-w, 0);
+          const pR = rotPt(w, 0);
+          return [
+            ...sampleCubicPts(pL[0], pL[1], ...rotPt(-w * 0.42, -cyCtrl), ...rotPt(w * 0.42, -cyCtrl), pR[0], pR[1], 24),
+            ...sampleCubicPts(pR[0], pR[1], ...rotPt(w * 0.42, cyCtrl), ...rotPt(-w * 0.42, cyCtrl), pL[0], pL[1], 24)
+          ];
         }
         if (kind === 'hex') {
           const verts = [];
@@ -14232,7 +14663,7 @@ function createJsFallbackPip() {
       const ry = 60 * prof.sy;
       drawBlush(ex, ey, isRight, prof, ptShape, ry * (1 - prof.lidBottom));
 
-      ctx.fillStyle = color;
+      ctx.fillStyle = shapeMode === 'abstract' ? (isRight ? '#9e26ff' : '#841eff') : color;
       if (prof.kind === 'd_shape') {
         const botRad = Math.round(rx * 0.52);
         fillPts(sampleRoundRectPts(ex - rx, ey - ry * 0.85, rx * 2, ry * 1.45, rx, rx, botRad, botRad), ptShape);
@@ -14257,7 +14688,7 @@ function createJsFallbackPip() {
           visor: [rx * 1.17, ry * 0.77],
           almond: [rx * 1.16, ry * 0.80],
           manga: [rx * 1.06, ry * 1.04],
-          abstract: [rx * 1.06, ry * 1.04],
+          abstract: [rx * 1.15, ry * 0.52],
           starboy: [rx * 1.12, ry * 0.96],
           hex: [rx * 1.02, ry * 0.98]
         };
@@ -14267,7 +14698,21 @@ function createJsFallbackPip() {
           drawDecorations(ex, ey, isRight, prof, ptShape, ry * (1 - prof.lidBottom));
           return;
         }
-        ctx.fillStyle = color;
+        if (shapeMode === 'abstract' && !osCfg.eco && customAbsGlitch) {
+          const gGhost = getAbsGlitchState(tSec, isRight ? 2.1 : 0.7);
+          if (gGhost) {
+            const gxOff = gGhost.jx * 6.5 * gGhost.amp;
+            const gyOff = gGhost.jy * 2.2 * gGhost.amp;
+            ctx.save();
+            ctx.globalAlpha *= 0.45;
+            ctx.fillStyle = '#00ffd5';
+            fillPts(sbPts, (px, py) => ptShape(px - gxOff, py + gyOff));
+            ctx.fillStyle = '#ff0f3a';
+            fillPts(sbPts, (px, py) => ptShape(px + gxOff, py - gyOff));
+            ctx.restore();
+          }
+        }
+        ctx.fillStyle = shapeMode === 'abstract' ? (isRight ? '#6b00c9' : '#4a0099') : color;
         fillPts(sbPts, ptShape);
         // Clip path matches exact filled contour (no unclipped outer stroke that leaves a white hairline across the pupil)
         ctx.beginPath();
@@ -14392,93 +14837,106 @@ function createJsFallbackPip() {
 
       const tgtStyleNow = pupilAnim.curStyle || customPupilStyle;
       if (shapeMode === 'abstract') {
-        const pulse = osCfg.eco ? 0 : Math.sin(tSec * 2.3 + (isRight ? 1.9 : 0)) * 0.032;
-        const absRxBase = Math.min(rx * 0.88, Math.max(pRxNorm * 1.18, 22 * effPupil));
-        const absRyBase = Math.min(ryPupilRef * 0.86, Math.max(pRyNorm * 1.06, 29 * effPupil));
-        // Jax abstraction (TADC) concentric neon rings strictly inside the pupil
-        const absBands = isRight
-          ? [
-              { r: 1.00, f: 0.00, col: '#0b0716' },
-              { r: 0.92, f: 0.08, col: '#ffe000' },
-              { r: 0.78, f: 0.22, col: '#ff6a00' },
-              { r: 0.64, f: 0.36, col: '#ff1898' },
-              { r: 0.49, f: 0.50, col: '#00f0ff' },
-              { r: 0.35, f: 0.64, col: '#70ff38' },
-              { r: 0.22, f: 0.76, col: '#fff7a8' }
-            ]
-          : [
-              { r: 1.00, f: 0.00, col: '#0b0716' },
-              { r: 0.92, f: 0.08, col: '#ff1898' },
-              { r: 0.78, f: 0.22, col: '#9d2bff' },
-              { r: 0.64, f: 0.36, col: '#00f0ff' },
-              { r: 0.49, f: 0.50, col: '#fff024' },
-              { r: 0.35, f: 0.64, col: '#ff2f92' },
-              { r: 0.22, f: 0.76, col: '#e8ffff' }
-            ];
-        const baseTilt = (isRight ? 1 : -1) * 0.28;
-        const ctA = Math.cos(baseTilt), stA = Math.sin(baseTilt);
-        const shiftX = (pX - ex) * 0.26;
-        const shiftY = (pY - pBaseY) * 0.26;
+        // Creepy TADC ("УЦЦ") Abstraction eyes:
+        // Intense jittery hypnotic spiral & rainbow bullseye, void-black pinpoint twitching pupils, RGB tear slices, no highlights
         const gSt = (!osCfg.eco && customAbsGlitch) ? getAbsGlitchState(tSec, isRight ? 2.1 : 0.7) : null;
-        const gDx = gSt ? gSt.jx * 7.5 * gSt.amp : 0;
-        const gDy = gSt ? gSt.jy * 4.2 * gSt.amp : 0;
-        for (let bi = 0; bi < absBands.length; bi++) {
-          const b = absBands[bi];
-          const bScale = bi === 0 ? 1 : Math.max(0.10, b.r + pulse * (bi % 2 === 0 ? 1 : -0.7));
-          const bRx = absRxBase * bScale * (gSt ? (1 + (bi % 2 === 0 ? 0.05 : -0.04) * gSt.amp) : 1);
-          const bRy = absRyBase * bScale * (gSt ? (1 + (bi % 2 === 0 ? -0.04 : 0.05) * gSt.amp) : 1);
-          const ringG = gSt ? ((bi % 2 === 0 ? 1 : -0.85) * (0.45 + bi * 0.14)) : 0;
-          const cxB = pX + shiftX * b.f + gDx * ringG;
-          const cyB = pY + shiftY * b.f + gDy * ringG;
-          const rPts = [];
+        const gDx = gSt ? gSt.jx * 8.5 * gSt.amp : 0;
+        const gDy = gSt ? gSt.jy * 4.0 * gSt.amp : 0;
+        const microX = osCfg.eco ? 0 : Math.sin(tSec * 29.0 + (isRight ? 1.7 : 0)) * (gSt ? 2.4 : 0.65);
+        const microY = osCfg.eco ? 0 : Math.cos(tSec * 33.5 + (isRight ? 0.5 : 2.3)) * (gSt ? 1.6 : 0.45);
+        const eyeW = rx * 1.16;
+        const eyeRMax = eyeW * 1.08;
+        const shiftX = (pX - ex) * 0.62 + microX;
+        const shiftY = (pY - pBaseY) * 0.55 + microY;
+        const fillCirc = (cxC, cyC, rC, colC) => {
+          const pts = [];
+          const rr = Math.max(1, rC);
           for (let i = 0; i < 40; i++) {
             const a = (i / 40) * Math.PI * 2;
-            const lx = Math.cos(a) * bRx;
-            const ly = Math.sin(a) * bRy;
-            rPts.push([cxB + lx * ctA - ly * stA, cyB + lx * stA + ly * ctA]);
+            pts.push([cxC + Math.cos(a) * rr, cyC + Math.sin(a) * rr]);
           }
-          ctx.fillStyle = (gSt && bi > 0 && bi < absBands.length - 1 && ((gSt.step + bi) % 7 === 0))
-            ? absBands[(bi % (absBands.length - 2)) + 1].col
-            : b.col;
-          fillPts(rPts, ptShape);
-        }
-        // Subtle hypnotic spiral inside the multicolored pupil
-        const swRot = (osCfg.eco ? 0 : tSec * (isRight ? -2.4 : 2.8)) + (gSt ? gSt.jx * 0.35 : 0);
-        const spPts = [];
-        const spMaxR = Math.min(absRxBase, absRyBase) * 0.62;
-        const spCx = pX + shiftX * 0.56 + gDx * 0.7;
-        const spCy = pY + shiftY * 0.56 + gDy * 0.7;
-        for (let i = 0; i <= 30; i++) {
-          const u = i / 30;
-          const ang = swRot + u * Math.PI * 3.0;
-          const rad = spMaxR * u;
-          spPts.push([spCx + Math.cos(ang) * rad, spCy + Math.sin(ang) * rad]);
-        }
-        ctx.strokeStyle = isRight ? 'rgba(255,255,255,0.48)' : 'rgba(255,240,36,0.58)';
-        strokePts(spPts, ptShape, Math.max(1.5, 2.4 * Math.min(1.2, effPupil)), 'round', 'round');
-        // Dark pupil core (tilted square on right eye, round dot on left eye)
-        const coreCx = pX + shiftX * 0.78 - gDx * 0.9;
-        const coreCy = pY + shiftY * 0.78 + gDy * 0.6;
-        if (isRight) {
-          const sqR = Math.min(absRxBase, absRyBase) * 0.22;
-          const sqRot = 0.24 + (osCfg.eco ? 0 : Math.sin(tSec * 1.4) * 0.06) + (gSt ? gSt.jy * 0.28 : 0);
-          const cs = Math.cos(sqRot), sn = Math.sin(sqRot);
-          const sqPts = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([qx, qy]) => [
-            coreCx + (qx * cs - qy * sn) * sqR,
-            coreCy + (qx * sn + qy * cs) * sqR
-          ]);
-          ctx.fillStyle = '#07050f';
-          fillPts(sqPts, ptShape);
+          ctx.fillStyle = colC;
+          fillPts(pts, ptShape);
+        };
+        const snapPupil = gSt ? (gSt.snap > 0.35 ? 0.52 : (gSt.snap < -0.55 ? 1.28 : 0.85)) : (0.64 + 0.08 * Math.sin(tSec * 7.3 + (isRight ? 2.0 : 0)));
+        if (!isRight) {
+          // Left eye: dizzying corrupted magenta + stark white spiral with dark bruised violet tips
+          fillCirc(ex, ey, eyeRMax * 1.10, '#4d0099');
+          fillCirc(ex + shiftX * 0.08, ey + shiftY * 0.08, eyeRMax * 0.92, gSt && gSt.blood ? '#ff0044' : '#ff0fb8');
+          const spRot = (osCfg.eco ? 0 : tSec * 3.1) + (gSt ? gSt.jx * 0.85 : 0);
+          const armW = Math.max(5.5, rx * 0.24);
+          const maxSpR = eyeRMax * 0.95;
+          const spCx = ex + shiftX * 0.52 + gDx * 0.6;
+          const spCy = ey + shiftY * 0.52 + gDy * 0.6;
+          for (let arm = 0; arm < 2; arm++) {
+            const spPts = [];
+            const armOff = arm * Math.PI;
+            for (let i = 0; i <= 56; i++) {
+              const u = i / 56;
+              const warp = gSt ? Math.sin(u * 19 + gSt.step) * 2.4 * gSt.amp : 0;
+              const ang = spRot + armOff + u * Math.PI * 6.4;
+              const rad = maxSpR * u + warp;
+              spPts.push([spCx + Math.cos(ang) * rad, spCy + Math.sin(ang) * rad]);
+            }
+            ctx.strokeStyle = arm === 0 ? (gSt && gSt.blood ? '#00ffd5' : '#ffffff') : (gSt && gSt.blood ? '#ff003c' : '#ff0fb8');
+            strokePts(spPts, ptShape, armW, 'round', 'round');
+          }
+          // Bleeding crimson-magenta iris rim + uncanny pinpoint void-black pupil
+          const coreCx = ex + shiftX * 0.82 - gDx * 0.65;
+          const coreCy = ey + shiftY * 0.82 + gDy * 0.5;
+          const coreR = Math.max(3.2, Math.min(rx * 0.22, 8.8 * effPupil * snapPupil));
+          fillCirc(coreCx, coreCy, coreR * 1.55, gSt && gSt.blood ? '#ff0033' : '#b8006e');
+          fillCirc(coreCx, coreCy, coreR * 1.18, '#1a0024');
+          fillCirc(coreCx, coreCy, coreR * 0.86, '#020004');
         } else {
-          const dotR = Math.min(absRxBase, absRyBase) * 0.20;
-          const dPts = [];
-          for (let i = 0; i < 20; i++) {
-            const a = (i / 20) * Math.PI * 2;
-            dPts.push([coreCx + Math.cos(a) * dotR, coreCy + Math.sin(a) * dotR]);
+          // Right eye: unstable high-contrast toxic rainbow rings with stark void dividers
+          const bands = [
+            { r: 1.00, f: 0.00, col: '#5c00b8' },
+            { r: 0.90, f: 0.08, col: '#ff0898' },
+            { r: 0.81, f: 0.16, col: '#0d0018' },
+            { r: 0.74, f: 0.24, col: '#e6ff00' },
+            { r: 0.64, f: 0.34, col: '#18e048' },
+            { r: 0.54, f: 0.44, col: '#00ffd5' },
+            { r: 0.44, f: 0.54, col: '#ffffff' },
+            { r: 0.34, f: 0.64, col: '#1eff80' },
+            { r: 0.24, f: 0.72, col: '#e6ff00' }
+          ];
+          const pulse = osCfg.eco ? 0 : Math.sin(tSec * 4.4 + 1.4) * 0.028;
+          for (let bi = 0; bi < bands.length; bi++) {
+            const b = bands[bi];
+            const bRad = eyeRMax * (bi === 0 ? 1.10 : Math.max(0.11, b.r + pulse * (bi % 2 === 0 ? 1 : -1.1)));
+            const ringG = gSt ? ((bi % 2 === 0 ? 1 : -1.05) * (0.45 + bi * 0.16)) : 0;
+            const colC = (gSt && bi > 0 && ((gSt.step + bi) % 4 === 0))
+              ? (gSt.blood ? '#ff003c' : '#05000a')
+              : b.col;
+            fillCirc(ex + shiftX * b.f + gDx * ringG, ey + shiftY * b.f + gDy * ringG, bRad, colC);
           }
-          ctx.fillStyle = '#07050f';
-          fillPts(dPts, ptShape);
+          const coreCx = ex + shiftX * 0.82 - gDx * 0.65;
+          const coreCy = ey + shiftY * 0.82 + gDy * 0.5;
+          const coreR = Math.max(3.2, Math.min(rx * 0.22, 8.8 * effPupil * snapPupil));
+          fillCirc(coreCx, coreCy, coreR * 1.65, gSt && gSt.blood ? '#ff003c' : '#053b4a');
+          fillCirc(coreCx, coreCy, coreR * 1.18, '#0c0018');
+          fillCirc(coreCx, coreCy, coreR * 0.86, '#020004');
         }
+        // Horizontal digital corruption tear slices during glitch bursts
+        if (gSt) {
+          const tearCount = 3;
+          for (let ti = 0; ti < tearCount; ti++) {
+            const ty = ey + (Math.sin(gSt.step * 23.1 + ti * 7.7) * rx * 0.42);
+            const th = 2 + Math.abs(Math.cos(gSt.step * 17.9 + ti * 4.3)) * 5.5;
+            const tx = ex + Math.sin(gSt.step * 31.3 + ti * 3.1) * rx * 0.35;
+            const tw = rx * (0.55 + Math.abs(Math.sin(gSt.step * 11.7 + ti * 9.1)) * 1.45);
+            const [wxT, wyT] = ptShape(tx - tw * 0.5, ty);
+            ctx.fillStyle = ti === 0 ? 'rgba(0,0,0,0.72)' : (ti === 1 ? 'rgba(255,0,60,0.58)' : 'rgba(0,255,213,0.52)');
+            ctx.fillRect(wxT, wyT, tw * 1.45, th);
+          }
+        }
+        // Subtle dark sunken inner edge so the staring eyes look trapped in a pitch-black void
+        ctx.save();
+        ctx.strokeStyle = 'rgba(0,0,0,0.58)';
+        ctx.lineWidth = Math.max(6, rx * 0.19);
+        ctx.stroke();
+        ctx.restore();
       } else {
         const smoothPupilCol = `rgb(${Math.round(pupilRgb[0])},${Math.round(pupilRgb[1])},${Math.round(pupilRgb[2])})`;
         ctx.fillStyle = smoothPupilCol;
@@ -14593,6 +15051,10 @@ function createJsFallbackPip() {
       const scaleX = foreshortenX * depthScale * EYE_SCALE * vStretchX;
       const scaleY = (0.94 + 0.08 * facing) * (1 - 0.12 * Math.abs(Math.sin(facePitch))) * depthScale * EYE_SCALE * vStretchY;
       const profG = getEmotionProfile(activeMood, isRight);
+      if ((dispEyeShape || customShape) === 'abstract' && !st.asleep && !st.reaction && CLOSED_EYE_MOODS.has(activeMood)) {
+        profG.kind = 'normal';
+        profG.closedEyes = false;
+      }
       const isEyeClosedG = profG.closedEyes || profG.kind === 'arcs_up' || profG.kind === 'arcs_down' || profG.kind === 'droop_line' || profG.kind === 'wince';
       const closedNow = blink || isEyeClosedG || !!(petPhaseNow && petPhaseNow.lid >= 0.78);
       let yOff = 0;
@@ -14611,7 +15073,11 @@ function createJsFallbackPip() {
       const [gx, gy] = rotGlowPt(ex, eyBase + yOff);
       let openFactor = closedNow ? 0.24 : Math.max(0.28, (profG.sy * profG.springSy * (1 - profG.lidTop * 0.45 - profG.lidBottom * 0.35)) * (1 - blinkAmt * 0.72));
       let glowAlpha = (0.14 + 0.10 * Math.min(1, openFactor) + Math.max(0, moodGlowBoost) * 0.14) * (1 - sleepClose * 0.45);
-      const glowRgbNow = (isRight && heterochromiaActive && activeMood !== 'shake_happy') ? rightEyeGlowRgb : baseEyeGlowRgb;
+      const isAbsGlow = (dispEyeShape || customShape) === 'abstract';
+      const absGlowGl = (isAbsGlow && !osCfg.eco && customAbsGlitch) ? getAbsGlitchState(tSec, isRight ? 2.1 : 0.7) : null;
+      const glowRgbNow = isAbsGlow
+        ? (absGlowGl && absGlowGl.blood ? [255, 10, 52] : (isRight ? [16, 255, 190] : [255, 0, 170]))
+        : ((isRight && heterochromiaActive && activeMood !== 'shake_happy') ? rightEyeGlowRgb : baseEyeGlowRgb);
       if (profG.kind === 'charging_bolts') {
         const chp = getChargePhase();
         if (chp.stage !== 'bolts') {
@@ -14637,10 +15103,10 @@ function createJsFallbackPip() {
       return {
         x: gx,
         y: gy,
-        rx: 52 * profG.sx * profG.springSx * scaleX * (isStroke ? 1.42 : 1.62),
-        ry: isStroke ? (48 * scaleY) : (60 * scaleY * (0.48 + 1.08 * openFactor)),
+        rx: 52 * profG.sx * profG.springSx * scaleX * (isStroke ? 1.42 : (isAbsGlow ? 1.72 : 1.62)),
+        ry: isStroke ? (48 * scaleY) : (isAbsGlow ? (46 * scaleY * (0.45 + 0.90 * openFactor)) : (60 * scaleY * (0.48 + 1.08 * openFactor))),
         rgb: glowRgbNow,
-        alpha: glowAlpha,
+        alpha: isAbsGlow ? Math.min(0.36, glowAlpha * 1.25) : glowAlpha,
         isStroke,
         rot: hrG
       };
@@ -14691,8 +15157,8 @@ function createJsFallbackPip() {
       const profBL = getEmotionProfile(activeMood, false);
       const profBR = getEmotionProfile(activeMood, true);
       const bigSc = 1.78 * customEyeSize;
-      const getBigRx = (th, p) => Math.max(48, 52 * 1.10 * bigSc * p.sx * p.springSx * Math.max(0.48, Math.pow(Math.max(0.15, Math.cos(th)), 0.72)));
-      const getBigRy = (th, p) => Math.max(52, 60 * 1.08 * bigSc * p.sy * p.springSy * (0.94 + 0.08 * Math.max(0.15, Math.cos(th))) * (1 - 0.12 * Math.abs(Math.sin(facePitch))));
+      const getBigRx = (th, p) => Math.max(48, 52 * 1.15 * bigSc * p.sx * p.springSx * Math.max(0.48, Math.pow(Math.max(0.15, Math.cos(th)), 0.72)));
+      const getBigRy = (th, p) => Math.max(30, 60 * 0.52 * bigSc * p.sy * p.springSy * (0.94 + 0.08 * Math.max(0.15, Math.cos(th))) * (1 - 0.12 * Math.abs(Math.sin(facePitch))));
       const bigLRx = getBigRx(thetaL, profBL), bigLRy = getBigRy(thetaL, profBL);
       const bigRRx = getBigRx(thetaR, profBR), bigRRy = getBigRy(thetaR, profBR);
       const checkBigClear = (px, py, pad) => {
@@ -14705,126 +15171,159 @@ function createJsFallbackPip() {
           Math.hypot(drx / (bigRRx + pad), dry / (bigRRy + pad))
         );
       };
-      // Glowing dust specks scattered between mini eyes
+      // Corrupted TADC glitch shards & eerie staring specks scattered across the pitch-black void
       for (const sp of absMiniSpecks) {
         const sxW = S / 2 + (sp.ox * cosHM - sp.oy * sinHM);
         const syW = S / 2 + (sp.ox * sinHM + sp.oy * cosHM);
-        const [sx, sy] = warpToBezel(sxW, syW, 214, 214);
-        const scClear = checkBigClear(sx, sy, sp.r + 10);
+        const [sx, sy] = warpToBezel(sxW, syW, 186, 224);
+        const scClear = checkBigClear(sx, sy, sp.r + 8);
         if (scClear < 1.0) continue;
-        const tw = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(tSec * sp.rt + sp.ph));
-        const spA = (1 - sleepClose * 2) * Math.min(1, (scClear - 1.0) / 0.2) * tw * 0.85;
+        const gSp = (!osCfg.eco && customAbsGlitch) ? Math.sin(Math.floor(tSec * 22) * 19.3 + sp.ph * 7.1) : 0;
+        const tw = 0.15 + 0.85 * (0.5 + 0.5 * Math.sin(tSec * sp.rt * 1.4 + sp.ph));
+        const spA = (1 - sleepClose * 2) * Math.min(1, (scClear - 1.0) / 0.2) * tw * (gSp > 0.72 ? 1.0 : 0.72);
         if (spA < 0.04) continue;
         ctx.save();
-        ctx.globalAlpha = spA * 0.32;
-        ctx.fillStyle = sp.col;
-        ctx.beginPath();
-        ctx.arc(sx, sy, sp.r * 2.2, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.globalAlpha = spA;
-        ctx.fillStyle = sp.col;
-        ctx.beginPath();
-        ctx.arc(sx, sy, sp.r, 0, Math.PI * 2);
-        ctx.fill();
+        if (sp.isShard) {
+          if (gSp > -0.15) {
+            ctx.globalAlpha = spA * 0.85;
+            ctx.fillStyle = gSp > 0.82 ? '#ff003c' : sp.col;
+            const jOff = gSp > 0.6 ? Math.sin(tSec * 90 + sp.ph) * 6 : 0;
+            ctx.fillRect(sx - sp.w * 0.5 + jOff, sy - sp.h * 0.5, sp.w * (gSp > 0.7 ? 1.6 : 1), sp.h);
+          }
+        } else {
+          ctx.globalAlpha = spA * 0.34;
+          ctx.fillStyle = sp.col;
+          ctx.beginPath();
+          ctx.arc(sx, sy, sp.r * 2.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = spA;
+          ctx.fillStyle = sp.col;
+          ctx.beginPath();
+          ctx.arc(sx, sy, sp.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.restore();
       }
       for (const m of miniSpecs) {
         const blinkWave = Math.sin(tSec * m.rate * customAbsBlinkSpeed * Math.PI * 2 + m.phase);
-        const blinkSquash = blinkWave > 0.90 ? Math.max(0.06, 1 - (blinkWave - 0.90) / 0.10) : 1;
-        const dAmp = m.driftAmp || 2.0;
-        const driftX = osCfg.eco ? 0 : Math.sin(tSec * (0.85 + m.rate) + m.phase) * dAmp;
-        const driftY = osCfg.eco ? 0 : Math.cos(tSec * (0.65 + m.rate) + m.phase) * dAmp;
+        const blinkSquash = blinkWave > 0.92 ? Math.max(0.05, 1 - (blinkWave - 0.92) / 0.08) : 1;
+        const dAmp = m.driftAmp || 1.6;
+        const vibX = osCfg.eco ? 0 : Math.sin(tSec * (24 + m.rate * 18) + m.phase) * 0.95;
+        const vibY = osCfg.eco ? 0 : Math.cos(tSec * (27 + m.rate * 15) + m.phase * 1.3) * 0.75;
+        const driftX = (osCfg.eco ? 0 : Math.sin(tSec * (1.2 + m.rate) + m.phase) * dAmp * 0.8) + vibX;
+        const driftY = (osCfg.eco ? 0 : Math.cos(tSec * (1.0 + m.rate) + m.phase) * dAmp * 0.8) + vibY;
         const gM = (!osCfg.eco && customAbsGlitch) ? getAbsGlitchState(tSec, m.phase + 3.1) : null;
-        const gMx = gM ? gM.jx * 2.6 * gM.amp : 0;
-        const gMy = gM ? gM.jy * 1.6 * gM.amp : 0;
-        const hxM = m.ox + driftX + nx * 6 + gMx * 0.45;
-        const hyM = m.oy + driftY + ny * 6 + gMy * 0.45;
+        const gMx = gM ? gM.jx * 4.2 * gM.amp : 0;
+        const gMy = gM ? gM.jy * 2.4 * gM.amp : 0;
+        const hxM = m.ox + driftX + nx * 6 + gMx * 0.5;
+        const hyM = m.oy + driftY + ny * 6 + gMy * 0.5;
         const wxM = S / 2 + (hxM * cosHM - hyM * sinHM);
         const wyM = S / 2 + (hxM * sinHM + hyM * cosHM);
-        const [mx, my] = warpToBezel(wxM, wyM, 214, 214);
-        // Hide/fade out smoothly if a mini eye would ever end up behind either big eye
-        const minClear = checkBigClear(mx, my, m.rx + 12);
+        const [mx, my] = warpToBezel(wxM, wyM, 186, 224);
+        const minClear = checkBigClear(mx, my, m.rx * 0.95 + 8);
         if (minClear < 1.0) continue;
         const clearFade = Math.min(1, (minClear - 1.0) / 0.22);
-        const rAlpha = (1 - sleepClose * 2) * clearFade * (0.78 + 0.18 * Math.sin(tSec * 1.4 + m.phase));
+        const rAlpha = (1 - sleepClose * 2) * clearFade * (0.86 + 0.14 * Math.sin(tSec * 3.1 + m.phase));
         if (rAlpha < 0.03) continue;
-        const gxM = (m.gazeX || 0) + nx * 2.2;
-        const gyM = (m.gazeY || 0) + ny * 1.8;
+        const dartX = osCfg.eco ? 0 : Math.sign(Math.sin(Math.floor(tSec * 3.2 + m.phase) * 19.7)) * m.rx * 0.11;
+        const dartY = osCfg.eco ? 0 : Math.sign(Math.cos(Math.floor(tSec * 2.7 + m.phase) * 13.3)) * m.ry * 0.10;
+        const gxM = (m.gazeX || 0) + nx * 2.0 + dartX;
+        const gyM = (m.gazeY || 0) + ny * 1.6 + dartY;
         ctx.save();
         ctx.globalAlpha = Math.max(0, Math.min(1, rAlpha));
         ctx.translate(mx, my);
-        ctx.rotate(headRoll + m.tilt + (gM ? gM.jx * 0.09 : 0));
+        ctx.rotate(headRoll + m.tilt + (gM ? gM.jx * 0.14 : 0));
         ctx.scale(1, (m.squint || 1) * blinkSquash);
-        // Soft neon outer aura behind the almond eye (fast, no shadowBlur)
+        // Chromatic cyan/red split ghost on glitch ticks
+        if (gM) {
+          ctx.save();
+          ctx.globalAlpha *= 0.52;
+          ctx.translate(-gMx * 0.85, gMy * 0.45);
+          ctx.fillStyle = '#00ffd5';
+          traceAbsAlmondPath(ctx, m.rx, m.ry);
+          ctx.fill();
+          ctx.translate(gMx * 1.7, -gMy * 0.9);
+          ctx.fillStyle = '#ff003c';
+          traceAbsAlmondPath(ctx, m.rx, m.ry);
+          ctx.fill();
+          ctx.restore();
+        }
+        // Ominous outer aura (deepens & flashes red on blood-glitch)
         ctx.save();
-        ctx.globalAlpha *= 0.20;
-        ctx.fillStyle = m.glow || m.base || '#ff28b8';
-        traceAbsAlmondPath(ctx, m.rx * 1.24, m.ry * 1.38);
+        ctx.globalAlpha *= 0.24;
+        ctx.fillStyle = gM && gM.blood ? '#ff0033' : (m.glow || m.base || '#ff0fb8');
+        traceAbsAlmondPath(ctx, m.rx * 1.24, m.ry * 1.42);
         ctx.fill();
-        ctx.globalAlpha *= 1.35;
-        traceAbsAlmondPath(ctx, m.rx * 1.11, m.ry * 1.18);
+        ctx.globalAlpha *= 1.45;
+        traceAbsAlmondPath(ctx, m.rx * 1.09, m.ry * 1.18);
         ctx.fill();
         ctx.restore();
         // Almond silhouette fill + clip
         traceAbsAlmondPath(ctx, m.rx, m.ry);
-        ctx.fillStyle = m.base || '#9e00ff';
+        ctx.fillStyle = gM && gM.blood ? '#3d001a' : (m.tipCol || m.base || '#5a00a8');
         ctx.fill();
         ctx.save();
         ctx.clip();
         if (m.isSpiral) {
-          // Hypnotic rotating white+neon spiral filling the almond eye
-          const spRot = (osCfg.eco ? 0 : tSec * (m.spDir || 1) * 2.2) + m.phase + (gM ? gM.jx * 0.35 : 0);
-          const maxSpR = m.rx * 0.98;
+          ctx.fillStyle = gM && gM.blood ? '#ff003c' : (m.spCol || '#ff0fb8');
+          ctx.beginPath();
+          ctx.arc(0, 0, m.rx * 0.90, 0, Math.PI * 2);
+          ctx.fill();
+          const spRot = (osCfg.eco ? 0 : tSec * (m.spDir || 1) * 3.2) + m.phase + (gM ? gM.jx * 0.75 : 0);
+          const maxSpR = m.rx * 0.96;
           ctx.lineCap = 'round';
           for (let arm = 0; arm < 2; arm++) {
             ctx.beginPath();
             const armOff = arm * Math.PI;
-            for (let s = 0; s <= 32; s++) {
-              const u = s / 32;
-              const a = spRot + armOff + u * Math.PI * 5.2;
+            for (let s = 0; s <= 36; s++) {
+              const u = s / 36;
+              const a = spRot + armOff + u * Math.PI * 6.0;
               const rad = maxSpR * u;
-              const pxS = gxM * 0.3 + Math.cos(a) * rad + gMx * (arm === 0 ? 0.5 : -0.5);
-              const pyS = gyM * 0.3 + Math.sin(a) * rad + gMy * (arm === 0 ? 0.5 : -0.5);
+              const pxS = gxM * 0.25 + Math.cos(a) * rad + gMx * (arm === 0 ? 0.55 : -0.55);
+              const pyS = gyM * 0.25 + Math.sin(a) * rad + gMy * (arm === 0 ? 0.55 : -0.55);
               if (s === 0) ctx.moveTo(pxS, pyS); else ctx.lineTo(pxS, pyS);
             }
-            ctx.strokeStyle = arm === 0 ? '#ffffff' : (m.spCol || '#ff1898');
-            ctx.lineWidth = Math.max(1.2, m.ry * 0.28);
+            ctx.strokeStyle = arm === 0 ? '#ffffff' : (gM && gM.blood ? '#ff003c' : (m.spCol || '#ff0fb8'));
+            ctx.lineWidth = Math.max(1.5, m.ry * 0.36);
             ctx.stroke();
           }
-          // Subtle inner pupil dot
-          ctx.fillStyle = '#0d061c';
+          ctx.fillStyle = '#030006';
           ctx.beginPath();
-          ctx.arc(gxM * 0.3, gyM * 0.3, Math.max(1.3, m.ry * 0.16), 0, Math.PI * 2);
+          ctx.arc(gxM * 0.35, gyM * 0.35, Math.max(1.3, m.ry * 0.14), 0, Math.PI * 2);
           ctx.fill();
         } else {
-          // Full-eye circular concentric neon + white target rings
-          const rings = m.rings || ['#ff1898', '#ffffff', '#b517ff', '#ffffff'];
+          const rings = m.rings || ['#5c00b8', '#ffffff', '#090014', '#ffffff'];
           const nR = rings.length;
           for (let k = 0; k < nR; k++) {
             const u = k / Math.max(1, nR);
-            const rRad = m.rx * (0.98 - u * 0.72);
-            const ringShift = gM ? (k % 2 === 0 ? 1 : -1) * (0.35 + u * 0.7) : 0;
-            const pxK = gxM * (0.25 + u * 0.55) + gMx * ringShift;
-            const pyK = gyM * (0.25 + u * 0.55) + gMy * ringShift;
-            ctx.fillStyle = (gM && ((gM.step + k) % 7 === 0))
-              ? rings[(k + 1) % nR]
+            const rRad = m.rx * (0.94 - u * 0.72);
+            const ringShift = gM ? (k % 2 === 0 ? 1 : -1) * (0.45 + u * 0.75) : 0;
+            const pxK = gxM * (0.20 + u * 0.65) + gMx * ringShift;
+            const pyK = gyM * (0.20 + u * 0.65) + gMy * ringShift;
+            ctx.fillStyle = (gM && ((gM.step + k) % 4 === 0))
+              ? (gM.blood ? '#ff003c' : '#05000a')
               : rings[k];
             ctx.beginPath();
-            ctx.arc(pxK, pyK, Math.max(0.8, rRad), 0, Math.PI * 2);
+            ctx.arc(pxK, pyK, Math.max(0.9, rRad), 0, Math.PI * 2);
             ctx.fill();
           }
-          // Glossy dark pupil core + tiny white highlight
-          const coreR = Math.max(1.5, m.ry * 0.26);
-          const cxP = gxM * 0.8 - (gM ? gMx * 0.4 : 0);
-          const cyP = gyM * 0.8 + (gM ? gMy * 0.3 : 0);
-          ctx.fillStyle = '#0c0618';
+          // Pinpoint pitch-black staring pupil (no highlight)
+          const coreR = Math.max(1.2, m.ry * 0.18 * (gM && gM.snap > 0.3 ? 0.68 : 1));
+          const cxP = gxM * 0.85 - (gM ? gMx * 0.45 : 0);
+          const cyP = gyM * 0.85 + (gM ? gMy * 0.35 : 0);
+          ctx.fillStyle = gM && gM.blood ? '#ff003c' : (m.pupilRing || '#36005e');
+          ctx.beginPath();
+          ctx.arc(cxP, cyP, coreR * 1.48, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#020005';
           ctx.beginPath();
           ctx.arc(cxP, cyP, coreR, 0, Math.PI * 2);
           ctx.fill();
-          ctx.fillStyle = 'rgba(255,255,255,0.88)';
-          ctx.beginPath();
-          ctx.arc(cxP - coreR * 0.32, cyP - coreR * 0.32, Math.max(0.6, coreR * 0.26), 0, Math.PI * 2);
-          ctx.fill();
+        }
+        // Mini glitch tear slash inside mini-eye
+        if (gM && gM.blood) {
+          ctx.fillStyle = 'rgba(0,0,0,0.75)';
+          ctx.fillRect(-m.rx, (gM.jy * m.ry * 0.45), m.rx * 2, Math.max(1.2, m.ry * 0.22));
         }
         ctx.restore();
         ctx.restore();
@@ -15787,7 +16286,7 @@ function createJsFallbackPip() {
                 settingsScroll = settingsScrollTarget = 0;
                 navigateScreen(r.target, { dir: 1 });
               } else if (r.id === 'theme') {
-                const nextT = st.theme === 1 ? 3 : st.theme === 3 ? 4 : 1;
+                const nextT = st.theme === 1 ? 3 : st.theme === 3 ? 4 : st.theme === 4 ? 5 : 1;
                 st.theme = nextT;
                 syncOsSettingFromUi({ theme: nextT });
               } else if (r.id === 'uiColor') {
@@ -17082,7 +17581,8 @@ function createJsFallbackPip() {
       // Smooth natural blinking with mood-aware cadence and occasional cute double-blinks
       const activeMoodNow = st.reaction || (carryActive ? 'focused' : st.mood);
       const chargingBlinkBlocked = activeMoodNow === 'charging' && (getChargePhase().stage !== 'bolts' || getChargePhase().elapsed < 1.1 || getChargePhase().elapsed >= 2.85);
-      const noBlinkNow = !!(st.screen !== 'pip' || st.asleep || st.aod || BLINK_DISABLED_MOODS.has(activeMoodNow) || chargingBlinkBlocked);
+      const absOpenGuard = isAbstractEyeActive() && !st.asleep && !st.reaction && CLOSED_EYE_MOODS.has(activeMoodNow);
+      const noBlinkNow = !!(st.screen !== 'pip' || st.asleep || st.aod || (!absOpenGuard && BLINK_DISABLED_MOODS.has(activeMoodNow)) || chargingBlinkBlocked);
       const slowBlinkMood = activeMoodNow === 'sleepy' || activeMoodNow === 'bored' || activeMoodNow === 'dreamy' || activeMoodNow === 'sad' || activeMoodNow === 'content';
       const fastBlinkMood = activeMoodNow === 'curious' || activeMoodNow === 'surprised' || activeMoodNow === 'nervous' || activeMoodNow === 'playful' || activeMoodNow === 'focused';
       if (noBlinkNow) {
@@ -17116,7 +17616,7 @@ function createJsFallbackPip() {
       }
 
       // Organic asynchronous gaze, eye-before-head saccades, 3D face turns, and natural micro-life
-      const hasClosedEye = st.asleep || CLOSED_EYE_MOODS.has(activeMoodNow);
+      const hasClosedEye = st.asleep || (!absOpenGuard && CLOSED_EYE_MOODS.has(activeMoodNow));
       [closedGazeScale, closedGazeVel] = smoothDamp(closedGazeScale, closedGazeVel, hasClosedEye ? 0 : 1, 0.17, dt);
       const lookBaseSec = typeof getLookIntervalSec === 'function' ? getLookIntervalSec() : 2;
       const lookIsFree = typeof isLookRandom === 'function' && isLookRandom();
@@ -17804,7 +18304,7 @@ if (saved) {
     if (!M._sim_pet_restore(bytes.length)) console.warn('saved pet is from another version, starting fresh');
   }
 }
-M._sim_time(simNow(), TZ); // catches up whatever happened while the tab was closed
+let _deferredInitCharging = false;
 {
   const rt = window.__N1X_EXPORT_META__ && window.__N1X_EXPORT_META__.runtime;
   const savedMenu = store.get('keypet.menuStyle');
@@ -17813,8 +18313,7 @@ M._sim_time(simNow(), TZ); // catches up whatever happened while the tab was clo
   const savedVol = store.get('keypet.simVolume');
   const volVal = savedVol !== null ? Number(savedVol) : (rt && typeof rt.volume === 'number' ? rt.volume : null);
   if (volVal !== null && Number.isFinite(volVal)) M._sim_volume(Math.max(0, Math.min(1, volVal)));
-  const chgVal = rt && typeof rt.charging === 'boolean' ? rt.charging : (store.get('keypet.simCharging') === '1');
-  if (chgVal && M._sim_charging) M._sim_charging(true);
+  _deferredInitCharging = rt && typeof rt.charging === 'boolean' ? rt.charging : (store.get('keypet.simCharging') === '1');
 }
 function savePet() {
   const n = M._sim_pet_save(), p = M._sim_pet_buf();
@@ -18137,7 +18636,7 @@ styleBtn.onclick = () => {
   showStyle();
 };
 showStyle();
-const THEMES = [[1, 'Приборка'], [3, 'Диагностика'], [4, 'Nothing OS']];
+const THEMES = [[1, 'Приборка'], [3, 'Диагностика'], [4, 'Nothing OS'], [5, 'Абстракция']];
 const themesEl = document.getElementById('themes');
 const showTheme = () => { [...themesEl.children].forEach((b, k) => b.classList.toggle('on', THEMES[k][0] === M._sim_theme())); showStyle(); };
 THEMES.forEach(([i, name]) => {
@@ -18196,7 +18695,7 @@ function readOsSettingsFromStorage() {
   const t = num('keypet.theme', 1);
   const uiRaw = store.get('keypet.uiColor');
   return {
-    theme: [1, 3, 4].includes(t) ? t : 1,
+    theme: [1, 3, 4, 5].includes(t) ? t : 1,
     uiColor: /^#[0-9a-f]{6}$/i.test(uiRaw || '') ? uiRaw : '#ff5a1f',
     power: [15, 30, 60, 120, 300, 0].includes(num('keypet.power', 30)) ? num('keypet.power', 30) : 30,
     bright: Math.max(10, Math.min(100, num('keypet.bright', 80))),
@@ -18221,7 +18720,7 @@ function notifyParentSync(payload) {
 }
 function applyOsSettings(next, broadcastToParent = false) {
   osSettings = {
-    theme: [1, 3, 4].includes(Number(next.theme)) ? Number(next.theme) : osSettings.theme,
+    theme: [1, 3, 4, 5].includes(Number(next.theme)) ? Number(next.theme) : osSettings.theme,
     uiColor: /^#[0-9a-f]{6}$/i.test(next.uiColor || '') ? next.uiColor : osSettings.uiColor,
     power: [15, 30, 60, 120, 300, 0].includes(Number(next.power)) ? Number(next.power) : osSettings.power,
     bright: Math.max(10, Math.min(100, Number(next.bright ?? osSettings.bright) || 80)),
@@ -19018,7 +19517,7 @@ function normalizeStylePreset(p, idx = 0) {
     eyeColor: validHex6(p.eyeColor, '#ffffff'),
     pupilStyle: normalizePupilStyle(p.pupilStyle),
     pupilColor: validHex6(p.pupilColor, '#050609'),
-    theme: [1, 3, 4].includes(themeNum) ? themeNum : 1,
+    theme: [1, 3, 4, 5].includes(themeNum) ? themeNum : 1,
     uiColor: validHex6(p.uiColor, '#ff5a1f'),
     emotionPupils: p.emotionPupils !== undefined ? !!p.emotionPupils : false,
     autoPupilStyle: !!p.autoPupilStyle,
@@ -19314,7 +19813,7 @@ function applyLiveDraftState(d) {
   moodRandom = !!d.moodRandom;
   lookIntervalSec = clampInt(d.lookIntervalSec, 1, 30, lookIntervalSec);
   lookRandom = !!d.lookRandom;
-  const th = [1, 3, 4].includes(Number(d.theme)) ? Number(d.theme) : 1;
+  const th = [1, 3, 4, 5].includes(Number(d.theme)) ? Number(d.theme) : 1;
   const ui = validHex6(d.uiColor, '#ff5a1f');
   store.set('keypet.eyeShape', eyeShape);
   store.set('keypet.eyeColor', eyeColor);
@@ -19455,7 +19954,7 @@ function openPresetForm(preset = null) {
   presetNameInput.value = src.name || '';
   presetEyeShapeEl.value = normalizeEyeShape(src.eyeShape);
   presetPupilStyleEl.value = normalizePupilStyle(src.pupilStyle);
-  presetThemeEl.value = String([1, 3, 4].includes(Number(src.theme)) ? Number(src.theme) : 1);
+  presetThemeEl.value = String([1, 3, 4, 5].includes(Number(src.theme)) ? Number(src.theme) : 1);
   presetEyeColorEl.value = validHex6(src.eyeColor, '#ffffff');
   presetPupilColorEl.value = validHex6(src.pupilColor, '#050609');
   presetUiColorEl.value = validHex6(src.uiColor, '#ff5a1f');
@@ -20117,6 +20616,9 @@ function tick(now) {
       `кадр UI       ${wasmMs.toFixed(2)} мс (wasm)   ${fps.toFixed(0)} fps`;
   }
 }
+// Run initial catch-up and charging restore after all module state/settings are initialized (avoids TDZ crashes)
+M._sim_time(simNow(), TZ); // catches up whatever happened while the tab was closed
+if (_deferredInitCharging && M._sim_charging) M._sim_charging(true);
 const frame = now => { tick(now); requestAnimationFrame(frame); };
 requestAnimationFrame(frame);
 // console/testing hook: run the sim for `secs` without waiting for the browser (works in a hidden tab)
@@ -20164,7 +20666,29 @@ window.sim = { M, tgt, cur, dev, advance };
   let heights = new Float32Array(48);
   let falling = [];
   let burst = [];
-  const ms = { state: 'idle', normX: -0.05, dir: 1, strokePhase: 0, walkPhase: 0, timer: 0, idleWait: 1.4, blinkTimer: 2.2, blinkLeft: 0, scoop: 0, alpha: 0, cd: 0 };
+  const CREW_CFG = [
+    { lane: 0.12, side: -1, toolCol: '#5bb8ff', rimCol: '#697082', delay: 0.0, spd: 1.00 },
+    { lane: 0.31, side: -1, toolCol: '#ff5a1f', rimCol: '#7b6c6a', delay: 0.35, spd: 1.06 },
+    { lane: 0.50, side:  1, toolCol: '#34c759', rimCol: '#637a6c', delay: 0.18, spd: 0.96 },
+    { lane: 0.69, side:  1, toolCol: '#bf5af2', rimCol: '#756684', delay: 0.48, spd: 1.04 },
+    { lane: 0.88, side:  1, toolCol: '#ffd60a', rimCol: '#7f785c', delay: 0.28, spd: 1.08 }
+  ];
+  const msCrew = CREW_CFG.map((cfg, i) => ({
+    ...cfg,
+    idx: i,
+    state: 'idle',
+    normX: cfg.side < 0 ? -0.05 : 1.05,
+    dir: cfg.side < 0 ? 1 : -1,
+    strokePhase: i * 1.1,
+    walkPhase: i * 0.9,
+    timer: 0,
+    idleWait: 1.1 + cfg.delay,
+    blinkTimer: 1.8 + i * 0.6,
+    blinkLeft: 0,
+    scoop: 0,
+    alpha: 0,
+    cd: 0
+  }));
 
   function resize() {
     const r = viewEl.getBoundingClientRect();
@@ -20214,7 +20738,14 @@ window.sim = { M, tgt, cur, dev, advance };
       for (let i = 0; i < cnt; i++) falling.push(spawnItem(s, true));
     }
     seedDust(s);
-    ms.state = 'idle'; ms.normX = -0.05; ms.alpha = 0; ms.scoop = 0; ms.idleWait = 1.4;
+    for (const m of msCrew) {
+      m.state = 'idle';
+      m.normX = m.side < 0 ? -0.05 : 1.05;
+      m.dir = m.side < 0 ? 1 : -1;
+      m.alpha = 0;
+      m.scoop = 0;
+      m.idleWait = 1.1 + m.delay;
+    }
   }
   resize();
   resetAll();
@@ -20246,20 +20777,20 @@ window.sim = { M, tgt, cur, dev, advance };
     }
     c.restore();
   }
-  function drawTool(c, s, dir, strokeAmt, scoop) {
+  function drawTool(c, s, dir, strokeAmt, scoop, bladeCol = '#5bb8ff') {
     const reach = 12 + strokeAmt * 4.5;
     c.save(); c.scale(dir, 1);
     c.strokeStyle = '#d7b48a'; c.lineWidth = 2.1; c.lineCap = 'round';
     c.beginPath(); c.moveTo(-2, 4); c.lineTo(reach, 8 + strokeAmt * 2); c.stroke();
     if (s === 'winter') {
-      c.fillStyle = '#5bb8ff';
+      c.fillStyle = bladeCol;
       c.beginPath(); c.roundRect(reach - 1, 5 + strokeAmt * 2, 7.5, 6.2, 1.5); c.fill();
       if (scoop > 0.08) {
         c.fillStyle = '#f4f9ff';
         c.beginPath(); c.arc(reach + 3, 5 + strokeAmt * 2, 2.2 + scoop * 2.1, Math.PI, 0); c.fill();
       }
     } else {
-      c.fillStyle = '#e0a94c';
+      c.fillStyle = bladeCol;
       c.beginPath(); c.moveTo(reach - 1, 6 + strokeAmt * 2); c.lineTo(reach + 6, 4 + strokeAmt * 2); c.lineTo(reach + 7, 11 + strokeAmt * 2); c.lineTo(reach - 1, 11 + strokeAmt * 2); c.closePath(); c.fill();
     }
     c.restore();
@@ -20320,96 +20851,116 @@ window.sim = { M, tgt, cur, dev, advance };
       }
     }
 
-    // Mini n1x shoveling snow along the bottom of the standalone simulator
+    // Squad of 5 mini n1x (Pip) helpers shoveling snow along the bottom of the standalone simulator
     const triggerTotal = s === 'winter' ? 68 : 42;
     const doneTotal = s === 'winter' ? 18 : 12;
-    const speedScale = Math.max(0.45, Math.min(1.0, 260 / Math.max(200, W)));
-    ms.blinkTimer -= dt;
-    if (ms.blinkTimer <= 0) { ms.blinkLeft = 0.13; ms.blinkTimer = 2.4 + Math.random() * 2.6; }
-    if (ms.blinkLeft > 0) ms.blinkLeft = Math.max(0, ms.blinkLeft - dt);
-    ms.cd = Math.max(0, ms.cd - dt);
+    const baseSpeed = Math.max(0.45, Math.min(1.0, 260 / Math.max(200, W)));
+    const eL = (localStorage.getItem('keypet.eyeColor') || '#ffffff');
+    const pL = (localStorage.getItem('keypet.pupilColor') || '#050609');
+    const het = localStorage.getItem('keypet.heterochromia') === '1';
+    const eR = het ? (localStorage.getItem('keypet.eyeColorRight') || eL) : eL;
+    const pR = het ? (localStorage.getItem('keypet.pupilColorRight') || pL) : pL;
+    const zoneW = 1 / msCrew.length;
 
-    if (ms.state === 'idle') {
-      ms.alpha = Math.max(0, ms.alpha - dt * 3);
-      if (totalH > triggerTotal || maxH > (s === 'winter' ? 7 : 4.5)) {
-        ms.idleWait -= dt;
-        if (ms.idleWait <= 0) { ms.state = 'enter'; ms.normX = -0.04; ms.dir = 1; }
-      } else ms.idleWait = 1.4;
-    } else if (ms.state === 'enter') {
-      ms.alpha = Math.min(1, ms.alpha + dt * 4);
-      ms.normX += dt * 0.24 * speedScale; ms.walkPhase += dt * 11;
-      if (ms.normX >= 0.06) { ms.state = 'work'; ms.timer = 0; }
-    } else if (ms.state === 'work') {
-      ms.alpha = Math.min(1, ms.alpha + dt * 4);
-      if (totalH <= doneTotal) { ms.state = 'celebrate'; ms.timer = 1.6; }
-      else {
-        const tgtN = Math.max(0.04, Math.min(0.96, (tallIdx + 0.5) / n));
-        const dx = tgtN - ms.normX;
-        if (Math.abs(dx) > 0.018) {
-          ms.dir = dx >= 0 ? 1 : -1;
-          ms.normX += Math.sign(dx) * Math.min(Math.abs(dx), dt * 0.24 * speedScale);
-          ms.walkPhase += dt * 12; ms.strokePhase += dt * 4.5;
-        } else {
-          ms.strokePhase += dt * 6.2; ms.walkPhase += dt * 3;
-          const swIdx = Math.max(0, Math.min(n - 1, Math.floor((ms.normX + ms.dir * 0.025) * n)));
-          let rem = 0;
-          for (let j = Math.max(0, swIdx - 3); j <= Math.min(n - 1, swIdx + 3); j++) {
-            const take = Math.min(heights[j], (s === 'winter' ? 14 : 11) * dt * Math.max(0.25, 1 - Math.abs(j - swIdx) * 0.22));
-            if (take > 0) { heights[j] -= take; rem += take; }
+    for (const ms of msCrew) {
+      const speedScale = baseSpeed * ms.spd;
+      ms.blinkTimer -= dt;
+      if (ms.blinkTimer <= 0) { ms.blinkLeft = 0.13; ms.blinkTimer = 2.1 + Math.random() * 2.6; }
+      if (ms.blinkLeft > 0) ms.blinkLeft = Math.max(0, ms.blinkLeft - dt);
+      ms.cd = Math.max(0, ms.cd - dt);
+
+      if (ms.state === 'idle') {
+        ms.alpha = Math.max(0, ms.alpha - dt * 3);
+        if (totalH > triggerTotal || maxH > (s === 'winter' ? 7 : 4.5)) {
+          ms.idleWait -= dt;
+          if (ms.idleWait <= 0) {
+            ms.state = 'enter';
+            ms.normX = ms.side < 0 ? -0.05 : 1.05;
+            ms.dir = ms.side < 0 ? 1 : -1;
           }
-          if (rem > 0) {
-            ms.scoop = Math.min(1, ms.scoop + rem * 0.45);
-            if (ms.cd <= 0 && burst.length < 100) {
-              burst.push({ x: (swIdx + 0.5) * segW, y: H - heights[swIdx] * 0.5, vx: ms.dir * (60 + Math.random() * 80), vy: -70 - Math.random() * 85, sz: s === 'winter' ? 2.4 : 4.2, col: s === 'winter' ? '#f4f9ff' : '#ffd1dc', age: 0, life: 0.7 });
-              ms.cd = 0.12;
+        } else ms.idleWait = 1.0 + ms.delay;
+      } else if (ms.state === 'enter') {
+        ms.alpha = Math.min(1, ms.alpha + dt * 4);
+        ms.normX += ms.dir * dt * 0.28 * speedScale; ms.walkPhase += dt * 11;
+        if ((ms.side < 0 && ms.normX >= Math.min(ms.lane, 0.08 + ms.idx * 0.04)) ||
+            (ms.side > 0 && ms.normX <= Math.max(ms.lane, 0.92 - (4 - ms.idx) * 0.04))) {
+          ms.state = 'work'; ms.timer = 0;
+        }
+      } else if (ms.state === 'work') {
+        ms.alpha = Math.min(1, ms.alpha + dt * 4);
+        if (totalH <= doneTotal) { ms.state = 'celebrate'; ms.timer = 1.5 + (ms.idx % 3) * 0.16; }
+        else {
+          // Prefer tallest snow in this Pip's assigned zone; fall back to global tallest
+          const zStart = Math.floor(ms.idx * zoneW * n);
+          const zEnd = Math.min(n - 1, Math.ceil((ms.idx + 1) * zoneW * n));
+          let bestIdx = tallIdx, bestH = -1;
+          for (let i = zStart; i <= zEnd; i++) {
+            if (heights[i] > bestH) { bestH = heights[i]; bestIdx = i; }
+          }
+          if (bestH < 1.2) bestIdx = tallIdx;
+          const tgtN = Math.max(0.04, Math.min(0.96, (bestIdx + 0.5) / n));
+          const dx = tgtN - ms.normX;
+          if (Math.abs(dx) > 0.018) {
+            ms.dir = dx >= 0 ? 1 : -1;
+            ms.normX += Math.sign(dx) * Math.min(Math.abs(dx), dt * 0.27 * speedScale);
+            ms.walkPhase += dt * 12; ms.strokePhase += dt * 4.5;
+          } else {
+            ms.strokePhase += dt * 6.4; ms.walkPhase += dt * 3;
+            const swIdx = Math.max(0, Math.min(n - 1, Math.floor((ms.normX + ms.dir * 0.025) * n)));
+            let rem = 0;
+            for (let j = Math.max(0, swIdx - 2); j <= Math.min(n - 1, swIdx + 2); j++) {
+              const take = Math.min(heights[j], (s === 'winter' ? 12 : 9.5) * dt * Math.max(0.25, 1 - Math.abs(j - swIdx) * 0.25));
+              if (take > 0) { heights[j] -= take; rem += take; }
             }
-          } else ms.scoop = Math.max(0, ms.scoop - dt * 1.8);
+            if (rem > 0) {
+              ms.scoop = Math.min(1, ms.scoop + rem * 0.45);
+              if (ms.cd <= 0 && burst.length < 130) {
+                burst.push({ x: (swIdx + 0.5) * segW, y: H - heights[swIdx] * 0.5, vx: ms.dir * (60 + Math.random() * 80), vy: -70 - Math.random() * 85, sz: s === 'winter' ? 2.4 : 4.2, col: s === 'winter' ? '#f4f9ff' : '#ffd1dc', age: 0, life: 0.7 });
+                ms.cd = 0.16;
+              }
+            } else ms.scoop = Math.max(0, ms.scoop - dt * 1.8);
+          }
+        }
+      } else if (ms.state === 'celebrate') {
+        ms.timer -= dt; ms.scoop = Math.max(0, ms.scoop - dt * 3); ms.walkPhase += dt * 9;
+        if (ms.timer <= 0) { ms.state = 'exit'; ms.dir = ms.normX < 0.5 ? -1 : 1; }
+      } else if (ms.state === 'exit') {
+        ms.normX += ms.dir * dt * 0.32 * speedScale; ms.walkPhase += dt * 12;
+        if (ms.normX < -0.06 || ms.normX > 1.06) {
+          ms.alpha = Math.max(0, ms.alpha - dt * 4);
+          if (ms.alpha <= 0.01) { ms.state = 'idle'; ms.idleWait = 2.0 + ms.delay; }
         }
       }
-    } else if (ms.state === 'celebrate') {
-      ms.timer -= dt; ms.scoop = Math.max(0, ms.scoop - dt * 3); ms.walkPhase += dt * 9;
-      if (ms.timer <= 0) { ms.state = 'exit'; ms.dir = ms.normX < 0.5 ? -1 : 1; }
-    } else if (ms.state === 'exit') {
-      ms.normX += ms.dir * dt * 0.30 * speedScale; ms.walkPhase += dt * 12;
-      if (ms.normX < -0.06 || ms.normX > 1.06) {
-        ms.alpha = Math.max(0, ms.alpha - dt * 4);
-        if (ms.alpha <= 0.01) { ms.state = 'idle'; ms.idleWait = 2.4; }
-      }
-    }
 
-    if (ms.alpha > 0.02) {
-      const px = ms.normX * W;
-      const isW = ms.state === 'work', isH = ms.state === 'celebrate';
-      const hop = isH ? Math.abs(Math.sin(ms.walkPhase)) * 7.5 : Math.abs(Math.sin(ms.walkPhase)) * (isW ? 1.8 : 2.6);
-      const stAmt = isW ? (Math.sin(ms.strokePhase) * 0.5 + 0.5) : 0.15;
-      const rad = 11.5, py = H - rad - 1 - hop;
-      const eL = (localStorage.getItem('keypet.eyeColor') || '#ffffff');
-      const pL = (localStorage.getItem('keypet.pupilColor') || '#050609');
-      const het = localStorage.getItem('keypet.heterochromia') === '1';
-      const eR = het ? (localStorage.getItem('keypet.eyeColorRight') || eL) : eL;
-      const pR = het ? (localStorage.getItem('keypet.pupilColorRight') || pL) : pL;
-      ctx.save(); ctx.globalAlpha = ms.alpha; ctx.translate(px, py);
-      ctx.rotate(isW ? ms.dir * (0.04 + stAmt * 0.11) : ms.dir * Math.sin(ms.walkPhase) * 0.06);
-      ctx.fillStyle = '#1f2128'; ctx.strokeStyle = '#5a5f6c'; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.arc(0, 0, rad, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#050608'; ctx.beginPath(); ctx.arc(0, 0, rad - 2.1, 0, Math.PI * 2); ctx.fill();
-      const lx = isH ? 0 : ms.dir * 1.6, ly = isW ? 1.0 : 0;
-      if (isH) {
-        ctx.lineCap = 'round'; ctx.lineWidth = 2;
-        ctx.strokeStyle = eL; ctx.beginPath(); ctx.arc(-3.6, 1.5, 2.5, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
-        ctx.strokeStyle = eR; ctx.beginPath(); ctx.arc(3.6, 1.5, 2.5, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
-      } else if (ms.blinkLeft > 0) {
-        ctx.lineCap = 'round'; ctx.lineWidth = 1.8;
-        ctx.strokeStyle = eL; ctx.beginPath(); ctx.moveTo(-5.8, -0.3 + ly); ctx.lineTo(-1.8, -0.3 + ly); ctx.stroke();
-        ctx.strokeStyle = eR; ctx.beginPath(); ctx.moveTo(1.8, -0.3 + ly); ctx.lineTo(5.8, -0.3 + ly); ctx.stroke();
-      } else {
-        for (const [ex, ec, pc] of [[-3.6, eL, pL], [3.6, eR, pR]]) {
-          ctx.fillStyle = ec; ctx.beginPath(); ctx.ellipse(ex + lx * 0.65, -0.3 + ly, 2.7, 3.6, 0, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = pc; ctx.beginPath(); ctx.ellipse(ex + lx * 1.1, -0.3 + ly * 1.35, 1.15, 1.5, 0, 0, Math.PI * 2); ctx.fill();
+      if (ms.alpha > 0.02) {
+        const px = ms.normX * W;
+        const isW = ms.state === 'work', isH = ms.state === 'celebrate';
+        const hop = isH ? Math.abs(Math.sin(ms.walkPhase)) * 7.5 : Math.abs(Math.sin(ms.walkPhase)) * (isW ? 1.8 : 2.6);
+        const stAmt = isW ? (Math.sin(ms.strokePhase) * 0.5 + 0.5) : 0.15;
+        const rad = 11.5, py = H - rad - 1 - hop;
+        ctx.save(); ctx.globalAlpha = ms.alpha; ctx.translate(px, py);
+        ctx.rotate(isW ? ms.dir * (0.04 + stAmt * 0.11) : ms.dir * Math.sin(ms.walkPhase) * 0.06);
+        ctx.fillStyle = '#1f2128'; ctx.strokeStyle = ms.rimCol; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(0, 0, rad, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#050608'; ctx.beginPath(); ctx.arc(0, 0, rad - 2.1, 0, Math.PI * 2); ctx.fill();
+        const lx = isH ? 0 : ms.dir * 1.6, ly = isW ? 1.0 : 0;
+        if (isH) {
+          ctx.lineCap = 'round'; ctx.lineWidth = 2;
+          ctx.strokeStyle = eL; ctx.beginPath(); ctx.arc(-3.6, 1.5, 2.5, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+          ctx.strokeStyle = eR; ctx.beginPath(); ctx.arc(3.6, 1.5, 2.5, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+        } else if (ms.blinkLeft > 0) {
+          ctx.lineCap = 'round'; ctx.lineWidth = 1.8;
+          ctx.strokeStyle = eL; ctx.beginPath(); ctx.moveTo(-5.8, -0.3 + ly); ctx.lineTo(-1.8, -0.3 + ly); ctx.stroke();
+          ctx.strokeStyle = eR; ctx.beginPath(); ctx.moveTo(1.8, -0.3 + ly); ctx.lineTo(5.8, -0.3 + ly); ctx.stroke();
+        } else {
+          for (const [ex, ec, pc] of [[-3.6, eL, pL], [3.6, eR, pR]]) {
+            ctx.fillStyle = ec; ctx.beginPath(); ctx.ellipse(ex + lx * 0.65, -0.3 + ly, 2.7, 3.6, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = pc; ctx.beginPath(); ctx.ellipse(ex + lx * 1.1, -0.3 + ly * 1.35, 1.15, 1.5, 0, 0, Math.PI * 2); ctx.fill();
+          }
         }
+        drawTool(ctx, s, ms.dir, stAmt, ms.scoop, ms.toolCol);
+        ctx.restore();
       }
-      drawTool(ctx, s, ms.dir, stAmt, ms.scoop);
-      ctx.restore();
     }
 
     const nextB = [];
