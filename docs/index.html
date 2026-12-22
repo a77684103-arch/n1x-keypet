@@ -11,7 +11,7 @@
 /* the keychain's own world: AMOLED black, the Приборка orange, mono headers like the device's "МУЗЫКА // КОМПЬЮТЕР".
    Layout: a sticky rail (Pip, the link, the tabs) beside a wide grid of cards; one column under 900px. */
 :root{
-  --bg:#000000; --panel:#111113; --raised:#1b1b1e; --line:#29292d; --text:#efede8; --dim:#99968e;
+  --bg:#000000; --panel:#111113; --raised:#1b1b1e; --line:#29292d; --text:#f3f2ee; --dim:#b2afa8;
   --acc:#ff5a1f; --acc-fg:#000000; --good:#34c759; --bad:#ff453a;
   --mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
   --sans:"IBM Plex Sans",-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
@@ -22,6 +22,7 @@ html,body{margin:0}
 body{background:var(--bg);color:var(--text);font:16px/1.5 var(--sans)}
 a{color:var(--acc)}
 .app{max-width:1280px;margin:0 auto;padding:24px 24px 64px;display:grid;grid-template-columns:300px minmax(0,1fr);gap:24px;align-items:start}
+.app:has(section[data-tab="sim"]:not([hidden])){max-width:1540px;grid-template-columns:270px minmax(0,1fr)}
 
 /* ---- the rail ---- */
 .rail{position:sticky;top:24px;display:flex;flex-direction:column;gap:16px}
@@ -183,6 +184,7 @@ details p{margin:8px 0 0}
 
 /* ---- Seasonal overlay & Progress / Mic / Achievements ---- */
 #seasonCanvas{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:9999}
+body:has(section[data-tab="sim"]:not([hidden])) #seasonCanvas,body:has(section[data-tab="sim"]:not([hidden])) .sim-season-box .tile-season-cap{display:none}
 .tile-season-cap{position:absolute;left:8px;right:8px;top:-22px;height:28px;pointer-events:none;z-index:4}
 .season-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}
 .season-bar button{min-height:34px;padding:6px 11px;font-size:13px;border-radius:10px;background:var(--raised);border:1px solid var(--line);color:var(--dim);cursor:pointer;transition:border-color .15s,color .15s,background-color .15s}
@@ -290,8 +292,8 @@ details p{margin:8px 0 0}
           <a href="/simulator/" target="_blank" rel="noopener"><button type="button">Открыть во весь экран</button></a>
         </div>
       </div>
-      <div id="simFrameWrap" class="sim-season-box" style="position:relative;margin-top:28px;border-radius:16px">
-        <iframe id="simFrame" title="KeyPet 3D Simulator" style="display:block;width:100%;height:76vh;min-height:620px;border:1px solid var(--line);border-radius:16px;background:#000000;"></iframe>
+      <div id="simFrameWrap" class="sim-season-box" style="position:relative;margin-top:20px;border-radius:16px">
+        <iframe id="simFrame" title="KeyPet 3D Simulator" style="display:block;width:100%;height:84vh;min-height:760px;border:1px solid var(--line);border-radius:16px;background:#000000;"></iframe>
       </div>
     </section>
 
@@ -316,6 +318,8 @@ details p{margin:8px 0 0}
           </div>
           <div class="toggle"><div>Экономный режим<small>ограничение 20 FPS, 160 MHz, экономия подсветки, без микрофона и лишних пробуждений</small></div>
             <label class="switch"><input type="checkbox" id="eco" aria-label="Экономный режим"><span></span></label></div>
+          <div class="toggle"><div>Мега-эко<small>до 12 FPS, 80 MHz, тусклый экран (до 25%), авто-сон 10 с, без свечения, бликов, анимаций, звука и BLE</small></div>
+            <label class="switch"><input type="checkbox" id="ultraEco" aria-label="Мега-эко"><span></span></label></div>
           <div><label for="power">Авто-сон, если n1x не трогать</label>
             <select id="power">
               <option value="15">через 15 секунд (макс. автономность)</option>
@@ -503,14 +507,8 @@ details p{margin:8px 0 0}
                   <label for="eyeShapeSelect">Форма глаз</label>
                   <select id="eyeShapeSelect">
                     <option value="default">Обычные (n1x)</option>
-                    <option value="starboy">Starboy</option>
-                    <option value="visor">Визор</option>
-                    <option value="manga">Пришелец</option>
                     <option value="abstract">Абстракция</option>
-                    <option value="almond">Миндаль</option>
-                    <option value="hex">Гексагон</option>
                     <option value="retro">Точки</option>
-                    <option value="stars">Звёздочки</option>
                   </select>
                 </div>
                 <div>
@@ -682,14 +680,8 @@ details p{margin:8px 0 0}
                 <label for="presetEyeShape">Форма глаз</label>
                 <select id="presetEyeShape">
                   <option value="default">Обычные (n1x)</option>
-                  <option value="starboy">Starboy</option>
-                  <option value="visor">Визор</option>
-                  <option value="manga">Пришелец</option>
                   <option value="abstract">Абстракция</option>
-                  <option value="almond">Миндаль</option>
-                  <option value="hex">Гексагон</option>
                   <option value="retro">Точки</option>
-                  <option value="stars">Звёздочки</option>
                 </select>
               </div>
               <div>
@@ -1182,6 +1174,7 @@ function readLocalSettings() {
     power: [15, 30, 60, 120, 300, 0].includes(num('keypet.power', 30)) ? num('keypet.power', 30) : 30,
     bright: Math.max(10, Math.min(100, num('keypet.bright', 80))),
     eco: localStorage.getItem('keypet.eco') === '1',
+    ultraEco: localStorage.getItem('keypet.ultraEco') === '1',
     privacy: [0, 1, 2].includes(num('keypet.privacy', 1)) ? num('keypet.privacy', 1) : 1,
     links,
     feats
@@ -1206,6 +1199,7 @@ function syncAllOsSettingsToSim(saveLocal = true) {
   const power = Number($('power').value);
   const bright = Math.max(10, Math.min(100, Number($('bright').value) || 80));
   const eco = !!$('eco').checked;
+  const ultraEco = !!$('ultraEco')?.checked;
   const privacy = Number($('privacy').value);
   const links = collectLinksFromUi();
   const feats = collectFeatsFromUi();
@@ -1215,13 +1209,14 @@ function syncAllOsSettingsToSim(saveLocal = true) {
     localStorage.setItem('keypet.power', String(power));
     localStorage.setItem('keypet.bright', String(bright));
     localStorage.setItem('keypet.eco', eco ? '1' : '0');
+    localStorage.setItem('keypet.ultraEco', ultraEco ? '1' : '0');
     localStorage.setItem('keypet.privacy', String(privacy));
     localStorage.setItem('keypet.qrLinks', JSON.stringify(links));
     localStorage.setItem('keypet.feats', JSON.stringify(feats));
   }
   syncBrightPresetsUi(bright);
   if (typeof renderBoardInfoCard === 'function') renderBoardInfoCard();
-  postToSim({ type: 'pip-os-settings', theme, uiColor, power, bright, eco, privacy, links, feats });
+  postToSim({ type: 'pip-os-settings', theme, uiColor, power, bright, eco, ultraEco, privacy, links, feats });
 }
 function syncBrightPresetsUi(val) {
   const b = Math.round(Number(val) || 80);
@@ -1240,6 +1235,7 @@ function applyLocalSettingsToUi() {
   $('brightOut').textContent = s.bright + '%';
   syncBrightPresetsUi(s.bright);
   $('eco').checked = !!s.eco;
+  if ($('ultraEco')) $('ultraEco').checked = !!s.ultraEco;
   $('privacy').value = String(s.privacy);
   s.links.forEach((l, i) => { $('ls' + i).value = l[0]; $('lh' + i).value = l[1]; $('lu' + i).value = l[2]; });
   for (const [f] of FEATS) $('f' + f).checked = !!s.feats[f];
@@ -1312,6 +1308,7 @@ $('saveLinks').onclick = async () => {
 $('power').onchange = e => { syncAllOsSettingsToSim(true); send('power ' + e.target.value); };
 $('bright').onchange = e => { syncAllOsSettingsToSim(true); send('bright ' + e.target.value); };
 $('eco').onchange = e => { syncAllOsSettingsToSim(true); send('eco ' + (e.target.checked ? 1 : 0)); };
+if ($('ultraEco')) $('ultraEco').onchange = () => { syncAllOsSettingsToSim(true); };
 $('theme').onchange = e => {
   syncAllOsSettingsToSim(true);
   send('theme ' + e.target.value);
@@ -1427,7 +1424,7 @@ if ($('exportBackup')) $('exportBackup').onclick = exportSettingsBackup;
 const EYE_PRESETS = ['#ffffff', '#6ee7d2', '#ff5a1f', '#ff5f87', '#ffd60a', '#34c759', '#bf5af2'];
 const PUPIL_PRESETS = ['#050609', '#1e293b', '#ff5a1f', '#34c759', '#38bdf8', '#bf5af2', '#ff375f'];
 const UI_PRESETS = ['#ff5a1f', '#38bdf8', '#34c759', '#bf5af2', '#ff375f', '#ffd60a', '#ffffff'];
-const VALID_EYE_SHAPES = new Set(['default', 'starboy', 'visor', 'manga', 'abstract', 'almond', 'hex', 'retro', 'stars']);
+const VALID_EYE_SHAPES = new Set(['default', 'abstract', 'retro']);
 const normalizeEyeShape = s => VALID_EYE_SHAPES.has(s) ? s : 'default';
 const VALID_PUPIL_STYLES = new Set(['default', 'slit', 'star', 'heart', 'spark']);
 const normalizePupilStyle = s => VALID_PUPIL_STYLES.has(s) ? s : 'default';
@@ -1803,41 +1800,6 @@ function renderEyePreviewFrame() {
   const tracePreviewStarboyShape = (kind, rx0, ry0, isR) => {
     const s = isR ? 1 : -1;
     ctx.beginPath();
-    if (kind === 'starboy') {
-      const w = rx0 * 1.12, h = ry0 * 0.96, pw = 2 / 3.3;
-      const tilt = -s * 0.05, ct = Math.cos(tilt), st = Math.sin(tilt);
-      for (let i = 0; i < 64; i++) {
-        const a = (i / 64) * Math.PI * 2;
-        const ca = Math.cos(a), sa = Math.sin(a);
-        const lx = Math.sign(ca) * Math.pow(Math.abs(ca), pw) * w;
-        let ly = Math.sign(sa) * Math.pow(Math.abs(sa), pw) * h;
-        if (sa < 0) ly *= 0.96;
-        const x = lx * ct - ly * st, y = lx * st + ly * ct;
-        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-      }
-      ctx.closePath();
-      return;
-    }
-    if (kind === 'visor') {
-      const w = rx0 * 2.28, h = ry0 * 1.48, rr = Math.min(w * 0.34, h * 0.40);
-      const x = -w / 2, y = -h / 2;
-      ctx.moveTo(x + rr, y);
-      ctx.lineTo(x + w - rr, y);
-      ctx.quadraticCurveTo(x + w, y, x + w, y + rr);
-      ctx.lineTo(x + w, y + h - rr);
-      ctx.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
-      ctx.lineTo(x + rr, y + h);
-      ctx.quadraticCurveTo(x, y + h, x, y + h - rr);
-      ctx.lineTo(x, y + rr);
-      ctx.quadraticCurveTo(x, y, x + rr, y);
-      ctx.closePath();
-      return;
-    }
-    if (kind === 'manga') {
-      ctx.ellipse(0, 0, rx0 * 1.06, ry0 * 1.04, s * 0.38, 0, Math.PI * 2);
-      ctx.closePath();
-      return;
-    }
     if (kind === 'abstract') {
       const w = rx0 * 1.24;
       const h = ry0 * 0.54;
@@ -1849,27 +1811,8 @@ function renderEyePreviewFrame() {
       ctx.closePath();
       return;
     }
-    if (kind === 'hex') {
-      const verts = Array.from({ length: 6 }, (_, i) => {
-        const a = -Math.PI / 2 + (i * Math.PI) / 3;
-        return [Math.cos(a) * rx0 * 1.12, Math.sin(a) * ry0 * 1.02];
-      });
-      const rf = 0.22;
-      const n = verts.length;
-      for (let i = 0; i < n; i++) {
-        const pv = verts[(i - 1 + n) % n], cv = verts[i], nv = verts[(i + 1) % n];
-        const ax = cv[0] + (pv[0] - cv[0]) * rf, ay = cv[1] + (pv[1] - cv[1]) * rf;
-        const bx = cv[0] + (nv[0] - cv[0]) * rf, by = cv[1] + (nv[1] - cv[1]) * rf;
-        if (i === 0) ctx.moveTo(ax, ay); else ctx.lineTo(ax, ay);
-        ctx.quadraticCurveTo(cv[0], cv[1], bx, by);
-      }
-      ctx.closePath();
-      return;
-    }
-    // almond
-    ctx.moveTo(s * -rx0 * 1.08, ry0 * 0.16);
-    ctx.bezierCurveTo(s * -rx0 * 0.54, -ry0 * 1.02, s * rx0 * 0.64, -ry0 * 1.08, s * rx0 * 1.24, -ry0 * 0.28);
-    ctx.bezierCurveTo(s * rx0 * 0.72, ry0 * 0.94, s * -rx0 * 0.56, ry0 * 1.00, s * -rx0 * 1.08, ry0 * 0.16);
+    // Default ('Обычные'): tilted alien oval silhouette (formerly 'manga')
+    ctx.ellipse(0, 0, rx0 * 1.06, ry0 * 1.04, s * 0.38, 0, Math.PI * 2);
     ctx.closePath();
   };
 
@@ -1888,18 +1831,7 @@ function renderEyePreviewFrame() {
     if (rMix < 0.992) {
       ctx.save();
       ctx.globalAlpha = 1 - rMix;
-      if (st.dispShape === 'stars') {
-        ctx.fillStyle = curEyeCss;
-        ctx.beginPath();
-        for (let i = 0; i < 10; i++) {
-          const r = i % 2 === 0 ? 25 : 11;
-          const a = -Math.PI / 2 + i * Math.PI / 5;
-          if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-          else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-        }
-        ctx.closePath();
-        ctx.fill();
-      } else if (st.dispShape === 'abstract') {
+      if (st.dispShape === 'abstract') {
         const tNow = performance.now() * 0.001;
         const gSt = curAbsGlitch ? getPreviewAbsGlitchState(tNow, isR ? 2.1 : 0.7) : null;
         const gDx = gSt ? gSt.jx * 4.2 * gSt.amp : 0;
@@ -2030,7 +1962,7 @@ function renderEyePreviewFrame() {
         ctx.restore();
         ctx.restore();
       } else {
-        const isSb = st.dispShape === 'starboy' || st.dispShape === 'visor' || st.dispShape === 'manga' || st.dispShape === 'almond' || st.dispShape === 'hex';
+        const isSb = st.dispShape === 'default' || st.dispShape === 'abstract';
         ctx.fillStyle = curEyeCss;
         if (isSb) {
           tracePreviewStarboyShape(st.dispShape, 23, 26, isR);
@@ -2041,7 +1973,7 @@ function renderEyePreviewFrame() {
         ctx.fill();
         ctx.save();
         ctx.clip();
-        const pMul = st.dispShape === 'hex' ? 0.88 : 1;
+        const pMul = 1;
         ctx.scale(pMul, pMul);
         ctx.fillStyle = curPupilCss;
         ctx.beginPath();
@@ -7977,6 +7909,10 @@ function handleIncomingOsSettings(d) {
     localStorage.setItem('keypet.eco', d.eco ? '1' : '0');
     send('eco ' + (d.eco ? 1 : 0));
   }
+  if (typeof d.ultraEco === 'boolean') {
+    if ($('ultraEco')) $('ultraEco').checked = d.ultraEco;
+    localStorage.setItem('keypet.ultraEco', d.ultraEco ? '1' : '0');
+  }
   if (typeof d.power === 'number') {
     $('power').value = String(d.power);
     localStorage.setItem('keypet.power', String(d.power));
@@ -8011,13 +7947,15 @@ function formatUptimePanel(sec) {
   return h > 0 ? `${h}ч ${String(m).padStart(2, '0')}м` : `${m}м ${String(r).padStart(2, '0')}с`;
 }
 function renderBoardInfoCard() {
-  const eco = !!$('eco')?.checked;
-  const bright = Math.max(10, Math.min(100, Math.round(Number($('bright')?.value) || 80)));
+  const ultraEco = !!$('ultraEco')?.checked;
+  const eco = !!(ultraEco || $('eco')?.checked);
+  const rawBright = Math.max(10, Math.min(100, Math.round(Number($('bright')?.value) || 80)));
+  const bright = ultraEco ? Math.min(25, rawBright) : rawBright;
   const s = simBoardStats;
   const batPct = s && typeof s.batPct === 'number' ? s.batPct : siteBat.level;
   const charging = s && typeof s.charging === 'boolean' ? s.charging : !!siteBat.charging;
   const voltageV = s && s.voltageV ? s.voltageV : ((3350 + (batPct / 100) * 820 + (charging ? 110 : 0)) / 1000).toFixed(2);
-  const freqMhz = eco ? 160 : (s && s.freqMhz ? s.freqMhz : 240);
+  const freqMhz = ultraEco ? 80 : eco ? 160 : (s && s.freqMhz ? s.freqMhz : 240);
   const sramUsedKb = s && typeof s.sramUsedKb === 'number' ? s.sramUsedKb : 206;
   const sramTotalKb = s && s.sramTotalKb ? s.sramTotalKb : 512;
   const psramUsedMb = s && typeof s.psramUsedMb === 'number' ? s.psramUsedMb : 2.2;
@@ -8025,9 +7963,9 @@ function renderBoardInfoCard() {
   const flashMb = s && s.flashMb ? s.flashMb : 16;
   const pm = performance && performance.memory ? performance.memory : null;
   const jsHeapMb = s && s.jsHeapUsedMb != null ? s.jsHeapUsedMb : (pm ? Number((pm.usedJSHeapSize / 1048576).toFixed(1)) : null);
-  const estTemp = Number((31.2 + (bright / 100) * 4.4 + (charging ? 4.6 : 0) + (eco ? -2.8 : 1.9) + 0.5).toFixed(1));
+  const estTemp = Number((31.2 + (bright / 100) * 4.4 + (charging ? 4.6 : 0) + (ultraEco ? -4.2 : eco ? -2.8 : 1.9) + 0.5).toFixed(1));
   const tempC = s && typeof s.tempC === 'number' ? s.tempC : estTemp;
-  const fpsVal = s && s.fps ? s.fps : (eco ? 20 : 60);
+  const fpsVal = s && s.fps ? (ultraEco ? Math.min(12, s.fps) : s.fps) : (ultraEco ? 12 : eco ? 20 : 60);
   const uptimeStr = s && s.uptimeStr ? s.uptimeStr : formatUptimePanel((Date.now() - panelStartAt) / 1000);
 
   if ($('boardChipMeta')) $('boardChipMeta').textContent = `ESP32-S3 · ${freqMhz} MHz`;
@@ -8055,7 +7993,7 @@ function renderBoardInfoCard() {
     $('boardTempBar').style.background = tempCol;
   }
   if ($('boardTempSub')) $('boardTempSub').textContent = `${tempState} · ${fpsVal} FPS · Яркость ${bright}%`;
-  if ($('boardModeFoot')) $('boardModeFoot').textContent = `Режим: ${eco ? 'Экономный (160 MHz)' : 'Обычный (240 MHz)'}`;
+  if ($('boardModeFoot')) $('boardModeFoot').textContent = `Режим: ${ultraEco ? 'Мега-эко (80 MHz)' : eco ? 'Экономный (160 MHz)' : 'Обычный (240 MHz)'}`;
   if ($('boardUptimeFoot')) $('boardUptimeFoot').textContent = `Аптайм: ${uptimeStr}`;
 }
 if (navigator.getBattery) {
@@ -8476,14 +8414,8 @@ const STYLE_PRESETS_KEY = 'keypet.stylePresets';
 const ACTIVE_STYLE_PRESET_KEY = 'keypet.activeStylePreset';
 const PRESET_EYE_SHAPES = [
   ['default', 'Обычные'],
-  ['starboy', 'Starboy'],
-  ['visor', 'Визор'],
-  ['manga', 'Пришелец'],
   ['abstract', 'Абстракция'],
-  ['almond', 'Миндаль'],
-  ['hex', 'Гексагон'],
-  ['retro', 'Точки'],
-  ['stars', 'Звёздочки']
+  ['retro', 'Точки']
 ];
 const PRESET_PUPIL_STYLES = [
   ['default', 'Обычные'],
@@ -8500,8 +8432,8 @@ const PRESET_THEMES = [
 ];
 const DEFAULT_STYLE_PRESETS = [
   { id: 'preset_classic', name: 'Классика n1x', eyeShape: 'default', eyeColor: '#ffffff', pupilStyle: 'default', pupilColor: '#050609', theme: 1, uiColor: '#ff5a1f', emotionPupils: true, autoPupilStyle: false, pupilIntervalSec: 8, pupilRandom: false, eyeGlow: true, eyeHighlight: 'classic', blinkIntervalSec: 4, blinkSpeed: 1.0, moodIntervalSec: 5, moodRandom: false, lookIntervalSec: 2, lookRandom: false },
-  { id: 'preset_cyber', name: 'Кибер-неон', eyeShape: 'visor', eyeColor: '#6ee7d2', pupilStyle: 'slit', pupilColor: '#050609', theme: 3, uiColor: '#38bdf8', emotionPupils: false, autoPupilStyle: false, pupilIntervalSec: 6, pupilRandom: false, eyeGlow: true, eyeHighlight: 'none', blinkIntervalSec: 3.5, blinkSpeed: 1.3, moodIntervalSec: 4, moodRandom: true, lookIntervalSec: 2, lookRandom: true },
-  { id: 'preset_nothing', name: 'Nothing Котик', eyeShape: 'starboy', eyeColor: '#ffffff', pupilStyle: 'star', pupilColor: '#ff5a1f', theme: 4, uiColor: '#bf5af2', emotionPupils: false, autoPupilStyle: true, pupilIntervalSec: 10, pupilRandom: true, eyeGlow: true, eyeHighlight: 'star', blinkIntervalSec: 5, blinkSpeed: 0.9, moodIntervalSec: 6, moodRandom: false, lookIntervalSec: 3, lookRandom: false }
+  { id: 'preset_cyber', name: 'Кибер-неон', eyeShape: 'default', eyeColor: '#6ee7d2', pupilStyle: 'slit', pupilColor: '#050609', theme: 3, uiColor: '#38bdf8', emotionPupils: false, autoPupilStyle: false, pupilIntervalSec: 6, pupilRandom: false, eyeGlow: true, eyeHighlight: 'none', blinkIntervalSec: 3.5, blinkSpeed: 1.3, moodIntervalSec: 4, moodRandom: true, lookIntervalSec: 2, lookRandom: true },
+  { id: 'preset_nothing', name: 'Nothing Котик', eyeShape: 'default', eyeColor: '#ffffff', pupilStyle: 'star', pupilColor: '#ff5a1f', theme: 4, uiColor: '#bf5af2', emotionPupils: false, autoPupilStyle: true, pupilIntervalSec: 10, pupilRandom: true, eyeGlow: true, eyeHighlight: 'star', blinkIntervalSec: 5, blinkSpeed: 0.9, moodIntervalSec: 6, moodRandom: false, lookIntervalSec: 3, lookRandom: false }
 ];
 const PRESET_EYE_POOL = ['#ffffff', '#6ee7d2', '#ff5a1f', '#ff5f87', '#ffd60a', '#34c759', '#bf5af2', '#38bdf8', '#a3e635', '#f472b6', '#ff9f0a'];
 const PRESET_PUPIL_POOL = ['#050609', '#1e293b', '#ff5a1f', '#34c759', '#38bdf8', '#bf5af2', '#ff375f', '#ffd60a', '#ffffff', '#0f172a', '#7c2d12'];
@@ -9170,7 +9102,7 @@ addEventListener('storage', e => {
   if (['keypet.clockTz', 'keypet.clockStyle', 'keypet.clockColor', 'keypet.clock24h', 'keypet.clockShowSec', 'keypet.clockShowDate', 'keypet.clockShowBat', 'keypet.clockShowSteps', 'keypet.clockShiftMs'].includes(e.key)) {
     applyClockCfg(readClockCfg(), false);
   }
-  if (['keypet.theme', 'keypet.uiColor', 'keypet.power', 'keypet.bright', 'keypet.eco', 'keypet.privacy', 'keypet.qrLinks', 'keypet.feats'].includes(e.key)) {
+  if (['keypet.theme', 'keypet.uiColor', 'keypet.power', 'keypet.bright', 'keypet.eco', 'keypet.ultraEco', 'keypet.privacy', 'keypet.qrLinks', 'keypet.feats'].includes(e.key)) {
     applyLocalSettingsToUi();
     renderBoardInfoCard();
   }
