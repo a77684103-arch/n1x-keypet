@@ -184,8 +184,17 @@ details p{margin:8px 0 0}
 
 /* ---- Seasonal overlay & Progress / Mic / Achievements ---- */
 #seasonCanvas{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:9999}
-body:has(section[data-tab="sim"]:not([hidden])) #seasonCanvas,body:has(section[data-tab="sim"]:not([hidden])) .sim-season-box .tile-season-cap{display:none}
 .tile-season-cap{position:absolute;left:8px;right:8px;top:-22px;height:28px;pointer-events:none;z-index:4}
+.eco-quick{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:10px}
+.eco-quick button{min-height:30px;padding:4px 6px;font-size:12px;border-radius:9px;background:var(--raised);border:1px solid var(--line);color:var(--dim);cursor:pointer;transition:border-color .15s,color .15s,background-color .15s}
+.eco-quick button:hover{border-color:var(--dim);color:var(--text)}
+.eco-quick button.on{border-color:var(--good);color:#05190a;background:var(--good);font-weight:600}
+.eco-quick button[data-eco-mode="ultra"].on{border-color:#ffd60a;color:#171200;background:#ffd60a}
+body.eco-mode #pipScreen{filter:brightness(.86)}
+body.eco-mode .card,body.eco-mode .device,body.eco-mode button{box-shadow:none!important}
+body.ultra-eco-mode #pipScreen{filter:brightness(.68) saturate(.75)}
+body.ultra-eco-mode *{transition:none!important;animation:none!important}
+body.ultra-eco-mode #seasonCanvas,body.ultra-eco-mode .tile-season-cap{display:none!important}
 .season-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}
 .season-bar button{min-height:34px;padding:6px 11px;font-size:13px;border-radius:10px;background:var(--raised);border:1px solid var(--line);color:var(--dim);cursor:pointer;transition:border-color .15s,color .15s,background-color .15s}
 .season-bar button:hover{border-color:var(--dim);color:var(--text)}
@@ -262,6 +271,11 @@ body:has(section[data-tab="sim"]:not([hidden])) #seasonCanvas,body:has(section[d
       <div class="connect">
         <button class="main" id="usb">Подключить по кабелю</button>
         <button id="ble">Без кабеля, по Bluetooth</button>
+      </div>
+      <div class="eco-quick" id="ecoQuickBar" role="group" aria-label="Режим питания">
+        <button type="button" data-eco-mode="normal">Обычный</button>
+        <button type="button" data-eco-mode="eco">Эко</button>
+        <button type="button" data-eco-mode="ultra">Мега-эко</button>
       </div>
     </div>
 
@@ -1215,8 +1229,24 @@ function syncAllOsSettingsToSim(saveLocal = true) {
     localStorage.setItem('keypet.feats', JSON.stringify(feats));
   }
   syncBrightPresetsUi(bright);
+  applySiteEcoMode(eco, ultraEco);
   if (typeof renderBoardInfoCard === 'function') renderBoardInfoCard();
   postToSim({ type: 'pip-os-settings', theme, uiColor, power, bright, eco, ultraEco, privacy, links, feats });
+}
+function applySiteEcoMode(eco, ultraEco) {
+  const isUltra = !!ultraEco;
+  const isEco = !!(eco && !isUltra);
+  document.body.classList.toggle('eco-mode', isEco || isUltra);
+  document.body.classList.toggle('ultra-eco-mode', isUltra);
+  const mode = isUltra ? 'ultra' : isEco ? 'eco' : 'normal';
+  const bar = $('ecoQuickBar');
+  if (bar) {
+    bar.querySelectorAll('button[data-eco-mode]').forEach(b => {
+      b.classList.toggle('on', b.dataset.ecoMode === mode);
+    });
+  }
+  window._pipSiteEcoMode = mode;
+  window.dispatchEvent(new CustomEvent('pip-eco-change', { detail: { eco: !!eco, ultraEco: isUltra, mode } }));
 }
 function syncBrightPresetsUi(val) {
   const b = Math.round(Number(val) || 80);
@@ -1236,6 +1266,7 @@ function applyLocalSettingsToUi() {
   syncBrightPresetsUi(s.bright);
   $('eco').checked = !!s.eco;
   if ($('ultraEco')) $('ultraEco').checked = !!s.ultraEco;
+  applySiteEcoMode(!!s.eco, !!s.ultraEco);
   $('privacy').value = String(s.privacy);
   s.links.forEach((l, i) => { $('ls' + i).value = l[0]; $('lh' + i).value = l[1]; $('lu' + i).value = l[2]; });
   for (const [f] of FEATS) $('f' + f).checked = !!s.feats[f];
@@ -1309,6 +1340,19 @@ $('power').onchange = e => { syncAllOsSettingsToSim(true); send('power ' + e.tar
 $('bright').onchange = e => { syncAllOsSettingsToSim(true); send('bright ' + e.target.value); };
 $('eco').onchange = e => { syncAllOsSettingsToSim(true); send('eco ' + (e.target.checked ? 1 : 0)); };
 if ($('ultraEco')) $('ultraEco').onchange = () => { syncAllOsSettingsToSim(true); };
+if ($('ecoQuickBar')) {
+  $('ecoQuickBar').querySelectorAll('button[data-eco-mode]').forEach(btn => {
+    btn.onclick = () => {
+      const m = btn.dataset.ecoMode;
+      const nextEco = m === 'eco';
+      const nextUltra = m === 'ultra';
+      if ($('eco')) $('eco').checked = nextEco || nextUltra;
+      if ($('ultraEco')) $('ultraEco').checked = nextUltra;
+      syncAllOsSettingsToSim(true);
+      send('eco ' + ((nextEco || nextUltra) ? 1 : 0));
+    };
+  });
+}
 $('theme').onchange = e => {
   syncAllOsSettingsToSim(true);
   send('theme ' + e.target.value);
@@ -1339,6 +1383,7 @@ function buildSettingsBackup() {
     preferences: {
       screenAndBattery: {
         eco: !!$('eco').checked,
+        ultraEco: !!$('ultraEco')?.checked,
         sleepTimeoutSec: Number($('power').value),
         brightness: Math.max(10, Math.min(100, Number($('bright').value) || 80)),
         theme: [1, 3, 4, 5].includes(tv) ? tv : 1,
@@ -7913,6 +7958,9 @@ function handleIncomingOsSettings(d) {
     if ($('ultraEco')) $('ultraEco').checked = d.ultraEco;
     localStorage.setItem('keypet.ultraEco', d.ultraEco ? '1' : '0');
   }
+  if (typeof d.eco === 'boolean' || typeof d.ultraEco === 'boolean') {
+    applySiteEcoMode(!!$('eco')?.checked, !!$('ultraEco')?.checked);
+  }
   if (typeof d.power === 'number') {
     $('power').value = String(d.power);
     localStorage.setItem('keypet.power', String(d.power));
@@ -10408,16 +10456,21 @@ if ($('mood')) {
       tileDeposits = new WeakMap();
       burst = [];
     }
-    if (s === 'off') {
+    const ecoMode = window._pipSiteEcoMode || 'normal';
+    if (s === 'off' || ecoMode === 'ultra') {
       removeAllCapCanvases();
       falling = [];
       return;
     }
-    const count = s === 'winter' ? 58 : s === 'autumn' ? 38 : 42;
+    const baseCount = s === 'winter' ? 58 : s === 'autumn' ? 38 : 42;
+    const count = ecoMode === 'eco' ? Math.max(14, Math.round(baseCount * 0.45)) : baseCount;
     falling = [];
     for (let i = 0; i < count; i++) falling.push(spawnFallingItem(s, true));
     if (typeof resetMiniSweeper === 'function') resetMiniSweeper(clearOld);
   }
+  window.addEventListener('pip-eco-change', () => {
+    resetSeasonParticles(false);
+  });
 
   function scanVisibleTiles(now) {
     if (!tileEls.length || now - tileListAt > 500) {
@@ -10549,8 +10602,15 @@ if ($('mood')) {
   let seasonLastAt = performance.now();
   function tickSeason(now) {
     requestAnimationFrame(tickSeason);
+    const ecoMode = window._pipSiteEcoMode || 'normal';
     if (!sCtx || document.hidden) { seasonLastAt = now; return; }
-    const dt = Math.min(0.05, Math.max(0.004, (now - seasonLastAt) / 1000));
+    if (ecoMode === 'ultra') {
+      if (falling.length || burst.length) { sCtx.clearRect(0, 0, vw, vh); falling = []; burst = []; }
+      seasonLastAt = now;
+      return;
+    }
+    if (ecoMode === 'eco' && (now - seasonLastAt) < 50) return;
+    const dt = Math.min(0.06, Math.max(0.004, (now - seasonLastAt) / 1000));
     seasonLastAt = now;
 
     const season = getActiveSeason();
@@ -10646,11 +10706,12 @@ if ($('mood')) {
     }
     burst = nextBurst;
 
-    // Mini n1x helpers clearing snow (shovel) or leaves/petals (broom) on .device and #simFrameWrap (5-Pip squad!)
+    // Mini n1x helpers clearing snow (shovel) or leaves/petals (broom) on .device and #simFrameWrap (2 in eco, 5-Pip squad in normal)
     updateAndDrawMiniSweeperFor(sCtx, dt, now, season, document.querySelector('.device'), miniN1x, false);
     const simWrapEl = document.getElementById('simFrameWrap');
-    for (const helper of miniSimCrew) {
-      updateAndDrawMiniSweeperFor(sCtx, dt, now, season, simWrapEl, helper, true);
+    const crewLimit = ecoMode === 'eco' ? 2 : miniSimCrew.length;
+    for (let ci = 0; ci < crewLimit; ci++) {
+      updateAndDrawMiniSweeperFor(sCtx, dt, now, season, simWrapEl, miniSimCrew[ci], true);
     }
   }
 

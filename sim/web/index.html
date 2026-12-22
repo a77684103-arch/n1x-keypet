@@ -402,7 +402,10 @@
       <button id="shakeReactBtn" type="button" class="on" style="flex:1">Головокружение: вкл</button>
     </div>
     <div class="row" style="margin-top:6px;gap:6px">
+      <button id="ecoBtn" type="button" style="flex:1">Эко: выкл</button>
       <button id="ultraEcoBtn" type="button" style="flex:1">Мега-эко: выкл</button>
+    </div>
+    <div class="row" style="margin-top:6px;gap:6px">
       <button id="shakeTestBtn" type="button" style="flex:1">Покружить n1x</button>
     </div>
   </div>
@@ -19459,10 +19462,17 @@ function notifyParentSync(payload) {
 }
 function syncUltraEcoBtnUi() {
   const b = document.getElementById('ultraEcoBtn');
-  if (!b) return;
-  const on = !!osSettings.ultraEco;
-  b.classList.toggle('on', on);
-  b.textContent = on ? 'Мега-эко: вкл' : 'Мега-эко: выкл';
+  const uOn = !!osSettings.ultraEco;
+  if (b) {
+    b.classList.toggle('on', uOn);
+    b.textContent = uOn ? 'Мега-эко: вкл' : 'Мега-эко: выкл';
+  }
+  const eBtn = document.getElementById('ecoBtn');
+  if (eBtn) {
+    const eOn = !!(osSettings.eco || uOn);
+    eBtn.classList.toggle('on', eOn);
+    eBtn.textContent = eOn ? 'Эко: вкл' : 'Эко: выкл';
+  }
 }
 function applyOsSettings(next, broadcastToParent = false) {
   const prevUltraEco = !!osSettings.ultraEco;
@@ -19715,6 +19725,7 @@ const nightSquintBtn = document.getElementById('nightSquintBtn');
 const lowBatReactBtn = document.getElementById('lowBatReactBtn');
 const wakeGreetBtn = document.getElementById('wakeGreetBtn');
 const shakeReactBtn = document.getElementById('shakeReactBtn');
+const ecoBtn = document.getElementById('ecoBtn');
 const ultraEcoBtn = document.getElementById('ultraEcoBtn');
 const shakeTestBtn = document.getElementById('shakeTestBtn');
 const heteroBtn = document.getElementById('heteroBtn');
@@ -20143,10 +20154,18 @@ if (shakeReactBtn) {
     notifyParentSync({ shakeReact });
   };
 }
+if (ecoBtn) {
+  syncUltraEcoBtnUi();
+  ecoBtn.onclick = () => {
+    const nextEco = !osSettings.eco;
+    syncOsSettingFromUi(nextEco ? { eco: true } : { eco: false, ultraEco: false });
+  };
+}
 if (ultraEcoBtn) {
   syncUltraEcoBtnUi();
   ultraEcoBtn.onclick = () => {
-    syncOsSettingFromUi({ ultraEco: !osSettings.ultraEco });
+    const nextUltra = !osSettings.ultraEco;
+    syncOsSettingFromUi(nextUltra ? { ultraEco: true, eco: true } : { ultraEco: false });
   };
 }
 if (shakeTestBtn) {
@@ -21256,6 +21275,7 @@ let last = performance.now(), msCarry = 0, wasmMs = 0, fps = 60, statusAt = 0, b
 
 function tick(now) {
   if (osSettings && osSettings.ultraEco && (now - last) < 83) return;
+  if (osSettings && osSettings.eco && (now - last) < 50) return;
   const dt = Math.min((now - last) / 1000, osSettings && osSettings.ultraEco ? 0.12 : 0.1);
   last = now;
   simTime += dt;
@@ -21406,14 +21426,26 @@ window.sim = { M, tgt, cur, dev, advance };
     return 'autumn';
   };
   let seasonMode = 'auto';
-  try { seasonMode = localStorage.getItem(LS_SEASON) || 'auto'; } catch {}
+  let ecoFlag = false;
+  let ultraFlag = false;
+  try {
+    seasonMode = localStorage.getItem(LS_SEASON) || 'auto';
+    ecoFlag = localStorage.getItem('keypet.eco') === '1';
+    ultraFlag = localStorage.getItem('keypet.ultraEco') === '1';
+  } catch {}
   const getSeason = () => (seasonMode === 'auto' ? detectSeason() : (['winter','spring','summer','autumn','off'].includes(seasonMode) ? seasonMode : detectSeason()));
   addEventListener('storage', e => {
     if (e.key === LS_SEASON) { seasonMode = e.newValue || 'auto'; resetAll(); }
+    if (e.key === 'keypet.eco') { ecoFlag = e.newValue === '1'; resetAll(); }
+    if (e.key === 'keypet.ultraEco') { ultraFlag = e.newValue === '1'; resetAll(); }
   });
   addEventListener('message', e => {
     if (e.data && e.data.type === 'pip-season' && typeof e.data.season === 'string') {
       seasonMode = e.data.season;
+      resetAll();
+    } else if (e.data && e.data.type === 'pip-os-settings') {
+      if (typeof e.data.eco === 'boolean') ecoFlag = e.data.eco;
+      if (typeof e.data.ultraEco === 'boolean') ultraFlag = e.data.ultraEco;
       resetAll();
     }
   });
@@ -21491,8 +21523,9 @@ window.sim = { M, tgt, cur, dev, advance };
     const s = getSeason();
     falling = [];
     burst = [];
-    if (s !== 'off') {
-      const cnt = s === 'winter' ? 54 : 34;
+    if (s !== 'off' && !ultraFlag) {
+      const baseCnt = s === 'winter' ? 54 : 34;
+      const cnt = ecoFlag ? Math.max(14, Math.round(baseCnt * 0.45)) : baseCnt;
       for (let i = 0; i < cnt; i++) falling.push(spawnItem(s, true));
     }
     seedDust(s);
@@ -21558,7 +21591,13 @@ window.sim = { M, tgt, cur, dev, advance };
   function loop(now) {
     requestAnimationFrame(loop);
     if (document.hidden) { lastAt = now; return; }
-    const dt = Math.min(0.05, Math.max(0.004, (now - lastAt) / 1000));
+    if (ultraFlag) {
+      if (falling.length || burst.length) { ctx.clearRect(0, 0, W, H); falling = []; burst = []; }
+      lastAt = now;
+      return;
+    }
+    if (ecoFlag && (now - lastAt) < 50) return;
+    const dt = Math.min(0.06, Math.max(0.004, (now - lastAt) / 1000));
     lastAt = now;
     const s = getSeason();
     ctx.clearRect(0, 0, W, H);
@@ -21620,7 +21659,9 @@ window.sim = { M, tgt, cur, dev, advance };
     const pR = het ? (localStorage.getItem('keypet.pupilColorRight') || pL) : pL;
     const zoneW = 1 / msCrew.length;
 
-    for (const ms of msCrew) {
+    const activeCrewLimit = ecoFlag ? 2 : msCrew.length;
+    for (let ci = 0; ci < activeCrewLimit; ci++) {
+      const ms = msCrew[ci];
       const speedScale = baseSpeed * ms.spd;
       ms.blinkTimer -= dt;
       if (ms.blinkTimer <= 0) { ms.blinkLeft = 0.13; ms.blinkTimer = 2.1 + Math.random() * 2.6; }
