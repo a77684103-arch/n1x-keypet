@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>n1x — панель</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -18,8 +18,10 @@
   color-scheme:dark;
 }
 *{box-sizing:border-box}
-html,body{margin:0}
+html,body{margin:0;overflow-x:clip;-webkit-text-size-adjust:100%}
 body{background:var(--bg);color:var(--text);font:16px/1.5 var(--sans)}
+button,a,select,input,summary,.switch{touch-action:manipulation}
+#simFrame{display:block;width:100%;height:84vh;min-height:760px;border:1px solid var(--line);border-radius:16px;background:#000000}
 a{color:var(--acc)}
 .app{max-width:1280px;margin:0 auto;padding:24px 24px 64px;display:grid;grid-template-columns:300px minmax(0,1fr);gap:24px;align-items:start}
 .app:has(section[data-tab="sim"]:not([hidden])){max-width:1540px;grid-template-columns:270px minmax(0,1fr)}
@@ -145,6 +147,13 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 .board-bar{height:7px;background:#1d1d22;border-radius:4px;overflow:hidden}
 .board-bar i{display:block;height:100%;width:50%;background:var(--acc);border-radius:4px;transition:width .25s,background-color .25s}
 .board-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font:500 12px var(--mono);color:var(--dim);padding-top:2px}
+.bat-est-box{background:#0b0b0e;border:1px solid var(--line);border-radius:12px;padding:11px 13px;display:flex;flex-direction:column;gap:5px}
+.bat-est-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.bat-est-top span{font:600 11px var(--mono);color:var(--dim);text-transform:uppercase;letter-spacing:.08em}
+.bat-est-top b{font:600 18px var(--mono);color:var(--good);font-variant-numeric:tabular-nums}
+.bat-est-sub{font-size:12.5px;color:var(--dim);font-variant-numeric:tabular-nums;line-height:1.35}
+.dnd-status{font:500 12.5px var(--mono);color:var(--dim);padding:7px 10px;border-radius:9px;background:#0b0b0e;border:1px solid var(--line)}
+.dnd-status.active{color:#c4b5fd;border-color:rgba(167,139,250,.45);background:rgba(139,92,246,.12)}
 .toggles{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}
 .toggle{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
 .toggle small{display:block;color:var(--dim);font-size:13px;line-height:1.35}
@@ -169,17 +178,81 @@ details p{margin:8px 0 0}
 
 @media (max-width:1100px){.toggles{grid-template-columns:1fr}.link{grid-template-columns:28px 1fr 1fr}.link input[type=url]{grid-column:2/-1}.link.head-row{display:none}}
 @media (max-width:900px){
-  .app{grid-template-columns:1fr;padding:16px}
-  .rail{position:static}
-  .device{flex-direction:row;flex-wrap:wrap;justify-content:space-between}
-  .screen{width:110px;border-width:4px}.eyes{gap:14px}.eyes i{width:18px;height:28px;border-radius:8px}.eyes.surprised i{height:28px;border-radius:10px}
-  .device .facts{flex:1;min-width:180px;width:auto}
-  nav{flex-direction:row;overflow-x:auto}
-  nav button{flex:none}
-  nav button.on{box-shadow:inset 0 -3px 0 var(--acc)}
-  .cards,.steps{grid-template-columns:1fr}
+  .app{grid-template-columns:1fr;gap:16px;padding:calc(14px + env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) calc(86px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+  .app:has(section[data-tab="sim"]:not([hidden])){grid-template-columns:1fr}
+  .rail{position:static;gap:12px}
+  .brand h1{font-size:25px}
+  .device{margin-top:0;padding:16px;flex-direction:row;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}
+  .screen{width:104px;border-width:4px}.eyes{gap:12px}.eyes i{width:17px;height:26px;border-radius:8px}.eyes.surprised i{height:26px;border-radius:10px}
+  .device .status{font-size:15px}
+  .device .facts{flex:1;min-width:168px;width:auto}
+  .device .connect{grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px}
+  .eco-quick{width:100%;margin-top:2px;gap:6px}
+  .eco-quick button{min-height:42px;font-size:13px}
+  nav{position:fixed;left:0;right:0;bottom:0;z-index:900;flex-direction:row;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;scroll-snap-type:x proximity;padding:6px max(10px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));background:rgba(10,10,12,.92);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--line)}
+  nav::-webkit-scrollbar{display:none}
+  nav button{flex:none;scroll-snap-align:center;min-height:46px;padding:0 14px;font-size:14px;white-space:nowrap;border-radius:12px}
+  nav button.on{background:rgba(255,90,31,.14);border-color:color-mix(in srgb,var(--acc) 55%,transparent);color:var(--text);box-shadow:none}
+  .rail footer{font-size:12.5px;line-height:1.4;padding:0 2px}
+  .head{margin:4px 0 14px;gap:10px}
+  .head h2{font-size:23px}
+  .cards,.steps{grid-template-columns:1fr;gap:12px}
+  .card{padding:16px;border-radius:16px}
+  input[type=text],input[type=url],input[type=date],input[type=time],select{font-size:16px;min-height:46px}
+  .switch{width:52px;height:30px}
+  .switch input{inset:-8px -6px}
+  .switch span{border-radius:15px}
+  .switch span:before{width:24px;height:24px;left:3px;top:3px}
+  .switch input:checked+span:before{transform:translateX(22px)}
+  .range .rnd-btn,.preset-btn{min-height:42px;padding:6px 12px;font-size:13px}
+  .season-bar button{min-height:42px;padding:6px 12px;font-size:13.5px}
+  .season-bar .season-clear{margin-left:0}
+  .style-preset-btns button{min-height:42px;width:42px;font-size:15px}
+  .style-preset-actions{width:100%}
+  .style-preset-actions button{flex:1;min-height:44px}
+  #simFrameWrap{margin-top:12px!important}
+  #simFrame{height:78vh;height:78dvh;min-height:520px;border-radius:14px}
+  .pip-toasts{left:12px;right:12px;bottom:calc(72px + env(safe-area-inset-bottom))}
+  .pip-toast{width:100%}
 }
-@media (max-width:520px){.fields,.flashbox{grid-template-columns:1fr}.badge{grid-template-columns:1fr;justify-items:center}.badge>div{width:100%}}
+@media (max-width:520px){
+  .app{padding:calc(12px + env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) calc(84px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+  .device{flex-direction:column;align-items:stretch;gap:10px}
+  .device .screen{align-self:center;width:112px}
+  .device .status{justify-content:center}
+  .device .facts{min-width:0;width:100%}
+  .device .connect{grid-template-columns:1fr}
+  .fields,.flashbox{grid-template-columns:1fr}
+  .badge{grid-template-columns:1fr;justify-items:center}
+  .badge>div{width:100%}
+  .link{grid-template-columns:24px minmax(0,1fr);gap:6px;padding:10px 0;border-bottom:1px solid var(--line)}
+  .link:last-child{border-bottom:0}
+  .link .n{grid-row:1 / span 3;align-self:center}
+  .link input[type=text],.link input[type=url]{grid-column:2}
+  .range{flex-wrap:wrap;row-gap:6px}
+  .range input[type=range]{flex:1 1 140px;min-width:0}
+  .range output{min-width:48px}
+  .toycode-grid{grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+  .toycode-card{padding:10px 6px;min-height:106px;font-size:12px}
+  .toycode-card canvas,.toycode-card .tc-none{width:52px;height:52px}
+  .style-preset-grid,.ach-grid,.top5-wrap{grid-template-columns:1fr}
+  .rec-grid,.stat-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .eq-bars{gap:3px;height:58px;padding:8px}
+  .hist-bars{gap:4px;padding:10px 6px 8px}
+  .mic-ctrl{align-items:stretch}
+  .mic-ctrl #micToggleBtn{width:100%}
+  .mic-ctrl > div{margin-left:0!important;width:100%;min-width:0!important}
+  .mic-ctrl input[type=range]{flex:1!important;width:auto!important}
+  .head .row,.head .row a,.head .row button{width:100%}
+  .head .row a{display:block;text-decoration:none}
+  .flashbox .row button{width:100%}
+  #simFrame{height:76vh;height:76dvh;min-height:480px}
+}
+@media (max-width:360px){
+  .toycode-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .rec-grid,.stat-row{grid-template-columns:1fr}
+  .eco-quick button{font-size:12px;padding:4px 4px}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
 /* ---- Seasonal overlay & Progress / Mic / Achievements ---- */
@@ -307,7 +380,7 @@ body.ultra-eco-mode #seasonCanvas,body.ultra-eco-mode .tile-season-cap{display:n
         </div>
       </div>
       <div id="simFrameWrap" class="sim-season-box" style="position:relative;margin-top:20px;border-radius:16px">
-        <iframe id="simFrame" title="KeyPet 3D Simulator" style="display:block;width:100%;height:84vh;min-height:760px;border:1px solid var(--line);border-radius:16px;background:#000000;"></iframe>
+        <iframe id="simFrame" title="KeyPet 3D Simulator"></iframe>
       </div>
     </section>
 
@@ -334,6 +407,12 @@ body.ultra-eco-mode #seasonCanvas,body.ultra-eco-mode .tile-season-cap{display:n
             <label class="switch"><input type="checkbox" id="eco" aria-label="Экономный режим"><span></span></label></div>
           <div class="toggle"><div>Мега-эко<small>до 12 FPS, 80 MHz, тусклый экран (до 25%), авто-сон 10 с, без свечения, бликов, анимаций, звука и BLE</small></div>
             <label class="switch"><input type="checkbox" id="ultraEco" aria-label="Мега-эко"><span></span></label></div>
+          <div class="toggle"><div>Bluetooth<small>связь с телефоном и уведомления</small></div>
+            <label class="switch"><input type="checkbox" id="bleToggle" aria-label="Bluetooth" checked><span></span></label></div>
+          <div class="toggle"><div>Wi-Fi<small>беспроводная сеть и обновления</small></div>
+            <label class="switch"><input type="checkbox" id="wifiToggle" aria-label="Wi-Fi" checked><span></span></label></div>
+          <div class="toggle"><div>Гироскоп<small>наклон глаз, реакция на тряску и шагомер</small></div>
+            <label class="switch"><input type="checkbox" id="gyroToggle" aria-label="Гироскоп" checked><span></span></label></div>
           <div><label for="power">Авто-сон, если n1x не трогать</label>
             <select id="power">
               <option value="15">через 15 секунд (макс. автономность)</option>
@@ -352,6 +431,13 @@ body.ultra-eco-mode #seasonCanvas,body.ultra-eco-mode .tile-season-cap{display:n
                 <input type="color" id="uiColorInput" value="#ff5a1f" style="width:42px;height:36px;padding:2px;background:#0d0d0f;border:1px solid var(--line);border-radius:8px;cursor:pointer;">
               </div>
             </div>
+          </div>
+          <div class="bat-est-box" id="batEstBox" aria-live="polite">
+            <div class="bat-est-top">
+              <span>Прогноз автономности (350 мА·ч)</span>
+              <b id="batEstFull">~10 ч</b>
+            </div>
+            <div class="bat-est-sub" id="batEstMeta">≈ 35 мА · остаток сейчас: ~8 ч 36 мин (86%)</div>
           </div>
         </div>
 
@@ -372,6 +458,11 @@ body.ultra-eco-mode #seasonCanvas,body.ultra-eco-mode .tile-season-cap{display:n
               <div class="board-top"><span>Температура процессора</span><b id="boardTempVal">34.4 °C</b></div>
               <div class="board-bar"><i id="boardTempBar" style="width:42%;background:#34c759"></i></div>
               <div class="board-sub" id="boardTempSub">Норма · 60 FPS</div>
+            </div>
+            <div class="board-tile">
+              <div class="board-top"><span>Автономность (оценка)</span><b id="boardEstVal">~10 ч</b></div>
+              <div class="board-bar"><i id="boardEstBar" style="width:55%;background:#34c759"></i></div>
+              <div class="board-sub" id="boardEstSub">≈ 35 мА · при 100% заряде</div>
             </div>
           </div>
           <div class="board-foot">
@@ -483,6 +574,27 @@ body.ultra-eco-mode #seasonCanvas,body.ultra-eco-mode .tile-season-cap{display:n
             </select></div>
           <p class="muted">Коды, пароли и банки брелок не сохраняет ни в каком режиме.</p>
           <p class="muted"><b style="color:var(--text)">Подключить iPhone:</b> Настройки → Bluetooth → n1x, затем подтверди код на брелоке верхней кнопкой.</p>
+          <div class="toggle" style="margin-top:4px">
+            <div>Не беспокоить по расписанию<small>тихие часы: без уведомлений, со сниженной яркостью и опциональным сном</small></div>
+            <label class="switch"><input type="checkbox" id="dndToggle" aria-label="Не беспокоить по расписанию"><span></span></label>
+          </div>
+          <div id="dndFieldsWrap" style="display:flex;flex-direction:column;gap:10px">
+            <div class="fields">
+              <div><label for="dndStartInput">Начало</label><input type="time" id="dndStartInput" value="23:00"></div>
+              <div><label for="dndEndInput">Конец</label><input type="time" id="dndEndInput" value="07:00"></div>
+            </div>
+            <div>
+              <label for="dndBrightInput">Макс. яркость в тихие часы</label>
+              <div class="range"><input type="range" id="dndBrightInput" min="10" max="50" step="5" value="20"><output id="dndBrightOut">20%</output></div>
+            </div>
+            <div class="toggles" style="grid-template-columns:1fr 1fr;gap:0 14px">
+              <div class="toggle" style="padding:8px 0"><div>Усыплять n1x<small>переводить в сон</small></div>
+                <label class="switch"><input type="checkbox" id="dndSleepToggle" aria-label="Усыплять n1x в режиме Не беспокоить" checked><span></span></label></div>
+              <div class="toggle" style="padding:8px 0"><div>Без звука<small>выключать голос</small></div>
+                <label class="switch"><input type="checkbox" id="dndMuteToggle" aria-label="Без звука в режиме Не беспокоить" checked><span></span></label></div>
+            </div>
+          </div>
+          <div class="dnd-status" id="dndStatusTxt">Режим «Не беспокоить» выключен</div>
         </div>
 
         <div class="card">
@@ -679,11 +791,19 @@ body.ultra-eco-mode #seasonCanvas,body.ultra-eco-mode .tile-season-cap{display:n
           <div class="style-preset-head">
             <h3>Пресеты стилей <b>· глаза, зрачки, интерфейс и цвета</b></h3>
             <div class="style-preset-actions">
+              <button type="button" class="main" id="presetQuickSaveBtn">Сохранить текущий</button>
               <button type="button" id="presetNewBtn">+ Создать пресет</button>
-              <button type="button" class="main" id="presetRandomBtn">🎲 Рандом</button>
+              <button type="button" id="presetRandomBtn">🎲 Рандом</button>
+              <button type="button" id="presetPushDevBtn" title="Записать пресеты в память брелка (до 12 шт.)">Записать на n1x</button>
+              <button type="button" id="presetPullDevBtn" title="Загрузить пресеты из памяти брелка">Загрузить с n1x</button>
+              <button type="button" id="presetExportBtn">Экспорт JSON</button>
+              <button type="button" id="presetImportBtn">Импорт JSON</button>
+              <input type="file" id="presetImportInput" accept="application/json,.json" hidden>
             </div>
           </div>
-          <p class="muted">Сохраняйте и переключайте готовые наборы одним кликом. Кнопка «Рандом» подбирает случайное сочетание всех параметров, сразу создаёт новый пресет и применяет его.</p>
+          <p class="muted">Сохраняйте до 12 пресетов прямо в память брелка n1x (по кабелю USB или Bluetooth) — они загружаются автоматически при подключении и сохраняются даже после выключения. Также доступны экспорт и импорт в JSON.</p>
+          <div id="presetDevInfo" style="font-size:12px;color:var(--muted);margin-bottom:4px">Память n1x: подключите брелок (USB или Bluetooth), чтобы сохранять пресеты на устройство</div>
+          <div id="presetStatusMsg" style="display:none;font-size:13px;font-weight:500;color:var(--good)"></div>
           <div class="style-preset-form" id="presetForm">
             <div>
               <label for="presetNameInput">Название пресета</label>
@@ -839,7 +959,7 @@ body.ultra-eco-mode #seasonCanvas,body.ultra-eco-mode .tile-season-cap{display:n
             <label class="switch"><input type="checkbox" id="toycodeMoodsToggle" checked><span></span></label>
           </div>
           <div class="toggle" style="padding:8px 0 10px">
-            <div><label for="toycodeBgToggle" style="margin:0;color:var(--text);font-size:15px;font-weight:500">Чёрный фон для тойкодов</label><small>Переключает фон тойкодов между белым и чистым чёрным OLED с контрастной обводкой, чтобы все лица были чётко видны</small></div>
+            <div><label for="toycodeBgToggle" style="margin:0;color:var(--text);font-size:15px;font-weight:500">Чёрный фон для тойкодов</label><small>Переключает фон тойкодов между белым и чистым чёрным OLED с тонким контуром 0.3</small></div>
             <label class="switch"><input type="checkbox" id="toycodeBgToggle"><span></span></label>
           </div>
           <div id="panelToycodeGrid" class="toycode-grid"></div>
@@ -852,9 +972,11 @@ body.ultra-eco-mode #seasonCanvas,body.ultra-eco-mode .tile-season-cap{display:n
 
         <div class="card wide">
           <h3>Резервная копия</h3>
-          <p class="muted">Сохраняет все настройки (экран, глаза, часы, уведомления, датчики), данные бейджа и ссылки Quick QR в скачиваемый JSON-файл.</p>
+          <p class="muted">Сохраняет все настройки (экран, глаза, часы, уведомления, датчики), пресеты стилей, данные бейджа и ссылки Quick QR в скачиваемый JSON-файл.</p>
           <div class="row">
             <button type="button" id="exportBackup">Экспортировать настройки (JSON)</button>
+            <button type="button" id="importBackupBtn">Импортировать (JSON)</button>
+            <input type="file" id="importBackupInput" accept="application/json,.json" hidden>
             <span class="saved" id="exportedBackup">Файл скачан</span>
           </div>
         </div>
@@ -1067,7 +1189,13 @@ function onLine(l) {
       siteSteps = Math.max(0, Math.round(s.steps));
       if (typeof drawClockPreview === 'function') drawClockPreview();
     }
-  } else if (l.startsWith('@C ')) { cfg = JSON.parse(l.slice(3)); fill(); }
+  } else if (l.startsWith('@C ')) {
+    cfg = JSON.parse(l.slice(3));
+    fill();
+    if (typeof onDeviceConfigPresetsSync === 'function') onDeviceConfigPresetsSync();
+  } else if (l.startsWith('@P ')) {
+    if (typeof handleDevicePresetLine === 'function') handleDevicePresetLine(l);
+  }
   else if (l.startsWith('@B ') && batRows) {
     if (l === '@B end') {
       const csv = 'seq,uptime_s,mv,percent,charging,usb,eco,screen_lit_percent\n' + batRows.map(r => {
@@ -1107,18 +1235,24 @@ async function openPort(p) {
   state('По кабелю', true);
   /* opening the port may reset the keychain: ask until it answers (it boots in ~4 s) */
   cfg = null;
+  if (typeof resetDevicePresetsLink === 'function') resetDevicePresetsLink(true);
   const ask = setInterval(() => { if (cfg || !port) clearInterval(ask); else send('config'); }, 1000);
 }
 async function closePort() {
   if (!port) return null;
   const p = port;
   port = null;
+  if (typeof resetDevicePresetsLink === 'function') resetDevicePresetsLink(false);
   try { if (reader) await reader.cancel(); } catch (e) {}
   await new Promise(r => setTimeout(r, 100));
   try { await p.close(); } catch (e) {}
   return p;
 }
-function state(text, on) { $('state').textContent = text; document.body.classList.toggle('linked', on); }
+function state(text, on) {
+  $('state').textContent = text;
+  document.body.classList.toggle('linked', on);
+  if (!on && typeof resetDevicePresetsLink === 'function') resetDevicePresetsLink(false);
+}
 $('usb').onclick = async () => {
   try { await openPort(await navigator.serial.requestPort({filters: [{usbVendorId: 0x303a}]})); }
   catch (e) { if (e.name !== 'NotFoundError') state('Не вышло: ' + e.message, false); }
@@ -1139,6 +1273,7 @@ $('ble').onclick = async () => {
     await tx.startNotifications();
     dev.addEventListener('gattserverdisconnected', () => { ble = null; state('Bluetooth отключился', false); });
     state('По Bluetooth', true);
+    if (typeof resetDevicePresetsLink === 'function') resetDevicePresetsLink(true);
     send('config');
   } catch (e) { if (e.name !== 'NotFoundError') state('Bluetooth: ' + e.message, false); }
 };
@@ -1189,6 +1324,15 @@ function readLocalSettings() {
     bright: Math.max(10, Math.min(100, num('keypet.bright', 80))),
     eco: localStorage.getItem('keypet.eco') === '1',
     ultraEco: localStorage.getItem('keypet.ultraEco') === '1',
+    ble: localStorage.getItem('keypet.ble') !== '0',
+    wifi: localStorage.getItem('keypet.wifi') !== '0',
+    gyro: localStorage.getItem('keypet.gyro') !== '0',
+    dndEnabled: localStorage.getItem('keypet.dndEnabled') === '1',
+    dndStart: /^\d{2}:\d{2}$/.test(localStorage.getItem('keypet.dndStart') || '') ? localStorage.getItem('keypet.dndStart') : '23:00',
+    dndEnd: /^\d{2}:\d{2}$/.test(localStorage.getItem('keypet.dndEnd') || '') ? localStorage.getItem('keypet.dndEnd') : '07:00',
+    dndBright: Math.max(10, Math.min(50, num('keypet.dndBright', 20))),
+    dndSleep: localStorage.getItem('keypet.dndSleep') !== '0',
+    dndMute: localStorage.getItem('keypet.dndMute') !== '0',
     privacy: [0, 1, 2].includes(num('keypet.privacy', 1)) ? num('keypet.privacy', 1) : 1,
     links,
     feats
@@ -1214,6 +1358,15 @@ function syncAllOsSettingsToSim(saveLocal = true) {
   const bright = Math.max(10, Math.min(100, Number($('bright').value) || 80));
   const eco = !!$('eco').checked;
   const ultraEco = !!$('ultraEco')?.checked;
+  const ble = $('bleToggle') ? !!$('bleToggle').checked : true;
+  const wifi = $('wifiToggle') ? !!$('wifiToggle').checked : true;
+  const gyro = $('gyroToggle') ? !!$('gyroToggle').checked : true;
+  const dndEnabled = !!$('dndToggle')?.checked;
+  const dndStart = /^\d{2}:\d{2}$/.test($('dndStartInput')?.value || '') ? $('dndStartInput').value : '23:00';
+  const dndEnd = /^\d{2}:\d{2}$/.test($('dndEndInput')?.value || '') ? $('dndEndInput').value : '07:00';
+  const dndBright = Math.max(10, Math.min(50, Number($('dndBrightInput')?.value) || 20));
+  const dndSleep = $('dndSleepToggle') ? !!$('dndSleepToggle').checked : true;
+  const dndMute = $('dndMuteToggle') ? !!$('dndMuteToggle').checked : true;
   const privacy = Number($('privacy').value);
   const links = collectLinksFromUi();
   const feats = collectFeatsFromUi();
@@ -1224,14 +1377,25 @@ function syncAllOsSettingsToSim(saveLocal = true) {
     localStorage.setItem('keypet.bright', String(bright));
     localStorage.setItem('keypet.eco', eco ? '1' : '0');
     localStorage.setItem('keypet.ultraEco', ultraEco ? '1' : '0');
+    localStorage.setItem('keypet.ble', ble ? '1' : '0');
+    localStorage.setItem('keypet.wifi', wifi ? '1' : '0');
+    localStorage.setItem('keypet.gyro', gyro ? '1' : '0');
+    localStorage.setItem('keypet.dndEnabled', dndEnabled ? '1' : '0');
+    localStorage.setItem('keypet.dndStart', dndStart);
+    localStorage.setItem('keypet.dndEnd', dndEnd);
+    localStorage.setItem('keypet.dndBright', String(dndBright));
+    localStorage.setItem('keypet.dndSleep', dndSleep ? '1' : '0');
+    localStorage.setItem('keypet.dndMute', dndMute ? '1' : '0');
     localStorage.setItem('keypet.privacy', String(privacy));
     localStorage.setItem('keypet.qrLinks', JSON.stringify(links));
     localStorage.setItem('keypet.feats', JSON.stringify(feats));
   }
+  if ($('dndBrightOut')) $('dndBrightOut').textContent = dndBright + '%';
   syncBrightPresetsUi(bright);
   applySiteEcoMode(eco, ultraEco);
+  if (typeof updateDndStatusUi === 'function') updateDndStatusUi();
   if (typeof renderBoardInfoCard === 'function') renderBoardInfoCard();
-  postToSim({ type: 'pip-os-settings', theme, uiColor, power, bright, eco, ultraEco, privacy, links, feats });
+  postToSim({ type: 'pip-os-settings', theme, uiColor, power, bright, eco, ultraEco, ble, wifi, gyro, dndEnabled, dndStart, dndEnd, dndBright, dndSleep, dndMute, privacy, links, feats });
 }
 function applySiteEcoMode(eco, ultraEco) {
   const isUltra = !!ultraEco;
@@ -1266,10 +1430,21 @@ function applyLocalSettingsToUi() {
   syncBrightPresetsUi(s.bright);
   $('eco').checked = !!s.eco;
   if ($('ultraEco')) $('ultraEco').checked = !!s.ultraEco;
+  if ($('bleToggle')) $('bleToggle').checked = s.ble !== false;
+  if ($('wifiToggle')) $('wifiToggle').checked = s.wifi !== false;
+  if ($('gyroToggle')) $('gyroToggle').checked = s.gyro !== false;
+  if ($('dndToggle')) $('dndToggle').checked = !!s.dndEnabled;
+  if ($('dndStartInput')) $('dndStartInput').value = s.dndStart || '23:00';
+  if ($('dndEndInput')) $('dndEndInput').value = s.dndEnd || '07:00';
+  if ($('dndBrightInput')) $('dndBrightInput').value = String(s.dndBright || 20);
+  if ($('dndBrightOut')) $('dndBrightOut').textContent = (s.dndBright || 20) + '%';
+  if ($('dndSleepToggle')) $('dndSleepToggle').checked = s.dndSleep !== false;
+  if ($('dndMuteToggle')) $('dndMuteToggle').checked = s.dndMute !== false;
   applySiteEcoMode(!!s.eco, !!s.ultraEco);
   $('privacy').value = String(s.privacy);
   s.links.forEach((l, i) => { $('ls' + i).value = l[0]; $('lh' + i).value = l[1]; $('lu' + i).value = l[2]; });
   for (const [f] of FEATS) $('f' + f).checked = !!s.feats[f];
+  if (typeof updateDndStatusUi === 'function') updateDndStatusUi();
 }
 function readBadgeLocal() {
   const f = localStorage.getItem('keypet.badgeFirst');
@@ -1340,6 +1515,20 @@ $('power').onchange = e => { syncAllOsSettingsToSim(true); send('power ' + e.tar
 $('bright').onchange = e => { syncAllOsSettingsToSim(true); send('bright ' + e.target.value); };
 $('eco').onchange = e => { syncAllOsSettingsToSim(true); send('eco ' + (e.target.checked ? 1 : 0)); };
 if ($('ultraEco')) $('ultraEco').onchange = () => { syncAllOsSettingsToSim(true); };
+if ($('bleToggle')) $('bleToggle').onchange = () => { syncAllOsSettingsToSim(true); };
+if ($('wifiToggle')) $('wifiToggle').onchange = () => { syncAllOsSettingsToSim(true); };
+if ($('gyroToggle')) $('gyroToggle').onchange = () => { syncAllOsSettingsToSim(true); };
+if ($('dndToggle')) $('dndToggle').onchange = () => { syncAllOsSettingsToSim(true); };
+if ($('dndStartInput')) $('dndStartInput').onchange = () => { syncAllOsSettingsToSim(true); };
+if ($('dndEndInput')) $('dndEndInput').onchange = () => { syncAllOsSettingsToSim(true); };
+if ($('dndBrightInput')) {
+  $('dndBrightInput').oninput = e => {
+    if ($('dndBrightOut')) $('dndBrightOut').textContent = e.target.value + '%';
+    syncAllOsSettingsToSim(true);
+  };
+}
+if ($('dndSleepToggle')) $('dndSleepToggle').onchange = () => { syncAllOsSettingsToSim(true); };
+if ($('dndMuteToggle')) $('dndMuteToggle').onchange = () => { syncAllOsSettingsToSim(true); };
 if ($('ecoQuickBar')) {
   $('ecoQuickBar').querySelectorAll('button[data-eco-mode]').forEach(btn => {
     btn.onclick = () => {
@@ -1389,8 +1578,21 @@ function buildSettingsBackup() {
         theme: [1, 3, 4, 5].includes(tv) ? tv : 1,
         uiColor: curUiColor || '#ff5a1f'
       },
+      connectivity: {
+        ble: $('bleToggle') ? !!$('bleToggle').checked : true,
+        wifi: $('wifiToggle') ? !!$('wifiToggle').checked : true,
+        gyro: $('gyroToggle') ? !!$('gyroToggle').checked : true
+      },
       notifications: {
-        privacy: Number($('privacy').value)
+        privacy: Number($('privacy').value),
+        dnd: {
+          enabled: !!$('dndToggle')?.checked,
+          start: $('dndStartInput')?.value || '23:00',
+          end: $('dndEndInput')?.value || '07:00',
+          maxBrightness: Math.max(10, Math.min(50, Number($('dndBrightInput')?.value) || 20)),
+          autoSleep: $('dndSleepToggle') ? !!$('dndSleepToggle').checked : true,
+          muteSound: $('dndMuteToggle') ? !!$('dndMuteToggle').checked : true
+        }
       },
       eyes: {
         shape: curEyeShape,
@@ -1442,28 +1644,136 @@ function buildSettingsBackup() {
         timeShiftMs: Number(curClockCfg.timeShiftMs) || 0
       },
       features: collectFeatsFromUi()
-    }
+    },
+    stylePresets: (() => { try { return Array.isArray(stylePresets) ? stylePresets : []; } catch { return []; } })(),
+    activeStylePreset: (() => { try { return activeStylePresetId || ''; } catch { return ''; } })()
   };
 }
 
-function exportSettingsBackup() {
-  const backup = buildSettingsBackup();
-  const json = JSON.stringify(backup, null, 2) + '\n';
+function downloadJsonFile(data, filename) {
+  const json = JSON.stringify(data, null, 2) + '\n';
   const blob = new Blob([json], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
-  const dateTag = new Date().toISOString().slice(0, 10);
-  const a = Object.assign(document.createElement('a'), {
-    href: url,
-    download: `n1x-backup-${dateTag}.json`
-  });
+  const a = Object.assign(document.createElement('a'), { href: url, download: filename });
   document.body.appendChild(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function exportSettingsBackup() {
+  const backup = buildSettingsBackup();
+  const dateTag = new Date().toISOString().slice(0, 10);
+  downloadJsonFile(backup, `n1x-backup-${dateTag}.json`);
   flashSaved('exportedBackup');
 }
 
+function applyImportedBackupObject(obj) {
+  if (!obj || typeof obj !== 'object') return false;
+  let appliedAny = false;
+  if (obj.badge && typeof obj.badge === 'object') {
+    if ($('first') && obj.badge.first !== undefined) $('first').value = String(obj.badge.first || '');
+    if ($('last') && obj.badge.last !== undefined) $('last').value = String(obj.badge.last || '');
+    if ($('org') && obj.badge.org !== undefined) $('org').value = String(obj.badge.org || '');
+    try {
+      localStorage.setItem('keypet.badgeFirst', clean($('first').value));
+      localStorage.setItem('keypet.badgeLast', clean($('last').value));
+      localStorage.setItem('keypet.badgeOrg', clean($('org').value));
+    } catch {}
+    appliedAny = true;
+  }
+  const prefs = obj.preferences && typeof obj.preferences === 'object' ? obj.preferences : null;
+  if (prefs) {
+    if (prefs.screenAndBattery) {
+      const sb = prefs.screenAndBattery;
+      if (sb.eco !== undefined && $('eco')) $('eco').checked = !!sb.eco;
+      if (sb.ultraEco !== undefined && $('ultraEco')) $('ultraEco').checked = !!sb.ultraEco;
+      if (sb.sleepTimeoutSec !== undefined && $('power')) $('power').value = String(sb.sleepTimeoutSec);
+      if (sb.brightness !== undefined && $('bright')) $('bright').value = String(Math.max(10, Math.min(100, Number(sb.brightness) || 80)));
+      if (sb.theme !== undefined && $('theme')) $('theme').value = String([1, 3, 4, 5].includes(Number(sb.theme)) ? Number(sb.theme) : 1);
+      if (sb.uiColor) applyUiColor(sb.uiColor, true);
+      appliedAny = true;
+    }
+    if (prefs.connectivity) {
+      if (prefs.connectivity.ble !== undefined && $('bleToggle')) $('bleToggle').checked = !!prefs.connectivity.ble;
+      if (prefs.connectivity.wifi !== undefined && $('wifiToggle')) $('wifiToggle').checked = !!prefs.connectivity.wifi;
+      if (prefs.connectivity.gyro !== undefined && $('gyroToggle')) $('gyroToggle').checked = !!prefs.connectivity.gyro;
+      appliedAny = true;
+    }
+    if (prefs.notifications) {
+      if (prefs.notifications.privacy !== undefined && $('privacy')) $('privacy').value = String(prefs.notifications.privacy);
+      if (prefs.notifications.dnd && typeof prefs.notifications.dnd === 'object') {
+        const dnd = prefs.notifications.dnd;
+        if (dnd.enabled !== undefined && $('dndToggle')) $('dndToggle').checked = !!dnd.enabled;
+        if (dnd.start && $('dndStartInput')) $('dndStartInput').value = String(dnd.start);
+        if (dnd.end && $('dndEndInput')) $('dndEndInput').value = String(dnd.end);
+        if (dnd.maxBrightness !== undefined && $('dndBrightInput')) $('dndBrightInput').value = String(Math.max(10, Math.min(50, Number(dnd.maxBrightness) || 20)));
+        if (dnd.autoSleep !== undefined && $('dndSleepToggle')) $('dndSleepToggle').checked = !!dnd.autoSleep;
+        if (dnd.muteSound !== undefined && $('dndMuteToggle')) $('dndMuteToggle').checked = !!dnd.muteSound;
+      }
+      appliedAny = true;
+    }
+    if (prefs.clock && typeof prefs.clock === 'object' && typeof applyClockCfg === 'function') {
+      applyClockCfg(prefs.clock, true);
+      appliedAny = true;
+    }
+    if (prefs.eyes && typeof prefs.eyes === 'object') {
+      const ey = prefs.eyes;
+      if (ey.highlight !== undefined && typeof applyEyeHighlight === 'function') applyEyeHighlight(ey.highlight, true);
+      if (ey.blinkIntervalSec !== undefined && typeof applyBlinkInterval === 'function') applyBlinkInterval(ey.blinkIntervalSec, true);
+      if (ey.blinkSpeed !== undefined && typeof applyBlinkSpeed === 'function') applyBlinkSpeed(ey.blinkSpeed, true);
+      if (ey.nightSquint !== undefined && typeof applyNightSquint === 'function') applyNightSquint(ey.nightSquint, true);
+      if (ey.lowBatReact !== undefined && typeof applyLowBatReact === 'function') applyLowBatReact(ey.lowBatReact, true);
+      if (ey.heterochromia !== undefined && typeof applyHeterochromia === 'function') applyHeterochromia(ey.heterochromia, true);
+      if (ey.eyeColorRight !== undefined && typeof applyEyeColorRight === 'function') applyEyeColorRight(ey.eyeColorRight, true);
+      if (ey.pupilColorRight !== undefined && typeof applyPupilColorRight === 'function') applyPupilColorRight(ey.pupilColorRight, true);
+      if (ey.eyeSize !== undefined && typeof applyEyeSize === 'function') applyEyeSize(ey.eyeSize, true);
+      if (ey.eyeGap !== undefined && typeof applyEyeGap === 'function') applyEyeGap(ey.eyeGap, true);
+      if (ey.pupilScale !== undefined && typeof applyPupilScale === 'function') applyPupilScale(ey.pupilScale, true);
+      if (ey.absGlitch !== undefined && typeof applyAbsGlitch === 'function') applyAbsGlitch(ey.absGlitch, true);
+      if (ey.absMiniCount !== undefined && typeof applyAbsMiniCount === 'function') applyAbsMiniCount(ey.absMiniCount, true);
+      if (ey.absBlinkSpeed !== undefined && typeof applyAbsBlinkSpeed === 'function') applyAbsBlinkSpeed(ey.absBlinkSpeed, true);
+      if (ey.wakeGreet !== undefined && typeof applyWakeGreet === 'function') applyWakeGreet(ey.wakeGreet, true);
+      if (ey.shakeReact !== undefined && typeof applyShakeReact === 'function') applyShakeReact(ey.shakeReact, true);
+      if (ey.toycode !== undefined && typeof applyToycode === 'function') applyToycode(ey.toycode, true);
+      if (ey.toycodeMoods !== undefined && typeof applyToycodeMoods === 'function') applyToycodeMoods(ey.toycodeMoods, true);
+      if (ey.toycodeBg !== undefined && typeof applyToycodeBg === 'function') applyToycodeBg(ey.toycodeBg, true);
+      if (typeof applyEyeStyle === 'function') {
+        applyEyeStyle(ey.shape || curEyeShape, ey.color || curEyeColor, ey.pupilColor || curPupilColor, true, ey.glow !== undefined ? ey.glow : curEyeGlow, ey.pupilStyle || curPupilStyle, ey.autoPupilStyle !== undefined ? ey.autoPupilStyle : curAutoPupilStyle, ey.emotionPupils !== undefined ? ey.emotionPupils : curEmotionPupils);
+      }
+      appliedAny = true;
+    }
+    if (typeof syncAllOsSettingsToSim === 'function') syncAllOsSettingsToSim();
+    if (typeof updateDndStatusUi === 'function') updateDndStatusUi();
+    if (typeof updateBatteryAutonomyUi === 'function') updateBatteryAutonomyUi();
+  }
+  const rawPresets = Array.isArray(obj) ? obj : (Array.isArray(obj.stylePresets) ? obj.stylePresets : (Array.isArray(obj.presets) ? obj.presets : null));
+  if (rawPresets && typeof mergeImportedStylePresets === 'function') {
+    mergeImportedStylePresets(rawPresets, obj.activeStylePreset);
+    appliedAny = true;
+  }
+  return appliedAny;
+}
+
 if ($('exportBackup')) $('exportBackup').onclick = exportSettingsBackup;
+if ($('importBackupBtn') && $('importBackupInput')) {
+  $('importBackupBtn').onclick = () => $('importBackupInput').click();
+  $('importBackupInput').onchange = async e => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      if (applyImportedBackupObject(parsed)) {
+        const el = $('exportedBackup');
+        if (el) { el.textContent = 'Импортировано'; el.classList.add('on'); setTimeout(() => { el.classList.remove('on'); el.textContent = 'Файл скачан'; }, 2200); }
+      }
+    } catch {
+      const el = $('exportedBackup');
+      if (el) { el.textContent = 'Ошибка файла'; el.classList.add('on'); setTimeout(() => { el.classList.remove('on'); el.textContent = 'Файл скачан'; }, 2500); }
+    }
+  };
+}
 
 /* ---------- Eye customization (synced with 3D simulator) ---------- */
 const EYE_PRESETS = ['#ffffff', '#6ee7d2', '#ff5a1f', '#ff5f87', '#ffd60a', '#34c759', '#bf5af2'];
@@ -1570,7 +1880,7 @@ function applyUiColor(col, broadcast = true) {
   const lum = 0.299 * r + 0.587 * g + 0.114 * b;
   document.documentElement.style.setProperty('--acc', curUiColor);
   document.documentElement.style.setProperty('--acc-fg', lum > 118 ? '#000000' : '#ffffff');
-  if ($('uiColorInput')) $('uiColorInput').value = curUiColor;
+  if ($('uiColorInput') && document.activeElement !== $('uiColorInput')) $('uiColorInput').value = curUiColor;
   if ($('panelUiSwatches')) {
     [...$('panelUiSwatches').children].forEach(btn => {
       btn.style.outline = btn.dataset.color.toLowerCase() === curUiColor.toLowerCase() ? '2px solid #fff' : 'none';
@@ -2439,12 +2749,12 @@ function applyEyeStyle(shape, color, pupilCol = curPupilColor, broadcast = true,
   if ($('pupilStyleSelect')) $('pupilStyleSelect').value = curPupilStyle;
   if ($('emotionPupilsToggle')) $('emotionPupilsToggle').checked = curEmotionPupils;
   if ($('autoPupilToggle')) $('autoPupilToggle').checked = curAutoPupilStyle;
-  $('eyeColorInput').value = /^#[0-9a-f]{6}$/i.test(color) ? color : '#ffffff';
+  if ($('eyeColorInput') && document.activeElement !== $('eyeColorInput')) $('eyeColorInput').value = /^#[0-9a-f]{6}$/i.test(color) ? color : '#ffffff';
   [...$('panelEyeSwatches').children].forEach(b => {
     b.style.outline = b.dataset.color.toLowerCase() === color.toLowerCase() ? '2px solid #fff' : 'none';
     b.style.outlineOffset = '2px';
   });
-  if ($('pupilColorInput')) $('pupilColorInput').value = curPupilColor;
+  if ($('pupilColorInput') && document.activeElement !== $('pupilColorInput')) $('pupilColorInput').value = curPupilColor;
   if ($('panelPupilSwatches')) {
     [...$('panelPupilSwatches').children].forEach(b => {
       b.style.outline = b.dataset.color.toLowerCase() === curPupilColor.toLowerCase() ? '2px solid #fff' : 'none';
@@ -2518,7 +2828,7 @@ function applyHeterochromia(on, broadcast = true) {
 function applyEyeColorRight(col, broadcast = true) {
   curEyeColorRight = /^#[0-9a-f]{6}$/i.test(col || '') ? col.toLowerCase() : '#6ee7d2';
   localStorage.setItem('keypet.eyeColorRight', curEyeColorRight);
-  if ($('eyeColorRightInput')) $('eyeColorRightInput').value = curEyeColorRight;
+  if ($('eyeColorRightInput') && document.activeElement !== $('eyeColorRightInput')) $('eyeColorRightInput').value = curEyeColorRight;
   if ($('eyeColorRightHex')) $('eyeColorRightHex').textContent = curEyeColorRight;
   startEyePreviewAnim();
   if (broadcast) postToSim({ type: 'pip-eyes', eyeColorRight: curEyeColorRight });
@@ -2526,7 +2836,7 @@ function applyEyeColorRight(col, broadcast = true) {
 function applyPupilColorRight(col, broadcast = true) {
   curPupilColorRight = /^#[0-9a-f]{6}$/i.test(col || '') ? col.toLowerCase() : '#050609';
   localStorage.setItem('keypet.pupilColorRight', curPupilColorRight);
-  if ($('pupilColorRightInput')) $('pupilColorRightInput').value = curPupilColorRight;
+  if ($('pupilColorRightInput') && document.activeElement !== $('pupilColorRightInput')) $('pupilColorRightInput').value = curPupilColorRight;
   if ($('pupilColorRightHex')) $('pupilColorRightHex').textContent = curPupilColorRight;
   startEyePreviewAnim();
   if (broadcast) postToSim({ type: 'pip-eyes', pupilColorRight: curPupilColorRight });
@@ -6655,101 +6965,54 @@ function isToycodeDarkColor(col) {
 function drawToycodeClassicDarkLayers(c, id, vec) {
   const raw = TOYCODE_EXACT_VEC[id];
   const subs = getToycodeDarkSubPaths(id, raw);
-  const rimCol = '#f4f7fc';
   c.lineJoin = 'round';
   c.lineCap = 'round';
-  const strokeFillInk = (path, fillCol, rimW = 3.4) => {
-    c.strokeStyle = rimCol;
-    c.lineWidth = rimW;
-    c.stroke(path);
-    c.fillStyle = fillCol;
+  const drawLayer = (layer) => {
+    const [col, path] = layer;
+    if (vec.seam) {
+      c.strokeStyle = col;
+      c.lineWidth = 0.72;
+      c.stroke(path);
+    }
+    c.fillStyle = col;
     c.fill(path, 'evenodd');
+    if (col === '#060608') {
+      c.strokeStyle = '#f4f7fc';
+      c.lineWidth = 0.3;
+      c.stroke(path);
+    }
   };
-  if (id === 'snow_queen') {
-    if (subs.teeth) {
-      c.fillStyle = '#f8fbff';
-      for (const p of subs.teeth) c.fill(p);
-    }
-    const [c0, p0] = vec.layers[0];
-    c.fillStyle = c0;
-    c.fill(p0, 'evenodd');
-    strokeFillInk(vec.layers[1][1], '#0a0f18', 3.4);
-  } else if (id === 'miss_scarlet') {
-    if (subs.teeth) {
-      c.fillStyle = '#f8fbff';
-      for (const p of subs.teeth) c.fill(p);
-    }
-    const [, p0] = vec.layers[0];
-    c.fillStyle = '#e01d28';
-    c.fill(p0, 'evenodd');
-    strokeFillInk(vec.layers[1][1], '#0c0b0e', 3.4);
+  const fillSubs = (list, color) => {
+    if (!list) return;
+    c.fillStyle = color;
+    for (const p of list) c.fill(p);
+  };
+  if (id === 'snow_queen' || id === 'miss_scarlet') {
+    fillSubs(subs.teeth, '#ffffff');
+    drawLayer(vec.layers[0]);
+    drawLayer(vec.layers[1]);
   } else if (id === 'playful_vampire') {
-    strokeFillInk(vec.layers[1][1], '#111018', 3.6);
-    if (subs.fangs) {
-      c.fillStyle = '#f8fbff';
-      for (const p of subs.fangs) c.fill(p);
-    }
-    const [c0, p0] = vec.layers[0];
-    c.fillStyle = c0;
-    c.fill(p0, 'evenodd');
+    drawLayer(vec.layers[1]);
+    fillSubs(subs.fangs, '#ffffff');
+    drawLayer(vec.layers[0]);
   } else if (id === 'sapphire_gaze') {
-    const [c0, p0] = vec.layers[0];
-    c.fillStyle = c0;
-    c.fill(p0, 'evenodd');
-    if (subs.mouthHole) {
-      c.fillStyle = '#12060c';
-      for (const p of subs.mouthHole) c.fill(p);
-    }
-    strokeFillInk(vec.layers[2][1], '#080c14', 3.4);
-    c.fillStyle = vec.layers[1][0];
-    c.fill(vec.layers[1][1], 'evenodd');
-    if (subs.catchlights) {
-      c.fillStyle = '#ffffff';
-      for (const p of subs.catchlights) c.fill(p);
-    }
+    drawLayer(vec.layers[0]);
+    fillSubs(subs.mouthHole, '#12060c');
+    drawLayer(vec.layers[2]);
+    drawLayer(vec.layers[1]);
+    fillSubs(subs.catchlights, '#ffffff');
   } else if (id === 'green_smirk') {
-    strokeFillInk(vec.layers[1][1], '#080e0a', 3.4);
-    c.fillStyle = '#26c412';
-    c.fill(vec.layers[0][1], 'evenodd');
-    if (subs.catchlights) {
-      c.fillStyle = '#ffffff';
-      for (const p of subs.catchlights) c.fill(p);
-    }
+    drawLayer(vec.layers[1]);
+    drawLayer(vec.layers[0]);
+    fillSubs(subs.catchlights, '#ffffff');
   } else if (id === 'rainbow_barf') {
-    for (let i = 0; i < vec.layers.length - 1; i++) {
-      const [col, path] = vec.layers[i];
-      if (vec.seam) {
-        c.strokeStyle = col;
-        c.lineWidth = 0.72;
-        c.stroke(path);
-      }
-      c.fillStyle = col;
-      c.fill(path, 'evenodd');
-    }
-    strokeFillInk(vec.layers[vec.layers.length - 1][1], '#08090e', 3.4);
-    if (subs.catchlights) {
-      c.fillStyle = '#ffffff';
-      for (const p of subs.catchlights) c.fill(p);
-    }
+    for (let i = 0; i < vec.layers.length; i++) drawLayer(vec.layers[i]);
+    fillSubs(subs.catchlights, '#ffffff');
   } else if (id === 'classic_frown') {
-    if (subs.teeth) {
-      c.fillStyle = '#f8fbff';
-      for (const p of subs.teeth) c.fill(p);
-    }
-    strokeFillInk(vec.layers[0][1], '#0a0d14', 3.4);
+    fillSubs(subs.teeth, '#ffffff');
+    drawLayer(vec.layers[0]);
   } else {
-    // super_happy, yum_smile: luminous white ink on pure OLED black!
-    for (let i = 0; i < vec.layers.length; i++) {
-      const [col, path] = vec.layers[i];
-      const useCol = col === '#060608' ? rimCol : col;
-      if (vec.seam) {
-        c.strokeStyle = useCol;
-        c.lineWidth = 0.72;
-        c.stroke(path);
-      }
-      c.fillStyle = useCol;
-      c.fill(path, 'evenodd');
-    }
+    for (let i = 0; i < vec.layers.length; i++) drawLayer(vec.layers[i]);
   }
 }
 function drawToycodeVectorFace(c, id, opts = {}) {
@@ -6865,7 +7128,7 @@ function drawToycodeVectorFace(c, id, opts = {}) {
   const effBlink = opts.thumb ? 0 : Math.max(blink, moodLid, petLid);
 
   if (isSmooth) {
-    // 100% pure Canvas2D silky-smooth gradient vector art
+    // 100% pure Canvas2D silky-smooth gradient vector art (original look on both white and black backgrounds)
     if (isDarkBg) {
       const scv = getToycodeScratchCanvas();
       if (scv && scv.getContext) {
@@ -6873,26 +7136,20 @@ function drawToycodeVectorFace(c, id, opts = {}) {
         sctx.clearRect(0, 0, scv.width, scv.height);
         sctx.save();
         sctx.translate(scv.width / 2, scv.height / 2);
-        drawToycodeSmoothFace(sctx, id, effGx, effGy, effBlink, tSec, emo, isDarkBg);
+        drawToycodeSmoothFace(sctx, id, effGx, effGy, effBlink, tSec, emo, false);
         sctx.restore();
         c.save();
-        c.shadowColor = 'rgba(255, 255, 255, 0.34)';
-        c.shadowBlur = 13;
+        c.shadowColor = 'rgba(244, 247, 252, 0.9)';
+        c.shadowBlur = 0.3;
         c.shadowOffsetX = 0;
         c.shadowOffsetY = 0;
         c.drawImage(scv, -scv.width / 2, -scv.height / 2);
-        c.shadowColor = 'rgba(255, 255, 255, 0.88)';
-        c.shadowBlur = 5;
-        c.drawImage(scv, -scv.width / 2, -scv.height / 2);
-        c.shadowBlur = 0;
-        c.shadowColor = 'transparent';
-        c.drawImage(scv, -scv.width / 2, -scv.height / 2);
         c.restore();
       } else {
-        drawToycodeSmoothFace(c, id, effGx, effGy, effBlink, tSec, emo, isDarkBg);
+        drawToycodeSmoothFace(c, id, effGx, effGy, effBlink, tSec, emo, false);
       }
     } else {
-      drawToycodeSmoothFace(c, id, effGx, effGy, effBlink, tSec, emo, isDarkBg);
+      drawToycodeSmoothFace(c, id, effGx, effGy, effBlink, tSec, emo, false);
     }
   } else {
     // Razor-sharp 1:1 exact SVG Path2D vector rendering for classic graphic ToyCodes
@@ -6984,14 +7241,14 @@ function drawToycodeVectorFace(c, id, opts = {}) {
         c.quadraticCurveTo(24.5, outerY + 5.8 - b * 1.4, outerX - 1.2, outerY + thick * 0.78);
         c.quadraticCurveTo(0, topCtrlY + thick * 1.05, innerX + 0.6, innerY + 1.4 + b * 0.6);
         c.closePath();
+        c.fillStyle = spec.fg;
+        c.fill();
         if (isDarkBg) {
           c.strokeStyle = '#f4f7fc';
-          c.lineWidth = 3.2;
+          c.lineWidth = 0.3;
           c.lineJoin = 'round';
           c.stroke();
-          c.fillStyle = '#080c14';
         }
-        c.fill();
 
         c.restore();
       }
@@ -7030,12 +7287,17 @@ function drawToycodeVectorFace(c, id, opts = {}) {
           c.translate(-ex, -lidY);
         }
         c.globalAlpha = Math.min(1, b * 3.0);
-        c.strokeStyle = isDarkBg ? '#f4f7fc' : spec.fg;
-        c.lineWidth = lw;
         c.lineCap = 'round';
         c.beginPath();
         c.moveTo(ex - spec.rx * 0.88, lidY);
         c.quadraticCurveTo(ex, midY, ex + spec.rx * 0.88, lidY);
+        if (isDarkBg) {
+          c.strokeStyle = '#f4f7fc';
+          c.lineWidth = lw + 0.6;
+          c.stroke();
+        }
+        c.strokeStyle = spec.fg;
+        c.lineWidth = lw;
         c.stroke();
         c.restore();
       }
@@ -7961,6 +8223,45 @@ function handleIncomingOsSettings(d) {
   if (typeof d.eco === 'boolean' || typeof d.ultraEco === 'boolean') {
     applySiteEcoMode(!!$('eco')?.checked, !!$('ultraEco')?.checked);
   }
+  if (typeof d.ble === 'boolean') {
+    if ($('bleToggle')) $('bleToggle').checked = d.ble;
+    localStorage.setItem('keypet.ble', d.ble ? '1' : '0');
+  }
+  if (typeof d.wifi === 'boolean') {
+    if ($('wifiToggle')) $('wifiToggle').checked = d.wifi;
+    localStorage.setItem('keypet.wifi', d.wifi ? '1' : '0');
+  }
+  if (typeof d.gyro === 'boolean') {
+    if ($('gyroToggle')) $('gyroToggle').checked = d.gyro;
+    localStorage.setItem('keypet.gyro', d.gyro ? '1' : '0');
+  }
+  if (typeof d.dndEnabled === 'boolean') {
+    if ($('dndToggle')) $('dndToggle').checked = d.dndEnabled;
+    localStorage.setItem('keypet.dndEnabled', d.dndEnabled ? '1' : '0');
+  }
+  if (typeof d.dndStart === 'string' && /^\d{2}:\d{2}$/.test(d.dndStart)) {
+    if ($('dndStartInput')) $('dndStartInput').value = d.dndStart;
+    localStorage.setItem('keypet.dndStart', d.dndStart);
+  }
+  if (typeof d.dndEnd === 'string' && /^\d{2}:\d{2}$/.test(d.dndEnd)) {
+    if ($('dndEndInput')) $('dndEndInput').value = d.dndEnd;
+    localStorage.setItem('keypet.dndEnd', d.dndEnd);
+  }
+  if (typeof d.dndBright === 'number') {
+    const db = Math.max(10, Math.min(50, Math.round(d.dndBright)));
+    if ($('dndBrightInput')) $('dndBrightInput').value = String(db);
+    if ($('dndBrightOut')) $('dndBrightOut').textContent = db + '%';
+    localStorage.setItem('keypet.dndBright', String(db));
+  }
+  if (typeof d.dndSleep === 'boolean') {
+    if ($('dndSleepToggle')) $('dndSleepToggle').checked = d.dndSleep;
+    localStorage.setItem('keypet.dndSleep', d.dndSleep ? '1' : '0');
+  }
+  if (typeof d.dndMute === 'boolean') {
+    if ($('dndMuteToggle')) $('dndMuteToggle').checked = d.dndMute;
+    localStorage.setItem('keypet.dndMute', d.dndMute ? '1' : '0');
+  }
+  if (typeof updateDndStatusUi === 'function') updateDndStatusUi();
   if (typeof d.power === 'number') {
     $('power').value = String(d.power);
     localStorage.setItem('keypet.power', String(d.power));
@@ -7997,6 +8298,9 @@ function formatUptimePanel(sec) {
 function renderBoardInfoCard() {
   const ultraEco = !!$('ultraEco')?.checked;
   const eco = !!(ultraEco || $('eco')?.checked);
+  const bleOn = ($('bleToggle') ? !!$('bleToggle').checked : true) && !ultraEco;
+  const wifiOn = ($('wifiToggle') ? !!$('wifiToggle').checked : true) && !ultraEco;
+  const gyroOn = $('gyroToggle') ? !!$('gyroToggle').checked : true;
   const rawBright = Math.max(10, Math.min(100, Math.round(Number($('bright')?.value) || 80)));
   const bright = ultraEco ? Math.min(25, rawBright) : rawBright;
   const s = simBoardStats;
@@ -8011,7 +8315,8 @@ function renderBoardInfoCard() {
   const flashMb = s && s.flashMb ? s.flashMb : 16;
   const pm = performance && performance.memory ? performance.memory : null;
   const jsHeapMb = s && s.jsHeapUsedMb != null ? s.jsHeapUsedMb : (pm ? Number((pm.usedJSHeapSize / 1048576).toFixed(1)) : null);
-  const estTemp = Number((31.2 + (bright / 100) * 4.4 + (charging ? 4.6 : 0) + (ultraEco ? -4.2 : eco ? -2.8 : 1.9) + 0.5).toFixed(1));
+  const radioDelta = (bleOn ? 0 : (ultraEco ? 0 : -0.6)) + (wifiOn ? 0 : (ultraEco ? 0 : -1.4)) + (gyroOn ? 0 : -0.3);
+  const estTemp = Number((31.2 + (bright / 100) * 4.4 + (charging ? 4.6 : 0) + (ultraEco ? -4.2 : eco ? -2.8 : 1.9) + radioDelta + 0.5).toFixed(1));
   const tempC = s && typeof s.tempC === 'number' ? s.tempC : estTemp;
   const fpsVal = s && s.fps ? (ultraEco ? Math.min(12, s.fps) : s.fps) : (ultraEco ? 12 : eco ? 20 : 60);
   const uptimeStr = s && s.uptimeStr ? s.uptimeStr : formatUptimePanel((Date.now() - panelStartAt) / 1000);
@@ -8041,9 +8346,164 @@ function renderBoardInfoCard() {
     $('boardTempBar').style.background = tempCol;
   }
   if ($('boardTempSub')) $('boardTempSub').textContent = `${tempState} · ${fpsVal} FPS · Яркость ${bright}%`;
-  if ($('boardModeFoot')) $('boardModeFoot').textContent = `Режим: ${ultraEco ? 'Мега-эко (80 MHz)' : eco ? 'Экономный (160 MHz)' : 'Обычный (240 MHz)'}`;
+  const offParts = [!bleOn ? 'BT' : null, !wifiOn ? 'Wi-Fi' : null, !gyroOn ? 'гиро' : null].filter(Boolean);
+  const offSuffix = offParts.length ? ` · выкл: ${offParts.join(', ')}` : '';
+  if ($('boardModeFoot')) $('boardModeFoot').textContent = `Режим: ${ultraEco ? 'Мега-эко (80 MHz)' : eco ? 'Экономный (160 MHz)' : 'Обычный (240 MHz)'}${offSuffix}`;
   if ($('boardUptimeFoot')) $('boardUptimeFoot').textContent = `Аптайм: ${uptimeStr}`;
+  updateBatteryAutonomyUi(batPct, charging);
 }
+function parseHHMMToMin(str, fallback = 0) {
+  const m = /^(\d{2}):(\d{2})$/.exec(String(str || ''));
+  if (!m) return fallback;
+  const h = Math.min(23, Number(m[1])), mm = Math.min(59, Number(m[2]));
+  return h * 60 + mm;
+}
+function getDndDurationHours(startStr, endStr) {
+  const s = parseHHMMToMin(startStr, 23 * 60);
+  const e = parseHHMMToMin(endStr, 7 * 60);
+  if (s === e) return 0;
+  const diffMin = s < e ? (e - s) : (1440 - s + e);
+  return diffMin / 60;
+}
+function isDndWindowActiveNow(dndEnabled, startStr, endStr) {
+  if (!dndEnabled) return false;
+  const s = parseHHMMToMin(startStr, 23 * 60);
+  const e = parseHHMMToMin(endStr, 7 * 60);
+  if (s === e) return false;
+  let p;
+  try {
+    p = typeof getClockTimeParts === 'function' ? getClockTimeParts(Date.now(), curClockCfg) : null;
+  } catch (_) {
+    p = null;
+  }
+  if (!p) {
+    const d = new Date();
+    p = { h24: d.getHours(), m: d.getMinutes() };
+  }
+  const cur = p.h24 * 60 + p.m;
+  return s < e ? (cur >= s && cur < e) : (cur >= s || cur < e);
+}
+function updateDndStatusUi() {
+  const enabled = !!$('dndToggle')?.checked;
+  const start = $('dndStartInput')?.value || '23:00';
+  const end = $('dndEndInput')?.value || '07:00';
+  const wrap = $('dndFieldsWrap');
+  if (wrap) wrap.style.opacity = enabled ? '1' : '.6';
+  const el = $('dndStatusTxt');
+  if (!el) return;
+  if (!enabled) {
+    el.classList.remove('active');
+    el.textContent = 'Режим «Не беспокоить» выключен';
+    return;
+  }
+  const active = isDndWindowActiveNow(enabled, start, end);
+  el.classList.toggle('active', active);
+  el.textContent = active
+    ? `Сейчас активен «Не беспокоить» · до ${end}`
+    : `Запланирован: ежедневно ${start}–${end}`;
+}
+function formatDurationRu(hours) {
+  if (!Number.isFinite(hours) || hours <= 0) return '—';
+  const totalMin = Math.max(1, Math.round(hours * 60));
+  if (totalMin >= 48 * 60) {
+    const d = Math.floor(totalMin / 1440);
+    const h = Math.round((totalMin % 1440) / 60);
+    return h > 0 ? `~${d} дн. ${h} ч` : `~${d} дн.`;
+  }
+  const h = Math.floor(totalMin / 60);
+  const m = totalMin % 60;
+  if (h === 0) return `~${m} мин`;
+  return m >= 5 ? `~${h} ч ${m} мин` : `~${h} ч`;
+}
+function calcBatteryAutonomyMa(opts) {
+  const CAPACITY_MAH = 350;
+  const ultraEco = !!opts.ultraEco;
+  const eco = !!(opts.eco || ultraEco);
+  const bleOn = opts.ble !== false && !ultraEco;
+  const wifiOn = opts.wifi !== false && !ultraEco;
+  const gyroOn = opts.gyro !== false;
+  const soundOn = opts.sound !== false && !ultraEco;
+  const rawBright = Math.max(10, Math.min(100, Number(opts.bright) || 80));
+  const effBright = ultraEco ? Math.min(25, rawBright) : rawBright;
+  const powerSec = Number(opts.power);
+  const dutyMap = { 15: 0.22, 30: 0.30, 60: 0.42, 120: 0.56, 300: 0.72, 0: 1.0 };
+  const awakeDuty = dutyMap[powerSec] != null ? dutyMap[powerSec] : 0.35;
+  const mcuMa = ultraEco ? 11 : eco ? 21 : 38;
+  const screenMa = 46 * (effBright / 100) * awakeDuty + 2.5 * (1 - awakeDuty);
+  const radioMa = (bleOn ? 7.5 : 0) + (wifiOn ? 18 : 0);
+  const gyroMa = gyroOn ? 2.5 : 0;
+  const soundMa = soundOn ? 1.5 : 0;
+  const dayMa = mcuMa + screenMa + radioMa + gyroMa + soundMa;
+
+  let avgMa = dayMa;
+  let dndSavedPct = 0;
+  if (opts.dndEnabled) {
+    const dndH = getDndDurationHours(opts.dndStart, opts.dndEnd);
+    const dndFrac = Math.max(0, Math.min(1, dndH / 24));
+    if (dndFrac > 0) {
+      const dndBr = Math.min(effBright, Math.max(10, Math.min(50, Number(opts.dndBright) || 20)));
+      const dndDuty = opts.dndSleep !== false ? 0.06 : awakeDuty;
+      const dndMcu = opts.dndSleep !== false ? 9.5 : Math.min(mcuMa, 18);
+      const dndScreen = 46 * (dndBr / 100) * dndDuty + 1.6 * (1 - dndDuty);
+      const dndSound = opts.dndMute !== false ? 0 : soundMa;
+      const nightMa = dndMcu + dndScreen + radioMa * (opts.dndSleep !== false ? 0.55 : 1) + gyroMa * (opts.dndSleep !== false ? 0.4 : 1) + dndSound;
+      avgMa = dayMa * (1 - dndFrac) + nightMa * dndFrac;
+      dndSavedPct = Math.max(0, Math.round((1 - avgMa / dayMa) * 100));
+    }
+  }
+  const fullHours = CAPACITY_MAH / avgMa;
+  return { avgMa, fullHours, dndSavedPct, effBright, bleOn, wifiOn, gyroOn, eco, ultraEco };
+}
+function updateBatteryAutonomyUi(batPct, charging) {
+  const res = calcBatteryAutonomyMa({
+    eco: !!$('eco')?.checked,
+    ultraEco: !!$('ultraEco')?.checked,
+    ble: $('bleToggle') ? !!$('bleToggle').checked : true,
+    wifi: $('wifiToggle') ? !!$('wifiToggle').checked : true,
+    gyro: $('gyroToggle') ? !!$('gyroToggle').checked : true,
+    sound: $('f3') ? !!$('f3').checked : true,
+    bright: Number($('bright')?.value) || 80,
+    power: Number($('power')?.value),
+    dndEnabled: !!$('dndToggle')?.checked,
+    dndStart: $('dndStartInput')?.value || '23:00',
+    dndEnd: $('dndEndInput')?.value || '07:00',
+    dndBright: Number($('dndBrightInput')?.value) || 20,
+    dndSleep: $('dndSleepToggle') ? !!$('dndSleepToggle').checked : true,
+    dndMute: $('dndMuteToggle') ? !!$('dndMuteToggle').checked : true
+  });
+  const pct = Math.max(0, Math.min(100, Number(batPct != null ? batPct : siteBat.level) || 86));
+  const fullStr = formatDurationRu(res.fullHours);
+  const remStr = formatDurationRu(res.fullHours * (pct / 100));
+  const maStr = Math.round(res.avgMa);
+  const accentCol = res.fullHours >= 18 ? 'var(--good)' : res.fullHours >= 8 ? '#ffd60a' : '#ff9f0a';
+  if ($('batEstFull')) {
+    $('batEstFull').textContent = fullStr;
+    $('batEstFull').style.color = accentCol;
+  }
+  if ($('batEstMeta')) {
+    const dndNote = res.dndSavedPct > 0 ? ` · тихие часы +${res.dndSavedPct}%` : '';
+    const chLabel = siteBat.fromDevice ? 'на зарядке' : 'питание ПК';
+    $('batEstMeta').textContent = charging
+      ? `≈ ${maStr} мА · ${chLabel} · от 100%: ${fullStr}${dndNote}`
+      : `≈ ${maStr} мА · с текущих ${pct}%: ${remStr}${dndNote}`;
+  }
+  if ($('boardEstVal')) $('boardEstVal').textContent = fullStr;
+  if ($('boardEstBar')) {
+    $('boardEstBar').style.width = `${Math.max(8, Math.min(100, Math.round((res.fullHours / 32) * 100)))}%`;
+    $('boardEstBar').style.background = accentCol;
+  }
+  if ($('boardEstSub')) {
+    const parts = [`≈ ${maStr} мА`];
+    if (res.bleOn) parts.push('BT');
+    if (res.wifiOn) parts.push('Wi-Fi');
+    if (res.gyroOn) parts.push('гиро');
+    const chSub = siteBat.fromDevice ? 'зарядка' : 'питание ПК';
+    $('boardEstSub').textContent = `${parts.join(' · ')} · ${charging ? chSub : `остаток ${remStr}`}`;
+  }
+}
+setInterval(() => {
+  if (typeof updateDndStatusUi === 'function') updateDndStatusUi();
+}, 30000);
 if (navigator.getBattery) {
   navigator.getBattery().then(b => {
     const syncB = () => {
@@ -8397,7 +8857,7 @@ function applyClockCfg(next, broadcast = true) {
   }
   if ($('clockStyleSelect')) $('clockStyleSelect').value = curClockCfg.style;
   if ($('clock24hSelect')) $('clock24hSelect').value = curClockCfg.h24 ? '1' : '0';
-  if ($('clockColorInput')) $('clockColorInput').value = curClockCfg.color;
+  if ($('clockColorInput') && document.activeElement !== $('clockColorInput')) $('clockColorInput').value = curClockCfg.color;
   if ($('clockColorSwatches')) {
     [...$('clockColorSwatches').children].forEach(b => {
       b.style.outline = b.dataset.color.toLowerCase() === curClockCfg.color.toLowerCase() ? '2px solid #fff' : 'none';
@@ -8524,7 +8984,14 @@ function normalizeStylePreset(p, idx = 0) {
     moodIntervalSec: clampInt(p.moodIntervalSec, 1, 30, 5),
     moodRandom: !!p.moodRandom,
     lookIntervalSec: clampInt(p.lookIntervalSec, 1, 30, 2),
-    lookRandom: !!p.lookRandom
+    lookRandom: !!p.lookRandom,
+    toycode: normalizeToycode(p.toycode || 'none'),
+    toycodeMoods: p.toycodeMoods !== undefined ? !!p.toycodeMoods : true,
+    toycodeBg: p.toycodeBg === 'black' ? 'black' : 'white',
+    clockColor: validHex6(p.clockColor, '#ffffff'),
+    absGlitch: p.absGlitch !== undefined ? !!p.absGlitch : true,
+    absMiniCount: clampAbsMiniCount(p.absMiniCount !== undefined ? p.absMiniCount : 18),
+    absBlinkSpeed: clampAbsBlinkSpeed(p.absBlinkSpeed !== undefined ? p.absBlinkSpeed : 1.0)
   };
 }
 function loadStylePresets() {
@@ -8556,7 +9023,10 @@ function applyStylePreset(p, broadcast = true) {
   const norm = normalizeStylePreset(p);
   if (!norm) return;
   activeStylePresetId = norm.id;
-  applyToycode('none', false);
+  const tcId = normalizeToycode(norm.toycode || 'none');
+  applyToycode(tcId, false);
+  if (typeof applyToycodeMoods === 'function') applyToycodeMoods(norm.toycodeMoods !== false, false);
+  if (typeof applyToycodeBg === 'function') applyToycodeBg(norm.toycodeBg === 'black' ? 'black' : 'white', false);
   applyEyeHighlight(norm.eyeHighlight, false);
   applyBlinkInterval(norm.blinkIntervalSec, false);
   applyBlinkSpeed(norm.blinkSpeed, false);
@@ -8566,6 +9036,9 @@ function applyStylePreset(p, broadcast = true) {
   applyEyeSize(norm.eyeSize, false);
   applyEyeGap(norm.eyeGap, false);
   applyPupilScale(norm.pupilScale, false);
+  if (typeof applyAbsGlitch === 'function') applyAbsGlitch(norm.absGlitch !== false, false);
+  if (typeof applyAbsMiniCount === 'function') applyAbsMiniCount(norm.absMiniCount, false);
+  if (typeof applyAbsBlinkSpeed === 'function') applyAbsBlinkSpeed(norm.absBlinkSpeed, false);
   applyEyeStyle(norm.eyeShape, norm.eyeColor, norm.pupilColor, false, norm.eyeGlow, norm.pupilStyle, norm.autoPupilStyle, norm.emotionPupils);
   applyPupilRandom(norm.pupilRandom, false);
   applyPupilInterval(norm.pupilIntervalSec, false);
@@ -8577,11 +9050,12 @@ function applyStylePreset(p, broadcast = true) {
   try { localStorage.setItem('keypet.theme', String(norm.theme)); } catch {}
   send('theme ' + norm.theme);
   applyUiColor(norm.uiColor, false);
+  if (typeof applyClockCfg === 'function' && norm.clockColor) applyClockCfg({ color: norm.clockColor }, false);
   saveStylePresets(broadcast);
   renderStylePresets();
   if (broadcast) {
-    postToSim({ type: 'pip-toycode', toycode: 'none' });
-    postToSim({ type: 'pip-eyes', shape: norm.eyeShape, color: norm.eyeColor, pupilColor: norm.pupilColor, pupilStyle: norm.pupilStyle, autoPupilStyle: norm.autoPupilStyle, emotionPupils: norm.emotionPupils, glow: norm.eyeGlow, highlight: norm.eyeHighlight, eyeHighlight: norm.eyeHighlight, blinkIntervalSec: norm.blinkIntervalSec, blinkSpeed: norm.blinkSpeed, heterochromia: norm.heterochromia, eyeColorRight: norm.eyeColorRight, pupilColorRight: norm.pupilColorRight, eyeSize: norm.eyeSize, eyeGap: norm.eyeGap, pupilScale: norm.pupilScale, clearToycode: true });
+    postToSim({ type: 'pip-toycode', toycode: tcId, toycodeMoods: norm.toycodeMoods !== false, toycodeBg: norm.toycodeBg === 'black' ? 'black' : 'white' });
+    postToSim({ type: 'pip-eyes', shape: norm.eyeShape, color: norm.eyeColor, pupilColor: norm.pupilColor, pupilStyle: norm.pupilStyle, autoPupilStyle: norm.autoPupilStyle, emotionPupils: norm.emotionPupils, glow: norm.eyeGlow, highlight: norm.eyeHighlight, eyeHighlight: norm.eyeHighlight, blinkIntervalSec: norm.blinkIntervalSec, blinkSpeed: norm.blinkSpeed, heterochromia: norm.heterochromia, eyeColorRight: norm.eyeColorRight, pupilColorRight: norm.pupilColorRight, eyeSize: norm.eyeSize, eyeGap: norm.eyeGap, pupilScale: norm.pupilScale, absGlitch: norm.absGlitch !== false, absMiniCount: norm.absMiniCount, absBlinkSpeed: norm.absBlinkSpeed, toycode: tcId, clearToycode: tcId === 'none' });
     postToSim({ type: 'pip-pupil-random', random: norm.pupilRandom });
     postToSim({ type: 'pip-pupil-interval', seconds: norm.pupilIntervalSec });
     postToSim({ type: 'pip-mood-random', random: norm.moodRandom });
@@ -8589,7 +9063,378 @@ function applyStylePreset(p, broadcast = true) {
     postToSim({ type: 'pip-look-random', random: norm.lookRandom });
     postToSim({ type: 'pip-look-interval', seconds: norm.lookIntervalSec });
     postToSim({ type: 'pip-os-settings', theme: norm.theme, uiColor: norm.uiColor });
+    if (typeof curClockCfg !== 'undefined') postToSim({ type: 'pip-clock', ...curClockCfg });
+    if (isDeviceLinked() && typeof syncActivePresetToDevice === 'function') {
+      const slot = stylePresets.findIndex(x => x.id === norm.id);
+      if (slot >= 0 && slot < N1X_MAX_PRESETS) syncActivePresetToDevice(slot);
+    }
   }
+}
+
+/* ---------- On-device NVS presets (ESP32-S3, max 12 slots over USB / BLE) ---------- */
+const N1X_MAX_PRESETS = 12;
+const DEV_SHAPES = ['default', 'abstract', 'retro'];
+const DEV_PUPILS = ['default', 'slit', 'star', 'heart', 'spark'];
+const DEV_HIGHLIGHTS = ['none', 'classic', 'anime', 'star'];
+let devPresetBuf = [];
+let devPresetsRequested = false;
+let devPresetManualPull = false;
+let devPresetPushBusy = false;
+let devPresetSyncTimer = null;
+let devPresetCount = null;
+let devPresetAcks = 0;
+
+function isDeviceLinked() {
+  return !!((port && port.writable) || ble);
+}
+function updatePresetDevInfo(text, tone) {
+  const el = $('presetDevInfo');
+  if (!el) return;
+  el.textContent = text;
+  el.style.color = tone === 'good' ? 'var(--good)' : (tone === 'err' ? '#ff6961' : 'var(--muted)');
+}
+function resetDevicePresetsLink(connected) {
+  devPresetBuf = [];
+  devPresetsRequested = false;
+  devPresetManualPull = false;
+  if (!connected) {
+    devPresetCount = null;
+    updatePresetDevInfo('Память n1x: подключите брелок (USB или Bluetooth), чтобы сохранять пресеты на устройство');
+  } else {
+    updatePresetDevInfo('Память n1x: подключение… читаю сохранённые пресеты');
+  }
+}
+function sanitizeDevField(str, maxBytes) {
+  const clean = String(str || '').replace(/[\|\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const te = new TextEncoder();
+  let out = '';
+  let used = 0;
+  for (const ch of clean) {
+    const b = te.encode(ch).length;
+    if (used + b > maxBytes) break;
+    out += ch;
+    used += b;
+  }
+  return out;
+}
+function hex6NoHash(v, fb) {
+  return validHex6(v, fb).slice(1).toLowerCase();
+}
+function encodeDevicePresetCmd(slot, p) {
+  const n = normalizeStylePreset(p, slot);
+  if (!n) return null;
+  const shapeIdx = Math.max(0, DEV_SHAPES.indexOf(n.eyeShape));
+  const pupilIdx = Math.max(0, DEV_PUPILS.indexOf(n.pupilStyle));
+  const hlIdx = Math.max(0, DEV_HIGHLIGHTS.indexOf(n.eyeHighlight));
+  const themeVal = [1, 3, 4, 5].includes(Number(n.theme)) ? Number(n.theme) : 1;
+  let flags = 0;
+  if (n.emotionPupils) flags |= 1;
+  if (n.autoPupilStyle) flags |= 2;
+  if (n.eyeGlow) flags |= 4;
+  if (n.heterochromia) flags |= 8;
+  if (n.pupilRandom) flags |= 16;
+  if (n.moodRandom) flags |= 32;
+  if (n.lookRandom) flags |= 64;
+  if (n.toycodeMoods !== false) flags |= 128;
+  if (n.toycodeBg === 'black') flags |= 256;
+  if (n.absGlitch !== false) flags |= 512;
+  const bInt2 = Math.max(2, Math.min(30, Math.round(clampBlinkInterval(n.blinkIntervalSec) * 2)));
+  const bSpd10 = Math.max(5, Math.min(20, Math.round(clampBlinkSpeed(n.blinkSpeed) * 10)));
+  const eSize = Math.max(70, Math.min(130, Math.round(clampEyeSize(n.eyeSize) * 100)));
+  const eGap = Math.max(70, Math.min(135, Math.round(clampEyeGap(n.eyeGap) * 100)));
+  const pScale = Math.max(55, Math.min(150, Math.round(clampPupilScale(n.pupilScale) * 100)));
+  const pInt = Math.max(1, Math.min(30, Math.round(n.pupilIntervalSec || 5)));
+  const mInt = Math.max(1, Math.min(30, Math.round(n.moodIntervalSec || 5)));
+  const lInt = Math.max(1, Math.min(30, Math.round(n.lookIntervalSec || 2)));
+  const absMini = Math.max(0, Math.min(28, Math.round(clampAbsMiniCount(n.absMiniCount))));
+  const absSpd10 = Math.max(3, Math.min(30, Math.round(clampAbsBlinkSpeed(n.absBlinkSpeed) * 10)));
+  const toy = sanitizeDevField(normalizeToycode(n.toycode || 'none'), 23) || 'none';
+  const id = sanitizeDevField(String(n.id || `p${slot}`).replace(/\s+/g, '_'), 27) || `p${slot}`;
+  const name = sanitizeDevField(n.name || `Пресет ${slot + 1}`, 47) || `Пресет ${slot + 1}`;
+  return [
+    'pset', slot, shapeIdx, hex6NoHash(n.eyeColor, '#ffffff'),
+    pupilIdx, hex6NoHash(n.pupilColor, '#050609'),
+    themeVal, hex6NoHash(n.uiColor, '#ff5a1f'),
+    hex6NoHash(n.clockColor, '#ffffff'), flags.toString(16),
+    hlIdx, bInt2, bSpd10, eSize, eGap, pScale,
+    hex6NoHash(n.eyeColorRight, '#6ee7d2'),
+    hex6NoHash(n.pupilColorRight, '#050609'),
+    pInt, mInt, lInt, absMini, absSpd10,
+    `${toy}|${id}|${name}`
+  ].join(' ');
+}
+function decodeDevicePresetLine(line) {
+  const body = line.slice(3);
+  const b1 = body.indexOf('|');
+  if (b1 < 0) return null;
+  const b2 = body.indexOf('|', b1 + 1);
+  if (b2 < 0) return null;
+  const head = body.slice(0, b1).trim().split(/\s+/);
+  if (head.length < 23) return null;
+  const slot = parseInt(head[0], 10);
+  if (!Number.isFinite(slot) || slot < 0 || slot >= N1X_MAX_PRESETS) return null;
+  const id = body.slice(b1 + 1, b2).trim() || `dev_${slot}`;
+  const name = body.slice(b2 + 1).trim() || `Пресет ${slot + 1}`;
+  const flags = parseInt(head[8], 16) || 0;
+  const hex = s => (/^[0-9a-f]{6}$/i.test(s || '') ? '#' + s.toLowerCase() : null);
+  const preset = normalizeStylePreset({
+    id,
+    name,
+    eyeShape: DEV_SHAPES[parseInt(head[1], 10)] || 'default',
+    eyeColor: hex(head[2]) || '#ffffff',
+    pupilStyle: DEV_PUPILS[parseInt(head[3], 10)] || 'default',
+    pupilColor: hex(head[4]) || '#050609',
+    theme: [1, 3, 4, 5].includes(parseInt(head[5], 10)) ? parseInt(head[5], 10) : 1,
+    uiColor: hex(head[6]) || '#ff5a1f',
+    clockColor: hex(head[7]) || '#ffffff',
+    emotionPupils: (flags & 1) !== 0,
+    autoPupilStyle: (flags & 2) !== 0,
+    eyeGlow: (flags & 4) !== 0,
+    heterochromia: (flags & 8) !== 0,
+    pupilRandom: (flags & 16) !== 0,
+    moodRandom: (flags & 32) !== 0,
+    lookRandom: (flags & 64) !== 0,
+    toycodeMoods: (flags & 128) !== 0,
+    toycodeBg: (flags & 256) !== 0 ? 'black' : 'white',
+    absGlitch: (flags & 512) !== 0,
+    eyeHighlight: DEV_HIGHLIGHTS[parseInt(head[9], 10)] || 'none',
+    blinkIntervalSec: (parseInt(head[10], 10) || 8) / 2,
+    blinkSpeed: (parseInt(head[11], 10) || 10) / 10,
+    eyeSize: (parseInt(head[12], 10) || 100) / 100,
+    eyeGap: (parseInt(head[13], 10) || 100) / 100,
+    pupilScale: (parseInt(head[14], 10) || 100) / 100,
+    eyeColorRight: hex(head[15]) || '#6ee7d2',
+    pupilColorRight: hex(head[16]) || '#050609',
+    pupilIntervalSec: parseInt(head[17], 10) || 5,
+    moodIntervalSec: parseInt(head[18], 10) || 5,
+    lookIntervalSec: parseInt(head[19], 10) || 2,
+    absMiniCount: parseInt(head[20], 10),
+    absBlinkSpeed: (parseInt(head[21], 10) || 10) / 10,
+    toycode: normalizeToycode(head[22] || 'none')
+  }, slot);
+  return preset ? { slot, preset } : null;
+}
+function onDeviceConfigPresetsSync() {
+  if (!isDeviceLinked() || devPresetsRequested) return;
+  devPresetsRequested = true;
+  devPresetBuf = [];
+  devPresetManualPull = false;
+  send('presets');
+}
+function handleDevicePresetLine(l) {
+  const rest = l.slice(3).trim();
+  if (rest.startsWith('end')) {
+    const activeSlot = parseInt(rest.split(/\s+/)[1], 10);
+    const items = devPresetBuf.slice().sort((a, b) => a.slot - b.slot);
+    devPresetBuf = [];
+    const wasManual = devPresetManualPull;
+    devPresetManualPull = false;
+    devPresetCount = items.length;
+    if (items.length > 0) {
+      stylePresets = items.map(x => x.preset);
+      const actItem = items.find(x => x.slot === activeSlot);
+      if (actItem) activeStylePresetId = actItem.preset.id;
+      else if (!stylePresets.some(p => p.id === activeStylePresetId)) activeStylePresetId = '';
+      saveStylePresets(true);
+      renderStylePresets();
+      updatePresetDevInfo(`На брелке n1x: ${items.length}/${N1X_MAX_PRESETS} пресетов (синхронизировано)`, 'good');
+      if (wasManual) showPresetStatus(`Загружено с n1x: ${items.length}`);
+    } else {
+      updatePresetDevInfo(`На брелке n1x: 0/${N1X_MAX_PRESETS} — нажмите «Записать на n1x», чтобы сохранить список`);
+      if (wasManual) showPresetStatus('На брелке пока нет сохранённых пресетов (0/12)');
+    }
+    return;
+  }
+  if (rest.startsWith('ok ')) {
+    devPresetAcks++;
+    return;
+  }
+  if (rest.startsWith('del ') || rest === 'clr' || rest.startsWith('act ')) return;
+  const decoded = decodeDevicePresetLine(l);
+  if (decoded) devPresetBuf.push(decoded);
+}
+async function pullPresetsFromDevice() {
+  if (!isDeviceLinked()) {
+    showPresetStatus('Сначала подключи брелок (USB или Bluetooth)', true);
+    return;
+  }
+  devPresetBuf = [];
+  devPresetManualPull = true;
+  devPresetsRequested = true;
+  updatePresetDevInfo('Память n1x: загрузка…');
+  await send('presets');
+}
+async function pushAllPresetsToDevice(silent = false) {
+  if (!isDeviceLinked()) {
+    if (!silent) showPresetStatus('Сначала подключи брелок (USB или Bluetooth)', true);
+    return false;
+  }
+  if (devPresetPushBusy) return false;
+  devPresetPushBusy = true;
+  const list = stylePresets.slice(0, N1X_MAX_PRESETS);
+  const startAcks = devPresetAcks;
+  if (!silent) updatePresetDevInfo(`Память n1x: запись 0/${list.length}…`);
+  try {
+    await send('pclr');
+    await new Promise(r => setTimeout(r, 60));
+    let activeSlot = -1;
+    for (let i = 0; i < list.length; i++) {
+      const cmd = encodeDevicePresetCmd(i, list[i]);
+      if (!cmd) continue;
+      if (list[i].id === activeStylePresetId) activeSlot = i;
+      await send(cmd);
+      if (!silent) updatePresetDevInfo(`Память n1x: запись ${i + 1}/${list.length}…`);
+      await new Promise(r => setTimeout(r, 45));
+    }
+    if (activeSlot >= 0) {
+      await send(`pact ${activeSlot}`);
+      await new Promise(r => setTimeout(r, 40));
+    }
+    devPresetCount = list.length;
+    const truncated = stylePresets.length > N1X_MAX_PRESETS;
+    const acked = devPresetAcks - startAcks;
+    if (list.length > 0 && acked === 0) {
+      updatePresetDevInfo('Память n1x: брелок не подтвердил запись (нужна обновлённая прошивка)', 'err');
+      if (!silent) showPresetStatus('Брелок не ответил на запись пресетов — перепрошейте обновлённую прошивку', true);
+    } else {
+      updatePresetDevInfo(`На брелке n1x: ${list.length}/${N1X_MAX_PRESETS} пресетов (сохранено в память)`, 'good');
+      if (!silent) showPresetStatus(truncated ? `Записано первых ${N1X_MAX_PRESETS} пресетов на n1x (лимит памяти)` : `Записано на n1x: ${list.length}/${N1X_MAX_PRESETS}`);
+    }
+    return true;
+  } catch (e) {
+    if (!silent) showPresetStatus('Ошибка записи на n1x', true);
+    return false;
+  } finally {
+    devPresetPushBusy = false;
+  }
+}
+function scheduleDevicePresetsSync() {
+  if (!isDeviceLinked()) return;
+  clearTimeout(devPresetSyncTimer);
+  devPresetSyncTimer = setTimeout(() => { pushAllPresetsToDevice(true); }, 250);
+}
+function syncSinglePresetToDevice(slot, preset) {
+  if (!isDeviceLinked() || slot < 0 || slot >= N1X_MAX_PRESETS) return;
+  const cmd = encodeDevicePresetCmd(slot, preset);
+  if (cmd) send(cmd);
+}
+function syncActivePresetToDevice(slot) {
+  if (!isDeviceLinked() || slot < 0 || slot >= N1X_MAX_PRESETS) return;
+  send(`pact ${slot}`);
+}
+
+let _presetStatusTimer = null;
+function showPresetStatus(text, isErr = false) {
+  const el = $('presetStatusMsg');
+  if (!el) return;
+  el.textContent = text;
+  el.style.color = isErr ? '#ff6961' : 'var(--good)';
+  el.style.display = '';
+  clearTimeout(_presetStatusTimer);
+  _presetStatusTimer = setTimeout(() => { el.style.display = 'none'; }, 3600);
+}
+
+function nextSavedPresetName() {
+  const tcId = typeof curToycode !== 'undefined' ? normalizeToycode(curToycode) : 'none';
+  if (tcId !== 'none' && Array.isArray(TOYCODES)) {
+    const label = presetLabelById(TOYCODES, tcId, 'Тойкод');
+    const exists = stylePresets.filter(p => String(p.name || '').startsWith(label)).length;
+    return exists ? `${label} #${exists + 1}` : label;
+  }
+  let maxN = 0;
+  for (const p of stylePresets) {
+    const m = /^Мой стиль #(\d+)$/i.exec(p.name || '');
+    if (m) maxN = Math.max(maxN, Number(m[1]) || 0);
+  }
+  return `Мой стиль #${maxN + 1}`;
+}
+
+function captureCurrentStylePreset(nameOverride = '', idOverride = '') {
+  const tv = Number($('theme')?.value);
+  return normalizeStylePreset({
+    id: idOverride || `p_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    name: nameOverride || nextSavedPresetName(),
+    eyeShape: curEyeShape,
+    eyeColor: validHex6(curEyeColor, '#ffffff'),
+    pupilStyle: curPupilStyle,
+    pupilColor: validHex6(curPupilColor, '#050609'),
+    theme: [1, 3, 4, 5].includes(tv) ? tv : 1,
+    uiColor: validHex6(curUiColor, '#ff5a1f'),
+    emotionPupils: !!curEmotionPupils,
+    autoPupilStyle: !!curAutoPupilStyle,
+    pupilIntervalSec: curPupilIntervalSec,
+    pupilRandom: !!curPupilRandom,
+    eyeGlow: !!curEyeGlow,
+    eyeHighlight: curEyeHighlight,
+    blinkIntervalSec: curBlinkIntervalSec,
+    blinkSpeed: curBlinkSpeed,
+    heterochromia: !!curHeterochromia,
+    eyeColorRight: validHex6(curEyeColorRight, '#6ee7d2'),
+    pupilColorRight: validHex6(curPupilColorRight, '#050609'),
+    eyeSize: curEyeSize,
+    eyeGap: curEyeGap,
+    pupilScale: curPupilScale,
+    moodIntervalSec: curMoodIntervalSec,
+    moodRandom: !!curMoodRandom,
+    lookIntervalSec: curLookIntervalSec,
+    lookRandom: !!curLookRandom,
+    toycode: typeof curToycode !== 'undefined' ? curToycode : 'none',
+    toycodeMoods: typeof curToycodeMoods !== 'undefined' ? !!curToycodeMoods : true,
+    toycodeBg: typeof curToycodeBg !== 'undefined' ? curToycodeBg : 'white',
+    clockColor: (typeof curClockCfg !== 'undefined' && curClockCfg && curClockCfg.color) ? curClockCfg.color : '#ffffff',
+    absGlitch: typeof curAbsGlitch !== 'undefined' ? !!curAbsGlitch : true,
+    absMiniCount: typeof curAbsMiniCount !== 'undefined' ? curAbsMiniCount : 18,
+    absBlinkSpeed: typeof curAbsBlinkSpeed !== 'undefined' ? curAbsBlinkSpeed : 1.0
+  });
+}
+
+function saveCurrentAsNewPreset() {
+  const np = captureCurrentStylePreset();
+  if (!np) return;
+  stylePresets.unshift(np);
+  activeStylePresetId = np.id;
+  saveStylePresets(true);
+  renderStylePresets();
+  scheduleDevicePresetsSync();
+  showPresetStatus(isDeviceLinked() ? `Сохранено и отправлено на n1x: «${np.name}»` : `Сохранено: «${np.name}»`);
+}
+
+function exportStylePresetsJson() {
+  const dateTag = new Date().toISOString().slice(0, 10);
+  downloadJsonFile({
+    app: 'n1x-keypet-presets',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    activeStylePreset: activeStylePresetId || '',
+    stylePresets
+  }, `n1x-presets-${dateTag}.json`);
+  showPresetStatus(`Экспортировано пресетов: ${stylePresets.length}`);
+}
+
+function mergeImportedStylePresets(rawArr, nextActiveId) {
+  const imported = rawArr.map((p, i) => normalizeStylePreset(p, i)).filter(Boolean);
+  if (!imported.length) {
+    showPresetStatus('В файле не найдено пресетов', true);
+    return 0;
+  }
+  const byId = new Map(stylePresets.map((p, idx) => [p.id, idx]));
+  imported.forEach(p => {
+    if (byId.has(p.id)) {
+      stylePresets[byId.get(p.id)] = p;
+    } else {
+      stylePresets.unshift(p);
+      byId.clear();
+      stylePresets.forEach((x, idx) => byId.set(x.id, idx));
+    }
+  });
+  if (nextActiveId && stylePresets.some(p => p.id === nextActiveId)) {
+    activeStylePresetId = String(nextActiveId);
+  }
+  saveStylePresets(true);
+  renderStylePresets();
+  scheduleDevicePresetsSync();
+  showPresetStatus(isDeviceLinked() ? `Импортировано и отправлено на n1x: ${imported.length}` : `Импортировано пресетов: ${imported.length}`);
+  return imported.length;
 }
 function nextRandomPresetName() {
   let maxN = 0;
@@ -8637,8 +9482,10 @@ function createRandomStylePreset() {
   stylePresets.unshift(np);
   closePresetForm(false);
   applyStylePreset(np, true);
+  scheduleDevicePresetsSync();
 }
 let presetDraftBackup = null;
+let presetDraftExtra = null;
 let presetDraftFlags = { pupilRandom: false, moodRandom: false, lookRandom: false };
 function syncPresetExtraUi() {
   if ($('presetPupilInterval')) {
@@ -8759,7 +9606,14 @@ function readPresetFormDraft() {
     moodIntervalSec: Number($('presetMoodInterval')?.value),
     moodRandom: presetDraftFlags.moodRandom,
     lookIntervalSec: Number($('presetLookInterval')?.value),
-    lookRandom: presetDraftFlags.lookRandom
+    lookRandom: presetDraftFlags.lookRandom,
+    toycode: typeof presetDraftExtra !== 'undefined' && presetDraftExtra ? presetDraftExtra.toycode : (typeof curToycode !== 'undefined' ? curToycode : 'none'),
+    toycodeMoods: typeof presetDraftExtra !== 'undefined' && presetDraftExtra ? presetDraftExtra.toycodeMoods : (typeof curToycodeMoods !== 'undefined' ? !!curToycodeMoods : true),
+    toycodeBg: typeof presetDraftExtra !== 'undefined' && presetDraftExtra ? presetDraftExtra.toycodeBg : (typeof curToycodeBg !== 'undefined' ? curToycodeBg : 'white'),
+    clockColor: typeof presetDraftExtra !== 'undefined' && presetDraftExtra ? presetDraftExtra.clockColor : ((typeof curClockCfg !== 'undefined' && curClockCfg && curClockCfg.color) ? curClockCfg.color : '#ffffff'),
+    absGlitch: typeof presetDraftExtra !== 'undefined' && presetDraftExtra ? presetDraftExtra.absGlitch : (typeof curAbsGlitch !== 'undefined' ? !!curAbsGlitch : true),
+    absMiniCount: typeof presetDraftExtra !== 'undefined' && presetDraftExtra ? presetDraftExtra.absMiniCount : (typeof curAbsMiniCount !== 'undefined' ? curAbsMiniCount : 18),
+    absBlinkSpeed: typeof presetDraftExtra !== 'undefined' && presetDraftExtra ? presetDraftExtra.absBlinkSpeed : (typeof curAbsBlinkSpeed !== 'undefined' ? curAbsBlinkSpeed : 1.0)
   });
 }
 function previewPresetDraft() {
@@ -8842,7 +9696,23 @@ function openPresetForm(preset = null) {
     moodIntervalSec: curMoodIntervalSec,
     moodRandom: curMoodRandom,
     lookIntervalSec: curLookIntervalSec,
-    lookRandom: curLookRandom
+    lookRandom: curLookRandom,
+    toycode: typeof curToycode !== 'undefined' ? curToycode : 'none',
+    toycodeMoods: typeof curToycodeMoods !== 'undefined' ? !!curToycodeMoods : true,
+    toycodeBg: typeof curToycodeBg !== 'undefined' ? curToycodeBg : 'white',
+    clockColor: (typeof curClockCfg !== 'undefined' && curClockCfg && curClockCfg.color) ? curClockCfg.color : '#ffffff',
+    absGlitch: typeof curAbsGlitch !== 'undefined' ? !!curAbsGlitch : true,
+    absMiniCount: typeof curAbsMiniCount !== 'undefined' ? curAbsMiniCount : 18,
+    absBlinkSpeed: typeof curAbsBlinkSpeed !== 'undefined' ? curAbsBlinkSpeed : 1.0
+  };
+  presetDraftExtra = {
+    toycode: normalizeToycode(src.toycode || 'none'),
+    toycodeMoods: src.toycodeMoods !== false,
+    toycodeBg: src.toycodeBg === 'black' ? 'black' : 'white',
+    clockColor: validHex6(src.clockColor, '#ffffff'),
+    absGlitch: src.absGlitch !== false,
+    absMiniCount: clampAbsMiniCount(src.absMiniCount !== undefined ? src.absMiniCount : 18),
+    absBlinkSpeed: clampAbsBlinkSpeed(src.absBlinkSpeed !== undefined ? src.absBlinkSpeed : 1.0)
   };
   $('presetNameInput').value = src.name || '';
   $('presetEyeShape').value = normalizeEyeShape(src.eyeShape);
@@ -8876,6 +9746,7 @@ function openPresetForm(preset = null) {
 function closePresetForm(revert = false) {
   const backup = presetDraftBackup;
   presetDraftBackup = null;
+  presetDraftExtra = null;
   editingPresetId = null;
   if ($('presetForm')) $('presetForm').classList.remove('open');
   if (revert && backup) applyLiveDraftState(backup);
@@ -8901,12 +9772,9 @@ function syncDayNightPickersUi() {
 }
 function getDayNightPeriodNow() {
   try {
-    const shift = Number(curClockCfg && curClockCfg.timeShiftMs) || 0;
-    const d = new Date(Date.now() + shift);
-    const tz = (curClockCfg && curClockCfg.tz && curClockCfg.tz !== 'local') ? curClockCfg.tz : undefined;
-    const parts = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hour12: false, timeZone: tz }).formatToParts(d);
-    const hp = parts.find(x => x.type === 'hour');
-    const h = hp ? (parseInt(hp.value, 10) % 24) : d.getHours();
+    const h = (typeof getClockTimeParts === 'function' && curClockCfg)
+      ? getClockTimeParts(Date.now(), curClockCfg).h24
+      : new Date().getHours();
     return (h >= 7 && h < 21) ? 'day' : 'night';
   } catch {
     const h = new Date().getHours();
@@ -8981,13 +9849,29 @@ function renderStylePresets() {
     const pGlow = p.eyeGlow ? ' · Неон' : '';
     const pHl = p.eyeHighlight && p.eyeHighlight !== 'none' ? ` · Блик: ${presetLabelById(EYE_HIGHLIGHTS, p.eyeHighlight, 'Выкл')}` : '';
     const pHet = p.heterochromia ? ' · Гетерохромия' : '';
-    meta.textContent = `${presetLabelById(PRESET_EYE_SHAPES, p.eyeShape, 'Обычные')} · ${presetLabelById(PRESET_PUPIL_STYLES, p.pupilStyle, 'Обычные')} · ${presetLabelById(PRESET_THEMES, p.theme, 'Приборка')}${pGlow}${pHl}${pHet}`;
+    const pTc = p.toycode && p.toycode !== 'none' ? ` · ${presetLabelById(TOYCODES, p.toycode, 'Тойкод')}` : '';
+    meta.textContent = `${pTc ? pTc.slice(3) : presetLabelById(PRESET_EYE_SHAPES, p.eyeShape, 'Обычные')} · ${presetLabelById(PRESET_PUPIL_STYLES, p.pupilStyle, 'Обычные')} · ${presetLabelById(PRESET_THEMES, p.theme, 'Приборка')}${pGlow}${pHl}${pHet}`;
     info.append(nm, meta);
     applyBtn.append(sw, info);
     applyBtn.onclick = () => applyStylePreset(p, true);
 
     const btns = document.createElement('div');
     btns.className = 'style-preset-btns';
+    const updBtn = document.createElement('button');
+    updBtn.type = 'button';
+    updBtn.title = 'Обновить текущим видом n1x';
+    updBtn.textContent = '⟳';
+    updBtn.onclick = () => {
+      const updated = captureCurrentStylePreset(p.name, p.id);
+      const idx = stylePresets.findIndex(x => x.id === p.id);
+      if (idx >= 0) stylePresets[idx] = updated;
+      activeStylePresetId = updated.id;
+      saveStylePresets(true);
+      renderStylePresets();
+      if (idx >= 0 && idx < N1X_MAX_PRESETS) syncSinglePresetToDevice(idx, updated);
+      else scheduleDevicePresetsSync();
+      showPresetStatus(isDeviceLinked() ? `Обновлено на n1x: «${p.name}»` : `Обновлено: «${p.name}»`);
+    };
     const editBtn = document.createElement('button');
     editBtn.type = 'button';
     editBtn.title = 'Редактировать пресет';
@@ -9004,15 +9888,37 @@ function renderStylePresets() {
       if (editingPresetId === p.id) closePresetForm(true);
       saveStylePresets(true);
       renderStylePresets();
+      scheduleDevicePresetsSync();
+      showPresetStatus(isDeviceLinked() ? `Удалено и синхронизировано с n1x: «${p.name}»` : `Удалено: «${p.name}»`);
     };
-    btns.append(editBtn, delBtn);
+    btns.append(updBtn, editBtn, delBtn);
     card.append(applyBtn, btns);
     listEl.append(card);
   });
   syncDayNightPickersUi();
 }
+if ($('presetQuickSaveBtn')) $('presetQuickSaveBtn').onclick = saveCurrentAsNewPreset;
 if ($('presetNewBtn')) $('presetNewBtn').onclick = () => openPresetForm(null);
 if ($('presetRandomBtn')) $('presetRandomBtn').onclick = createRandomStylePreset;
+if ($('presetPushDevBtn')) $('presetPushDevBtn').onclick = () => pushAllPresetsToDevice(false);
+if ($('presetPullDevBtn')) $('presetPullDevBtn').onclick = () => pullPresetsFromDevice();
+if ($('presetExportBtn')) $('presetExportBtn').onclick = exportStylePresetsJson;
+if ($('presetImportBtn') && $('presetImportInput')) {
+  $('presetImportBtn').onclick = () => $('presetImportInput').click();
+  $('presetImportInput').onchange = async e => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      const arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.stylePresets) ? parsed.stylePresets : (Array.isArray(parsed?.presets) ? parsed.presets : null));
+      if (!arr) { showPresetStatus('Неверный формат файла пресетов', true); return; }
+      mergeImportedStylePresets(arr, parsed?.activeStylePreset);
+    } catch {
+      showPresetStatus('Не удалось прочитать JSON-файл', true);
+    }
+  };
+}
 if ($('presetCancelBtn')) $('presetCancelBtn').onclick = () => closePresetForm(true);
 if ($('presetSaveBtn')) {
   $('presetSaveBtn').onclick = () => {
@@ -9026,6 +9932,8 @@ if ($('presetSaveBtn')) {
     }
     closePresetForm(false);
     applyStylePreset(data, true);
+    scheduleDevicePresetsSync();
+    showPresetStatus(isDeviceLinked() ? `Сохранено и отправлено на n1x: «${data.name}»` : `Сохранено: «${data.name}»`);
   };
 }
 renderStylePresets();
@@ -9053,6 +9961,21 @@ addEventListener('message', e => {
     if (d.dayNightAuto !== undefined) { curDayNightAuto = !!d.dayNightAuto; localStorage.setItem('keypet.dayNightAuto', curDayNightAuto ? '1' : '0'); syncDayNightPickersUi(); }
     if (d.dayPresetId !== undefined) { curDayPresetId = String(d.dayPresetId || ''); localStorage.setItem('keypet.dayPresetId', curDayPresetId); syncDayNightPickersUi(); }
     if (d.nightPresetId !== undefined) { curNightPresetId = String(d.nightPresetId || ''); localStorage.setItem('keypet.nightPresetId', curNightPresetId); syncDayNightPickersUi(); }
+    if (Array.isArray(d.stylePresets)) {
+      stylePresets = d.stylePresets.map((p, i) => normalizeStylePreset(p, i)).filter(Boolean);
+      if (d.activeStylePreset !== undefined) activeStylePresetId = String(d.activeStylePreset || '');
+      saveStylePresets(false);
+      renderStylePresets();
+      scheduleDevicePresetsSync();
+    } else if (d.activeStylePreset !== undefined && String(d.activeStylePreset || '') !== activeStylePresetId) {
+      activeStylePresetId = String(d.activeStylePreset || '');
+      saveStylePresets(false);
+      renderStylePresets();
+      if (isDeviceLinked()) {
+        const slot = stylePresets.findIndex(x => x.id === activeStylePresetId);
+        if (slot >= 0 && slot < N1X_MAX_PRESETS) syncActivePresetToDevice(slot);
+      }
+    }
     if (d.eyeShape || d.eyeColor || d.pupilColor || d.pupilStyle || d.autoPupilStyle !== undefined || d.emotionPupils !== undefined || d.eyeGlow !== undefined) {
       applyEyeStyle(
         d.eyeShape || curEyeShape,
@@ -9150,7 +10073,7 @@ addEventListener('storage', e => {
   if (['keypet.clockTz', 'keypet.clockStyle', 'keypet.clockColor', 'keypet.clock24h', 'keypet.clockShowSec', 'keypet.clockShowDate', 'keypet.clockShowBat', 'keypet.clockShowSteps', 'keypet.clockShiftMs'].includes(e.key)) {
     applyClockCfg(readClockCfg(), false);
   }
-  if (['keypet.theme', 'keypet.uiColor', 'keypet.power', 'keypet.bright', 'keypet.eco', 'keypet.ultraEco', 'keypet.privacy', 'keypet.qrLinks', 'keypet.feats'].includes(e.key)) {
+  if (['keypet.theme', 'keypet.uiColor', 'keypet.power', 'keypet.bright', 'keypet.eco', 'keypet.ultraEco', 'keypet.ble', 'keypet.wifi', 'keypet.gyro', 'keypet.privacy', 'keypet.qrLinks', 'keypet.feats'].includes(e.key)) {
     applyLocalSettingsToUi();
     renderBoardInfoCard();
   }
@@ -9214,6 +10137,9 @@ $('tabs').onclick = e => {
   const t = e.target.dataset.tab;
   if (!t) return;
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  if (e.target.scrollIntoView && window.innerWidth <= 900) {
+    e.target.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+  }
   document.querySelectorAll('section[data-tab]').forEach(s => s.hidden = s.dataset.tab !== t);
   if (t === 'sim') {
     if (!$('simFrame').src) $('simFrame').src = '/simulator/?v=' + Date.now();

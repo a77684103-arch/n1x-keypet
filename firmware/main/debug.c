@@ -87,7 +87,7 @@ static void put(const char *s) /* to USB, and to the page over Bluetooth when it
 
 void debug_line(char *line)
 {
-    char l[160];
+    char l[256];
     snprintf(l, sizeof l, "%s", line);
     if (ble_lines) xQueueSend(ble_lines, l, 0);
 }
@@ -221,9 +221,89 @@ static void field(char *dst, size_t n, char **s) /* the next "|"-separated field
     *s = e ? e + 1 : *s + strlen(*s);
 }
 
+static void presets_dump(void)
+{
+    char b[280];
+    for (int i = 0; i < N1X_MAX_PRESETS; i++) {
+        const n1x_preset_t *p = presets_get(i);
+        if (!p) continue;
+        snprintf(b, sizeof b,
+                 "@P %d %u %06lx %u %06lx %u %06lx %06lx %x %u %u %u %u %u %u %06lx %06lx %u %u %u %u %u %s|%s|%s\n",
+                 i, (unsigned)p->eye_shape, (unsigned long)(p->eye_color & 0xFFFFFFu),
+                 (unsigned)p->pupil_style, (unsigned long)(p->pupil_color & 0xFFFFFFu),
+                 (unsigned)p->theme, (unsigned long)(p->ui_color & 0xFFFFFFu),
+                 (unsigned long)(p->clock_color & 0xFFFFFFu), (unsigned)p->flags,
+                 (unsigned)p->highlight, (unsigned)p->blink_int_x2, (unsigned)p->blink_spd_x10,
+                 (unsigned)p->eye_size_pct, (unsigned)p->eye_gap_pct, (unsigned)p->pupil_scale_pct,
+                 (unsigned long)(p->eye_color_r & 0xFFFFFFu), (unsigned long)(p->pupil_color_r & 0xFFFFFFu),
+                 (unsigned)p->pupil_int, (unsigned)p->mood_int, (unsigned)p->look_int,
+                 (unsigned)p->abs_mini, (unsigned)p->abs_spd_x10,
+                 p->toycode[0] ? p->toycode : "none", p->id, p->name);
+        put(b);
+        vTaskDelay(1);
+    }
+    snprintf(b, sizeof b, "@P end %d\n", presets_active());
+    put(b);
+}
+
+static void preset_cmd_set(char *s)
+{
+    char *bar1 = strchr(s, '|');
+    if (!bar1) return;
+    *bar1 = 0;
+    char *id_s = bar1 + 1;
+    char *bar2 = strchr(id_s, '|');
+    if (!bar2) return;
+    *bar2 = 0;
+    char *name_s = bar2 + 1;
+
+    char *tok[24];
+    int nt = 0;
+    for (char *t = strtok(s, " \t\r"); t && nt < 24; t = strtok(NULL, " \t\r")) tok[nt++] = t;
+    if (nt < 23) return;
+    int slot = atoi(tok[0]);
+    if (slot < 0 || slot >= N1X_MAX_PRESETS) return;
+    n1x_preset_t p;
+    memset(&p, 0, sizeof p);
+    p.used = 1;
+    p.eye_shape = (uint8_t)atoi(tok[1]);
+    p.eye_color = (uint32_t)strtoul(tok[2], NULL, 16) & 0xFFFFFFu;
+    p.pupil_style = (uint8_t)atoi(tok[3]);
+    p.pupil_color = (uint32_t)strtoul(tok[4], NULL, 16) & 0xFFFFFFu;
+    p.theme = (uint8_t)atoi(tok[5]);
+    p.ui_color = (uint32_t)strtoul(tok[6], NULL, 16) & 0xFFFFFFu;
+    p.clock_color = (uint32_t)strtoul(tok[7], NULL, 16) & 0xFFFFFFu;
+    p.flags = (uint16_t)strtoul(tok[8], NULL, 16);
+    p.highlight = (uint8_t)atoi(tok[9]);
+    p.blink_int_x2 = (uint8_t)atoi(tok[10]);
+    p.blink_spd_x10 = (uint8_t)atoi(tok[11]);
+    p.eye_size_pct = (uint8_t)atoi(tok[12]);
+    p.eye_gap_pct = (uint8_t)atoi(tok[13]);
+    p.pupil_scale_pct = (uint8_t)atoi(tok[14]);
+    p.eye_color_r = (uint32_t)strtoul(tok[15], NULL, 16) & 0xFFFFFFu;
+    p.pupil_color_r = (uint32_t)strtoul(tok[16], NULL, 16) & 0xFFFFFFu;
+    p.pupil_int = (uint8_t)atoi(tok[17]);
+    p.mood_int = (uint8_t)atoi(tok[18]);
+    p.look_int = (uint8_t)atoi(tok[19]);
+    p.abs_mini = (uint8_t)atoi(tok[20]);
+    p.abs_spd_x10 = (uint8_t)atoi(tok[21]);
+    snprintf(p.toycode, sizeof p.toycode, "%s", tok[22]);
+    snprintf(p.id, sizeof p.id, "%s", id_s);
+    snprintf(p.name, sizeof p.name, "%s", name_s);
+    if (presets_set(slot, &p)) {
+        char ack[40];
+        snprintf(ack, sizeof ack, "@P ok %d\n", slot);
+        put(ack);
+    }
+}
+
 static void command(char *line)
 {
     /* the profile, with spaces in it: name first|last|org, link i service|handle|url (an empty url clears it) */
+    if (!strncmp(line, "pset ", 5)) {
+        preset_cmd_set(line + 5);
+        return;
+    }
     if (!strncmp(line, "name ", 5) || !strncmp(line, "link ", 5)) {
         char *s = line + 5;
         ui_lock();
@@ -254,6 +334,21 @@ static void command(char *line)
     if (!strcmp(c, "names")) { names(); return; }
     if (!strcmp(c, "tune")) { tune(); return; }
     if (!strcmp(c, "config")) { config(); return; }
+    if (!strcmp(c, "presets")) { presets_dump(); return; }
+    if (!strcmp(c, "pdel") && n > 1) {
+        int slot = (int)a1;
+        if (presets_del(slot)) { char ack[40]; snprintf(ack, sizeof ack, "@P del %d\n", slot); put(ack); }
+        return;
+    }
+    if (!strcmp(c, "pclr")) { presets_clear(); put("@P clr\n"); return; }
+    if (!strcmp(c, "pact") && n > 1) {
+        int slot = (int)a1;
+        ui_lock();
+        bool ok = presets_apply(slot);
+        ui_unlock();
+        if (ok) { char ack[40]; snprintf(ack, sizeof ack, "@P act %d\n", slot); put(ack); config(); }
+        return;
+    }
     if (!strcmp(c, "pm")) { esp_pm_dump_locks(stdout); return; } /* who keeps the chip awake */
     if (!strcmp(c, "bat")) { if (n > 1 && !strcmp(arg[1], "clear")) batlog_clear(); batlog_dump(put); return; }
     ui_lock();
@@ -301,10 +396,10 @@ static void debug_task(void *arg)
     (void)arg;
     usb_serial_jtag_driver_config_t cfg = USB_SERIAL_JTAG_DRIVER_CONFIG_DEFAULT();
     cfg.rx_buffer_size = 512;
-    ble_lines = xQueueCreateWithCaps(8, 160, MALLOC_CAP_SPIRAM); /* internal RAM is the scarce one */
+    ble_lines = xQueueCreateWithCaps(8, 256, MALLOC_CAP_SPIRAM); /* internal RAM is the scarce one */
     hist_load();
     if (usb_serial_jtag_driver_install(&cfg) != ESP_OK) vTaskDelete(NULL);
-    static char line[200];
+    static char line[256];
     int len = 0;
     int64_t next_status = 0, next_hist = 0;
     for (;;) {
@@ -314,7 +409,7 @@ static void debug_task(void *arg)
             if (buf[i] == '\n') line[len] = 0, command(line), len = 0;
             else if (len < (int)sizeof line - 1) line[len++] = (char)buf[i];
         }
-        char bl[160];
+        char bl[256];
         while (xQueueReceive(ble_lines, bl, 0)) command(bl);
         int64_t now = esp_timer_get_time();
         if (now >= next_status) next_status = now + 1000000, status();

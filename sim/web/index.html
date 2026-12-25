@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -13,9 +13,11 @@
     --accent-soft: rgba(255, 90, 31, 0.50); --accent-glow: rgba(255, 90, 31, 0.80); --warn: #ff5248;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; height: 100vh; display: flex; overflow: hidden; background: var(--bg); color: var(--text);
+  html, body { margin: 0; overflow-x: clip; -webkit-text-size-adjust: 100%; }
+  body { height: 100vh; height: 100dvh; display: flex; overflow: hidden; background: var(--bg); color: var(--text);
          font: 14.5px/1.45 "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
          -webkit-font-smoothing: antialiased; }
+  button, summary, input, select, .sim-switch { touch-action: manipulation; }
   #view {
     flex: 1; position: relative; min-width: 0;
     background-color: #000000;
@@ -38,11 +40,49 @@
   #panel { width: clamp(380px, 34vw, 440px); flex: none; min-width: 0; background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; overflow-x: hidden; padding: 16px 18px 28px; }
   /* a narrow window (a side pane, a phone): the keychain on top, the panel below it */
   @media (max-width: 900px) {
-    body { flex-direction: column; height: auto; min-height: 100vh; overflow: auto; }
-    #view { flex: none; height: min(74vh, 100vw); min-height: 360px; }
-    #hint { display: none; }
-    #panel { width: auto; border-left: 0; border-top: 1px solid var(--line); overflow: visible; overflow-x: hidden; }
+    body { flex-direction: column; height: auto; min-height: 100vh; min-height: 100dvh; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; }
+    #view { flex: none; height: min(56vh, 96vw); height: min(56dvh, 96vw); min-height: 300px; max-height: 460px; }
+    #watchTitle { top: max(10px, env(safe-area-inset-top)); font-size: 13.5px; max-width: calc(100% - 24px); overflow: hidden; text-overflow: ellipsis; }
+    #hint { left: 10px; right: 10px; bottom: 8px; font-size: 11px; text-align: center; opacity: 0.7; }
+    #panel { width: 100%; border-left: 0; border-top: 1px solid var(--line); overflow: visible; overflow-x: hidden;
+             padding: 14px max(12px, env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
     #pad { width: 156px; height: 156px; }
+    button { min-height: 42px; padding: 9px 8px; font-size: 13px; }
+    details.sim-sec > summary { min-height: 46px; padding: 12px 13px; font-size: 12.5px; }
+    details.sim-group > summary { min-height: 44px; padding: 11px 12px; }
+    .sim-toggle { padding: 10px 0; min-height: 52px; }
+    .sim-switch { width: 48px; height: 28px; }
+    .sim-switch input { inset: -8px -6px; }
+    .sim-switch span { border-radius: 14px; }
+    .sim-switch span::before { width: 22px; height: 22px; }
+    .sim-switch input:checked + span::before { transform: translateX(20px); }
+    #filter, .preset-form input[type=text], .preset-form select { font-size: 16px; min-height: 44px; padding: 9px 11px; }
+    .preset-act { width: 40px; height: 40px; font-size: 15px; }
+    .slider-row button { min-height: 38px; padding: 6px 10px; font-size: 12px; }
+    .slider-row input[type=range] { height: 28px; }
+    #moods button { min-height: 42px; font-size: 12px; padding: 7px 5px; }
+    .toycode-tile { min-height: 92px; padding: 8px 4px; }
+  }
+  @media (max-width: 520px) {
+    #view { height: min(52vh, 92vw); height: min(52dvh, 92vw); min-height: 270px; max-height: 400px; }
+    #preview { width: 92px; height: 92px; }
+    #mood { font-size: 19px; line-height: 1.2; }
+    #reaction { font-size: 13px; }
+    #pad { width: 146px; height: 146px; }
+    .slider-row { flex-wrap: wrap; row-gap: 5px; }
+    .slider-row label { flex: 1 1 120px; min-width: 0 !important; }
+    .slider-row output { flex: 0 0 auto; margin-left: auto; }
+    .slider-row input[type=range] { order: 3; flex: 1 1 140px; min-width: 100px; }
+    .slider-row button { order: 4; }
+    #moods { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .preset-form-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+    .preset-color-wrap span { font-size: 10.5px; }
+  }
+  @media (max-width: 360px) {
+    .sim-sec-body .row:has(#pad) { flex-direction: column; align-items: stretch; }
+    #pad { align-self: center; }
+    .toycode-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .preset-form-grid.three { grid-template-columns: 1fr; }
   }
   h2 { font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--dim); margin: 20px 0 9px; }
   .row { display: flex; gap: 12px; align-items: center; min-width: 0; }
@@ -117,14 +157,71 @@
   .preset-empty { font-size: 13px; color: var(--dim); padding: 10px 12px; border-radius: 9px; background: #101114; border: 1px dashed #3c404e; text-align: center; }
   .sim-group { background: #101114; border: 1px solid #2b2d36; border-radius: 10px; padding: 11px; margin-top: 9px; overflow: hidden; min-width: 0; }
   .sim-group-title { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); margin: 0 0 9px; }
+  details.sim-group { padding: 0; }
+  details.sim-group > summary {
+    list-style: none; cursor: pointer; user-select: none;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 10px 12px; margin: 0;
+    font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--dim);
+    transition: color .12s, background .12s;
+  }
+  details.sim-group > summary::-webkit-details-marker { display: none; }
+  details.sim-group > summary:hover { color: var(--text); background: rgba(255,255,255,0.03); }
+  details.sim-group > summary::after {
+    content: "›"; font-size: 16px; line-height: 1; font-weight: 500; color: var(--dim);
+    transform: rotate(0deg); transition: transform .15s ease;
+  }
+  details.sim-group[open] > summary { color: var(--text); border-bottom: 1px solid #23252e; }
+  details.sim-group[open] > summary::after { transform: rotate(90deg); color: var(--accent); }
+  .sim-group-body { padding: 10px 11px 11px; min-width: 0; }
+  details.sim-sec {
+    margin-top: 10px; border: 1px solid #272933; border-radius: 11px;
+    background: rgba(255,255,255,0.015); overflow: hidden; min-width: 0;
+  }
+  details.sim-sec > summary {
+    list-style: none; cursor: pointer; user-select: none;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 10px 12px;
+    font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--dim);
+    transition: color .12s, background .12s;
+  }
+  details.sim-sec > summary::-webkit-details-marker { display: none; }
+  details.sim-sec > summary:hover { color: var(--text); background: rgba(255,255,255,0.03); }
+  details.sim-sec > summary::after {
+    content: "›"; font-size: 17px; line-height: 1; font-weight: 500; color: var(--dim);
+    transform: rotate(0deg); transition: transform .15s ease;
+  }
+  details.sim-sec[open] > summary { color: var(--text); border-bottom: 1px solid #23252e; background: rgba(255,255,255,0.02); }
+  details.sim-sec[open] > summary::after { transform: rotate(90deg); color: var(--accent); }
+  .sim-sec-body { padding: 11px 12px 12px; min-width: 0; }
+  .sim-sublabel { font-size: 11.5px; font-weight: 600; color: var(--dim); margin: 10px 0 6px; text-transform: uppercase; letter-spacing: .05em; }
+  .sim-sublabel:first-child { margin-top: 0; }
   .preset-sep { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); border-top: 1px solid #2b2d36; padding-top: 7px; margin-top: 3px; }
+  .sim-toggle { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid #23252e; font-size: 13px; color: var(--text); }
+  .sim-toggle:first-of-type { margin-top: 8px; }
+  .sim-toggle small { display: block; font-size: 11.5px; color: var(--dim); margin-top: 1px; }
+  .sim-switch { position: relative; width: 42px; height: 24px; flex: none; display: inline-block; }
+  .sim-switch input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .sim-switch span { position: absolute; inset: 0; background: #3a3d49; border-radius: 12px; transition: background .15s; pointer-events: none; }
+  .sim-switch span::before { content: ""; position: absolute; width: 18px; height: 18px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: transform .15s; }
+  .sim-switch input:checked + span { background: var(--accent); }
+  .sim-switch input:checked + span::before { transform: translateX(18px); }
+  .sim-switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .sim-bat-est { margin-top: 8px; padding: 8px 10px; border-radius: 9px; background: #101116; border: 1px solid #2b2d36; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums; }
+  .sim-bat-est b { font-size: 13.5px; color: #34c759; font-weight: 700; }
+  .sim-dnd-times { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin: 6px 0 4px; }
+  .sim-dnd-times label { display: block; font-size: 11px; color: var(--dim); margin-bottom: 3px; }
+  .sim-dnd-times input[type=time] { width: 100%; padding: 6px 8px; border-radius: 8px; border: 1px solid #3c404e; background: #18191e; color: var(--text); font: inherit; font-size: 13px; }
+  .sim-dnd-note { font-size: 11.5px; color: var(--dim); margin-top: 3px; }
+  .sim-dnd-note.active { color: #c4b5fd; }
+  @media (max-width: 900px) { .sim-dnd-times input[type=time] { font-size: 16px; min-height: 44px; } }
 </style>
 <title>n1x — часы и симулятор</title>
 </head>
 <body>
 <div id="view">
   <div id="watchTitle">n1x · Экран часов</div>
-  <div id="hint">На экране — палец, свайп вправо и скролл · тяни корпус — наклон · колесо вне экрана — зум · верхняя кнопка: меню / выбрать · нижняя: назад</div>
+  <div id="hint">Экран: тап, свайп и скролл · корпус: наклон и зум (колесо / 2 пальца) · верх: меню / выбрать · низ: назад</div>
 </div>
 <div id="panel">
   <div class="row">
@@ -135,353 +232,440 @@
       <div class="note" id="err"></div>
     </div>
   </div>
-  <h2>Датчики</h2>
-  <div class="mono" id="readout"></div>
 
-  <h2>Виртуальный гироскоп</h2>
-  <div class="row">
-    <div id="pad" title="Наклон: тяни точку"><div id="dot"></div></div>
-    <div class="side">
-      <button id="shake">Встряхнуть</button>
-      <button id="flip">Экраном вниз</button>
-      <button id="walk">Ходьба</button>
-      <button id="level">Ровно</button>
+  <details class="sim-sec" open>
+    <summary>Управление</summary>
+    <div class="sim-sec-body">
+      <div class="sim-sublabel">Кнопки корпуса</div>
+      <div class="grid two">
+        <button id="pwr">Верхняя · меню / открыть</button>
+        <button id="boot">Нижняя · сон / назад</button>
+        <button id="menustyle">Меню: соты</button>
+      </div>
+      <div class="sim-sublabel">Жесты</div>
+      <div class="grid">
+        <button id="poke">Тык</button>
+        <button id="poke3">Тык ×3</button>
+        <button id="pet">Погладить</button>
+      </div>
     </div>
-  </div>
-  <div class="note">Точка — куда опущен край брелока. Глаза «скатываются» под наклон и через пару секунд привыкают к новому положению руки.</div>
+  </details>
 
-  <h2>Пресеты</h2>
-  <div class="row" style="gap:6px">
-    <button id="presetNewBtn" type="button" style="flex:1">+ Создать</button>
-    <button id="presetRandomBtn" type="button" style="flex:1">🎲 Рандом</button>
-  </div>
-  <div class="preset-form" id="presetForm">
-    <div class="preset-field">
-      <label for="presetNameInput">Название пресета</label>
-      <input type="text" id="presetNameInput" maxlength="32" placeholder="Например: Неоновый кот">
-    </div>
-    <div class="preset-sep">Форма и размер</div>
-    <div class="preset-form-grid">
-      <div class="preset-field">
-        <label for="presetEyeShape">Форма глаз</label>
-        <select id="presetEyeShape"></select>
-      </div>
-      <div class="preset-field">
-        <label for="presetTheme">Интерфейс</label>
-        <select id="presetTheme"></select>
+  <details class="sim-sec" open>
+    <summary>Гироскоп</summary>
+    <div class="sim-sec-body">
+      <div class="row">
+        <div id="pad" title="Наклон: тяни точку"><div id="dot"></div></div>
+        <div class="side">
+          <button id="shake">Встряхнуть</button>
+          <button id="flip">Экраном вниз</button>
+          <button id="walk">Ходьба</button>
+          <button id="level">Ровно</button>
+        </div>
       </div>
     </div>
-    <div class="slider-row" style="margin-top:0">
-      <label for="presetEyeSizeRange" style="min-width:92px">Размер глаз</label>
-      <input type="range" id="presetEyeSizeRange" min="0.7" max="1.3" step="0.05" value="1">
-      <output id="presetEyeSizeOut">100%</output>
-    </div>
-    <div class="slider-row" style="margin-top:0">
-      <label for="presetEyeGapRange" style="min-width:92px">Расстояние</label>
-      <input type="range" id="presetEyeGapRange" min="0.7" max="1.35" step="0.05" value="1">
-      <output id="presetEyeGapOut">100%</output>
-    </div>
-    <div class="slider-row" style="margin-top:0">
-      <label for="presetPupilScaleRange" style="min-width:92px">Размер зрачка</label>
-      <input type="range" id="presetPupilScaleRange" min="0.55" max="1.5" step="0.05" value="1">
-      <output id="presetPupilScaleOut">100%</output>
-    </div>
+  </details>
 
-    <div class="preset-sep">Цвета и гетерохромия</div>
-    <div class="preset-form-grid three">
-      <div class="preset-field">
-        <label for="presetEyeColor">Цвет глаз</label>
-        <div class="preset-color-wrap"><input type="color" id="presetEyeColor" value="#ffffff"><span id="presetEyeColorHex">#ffffff</span></div>
-      </div>
-      <div class="preset-field">
-        <label for="presetPupilColor">Зрачок</label>
-        <div class="preset-color-wrap"><input type="color" id="presetPupilColor" value="#050609"><span id="presetPupilColorHex">#050609</span></div>
-      </div>
-      <div class="preset-field">
-        <label for="presetUiColor">Интерфейс</label>
-        <div class="preset-color-wrap"><input type="color" id="presetUiColor" value="#ff5a1f"><span id="presetUiColorHex">#ff5a1f</span></div>
+  <details class="sim-sec" open>
+    <summary>Стиль</summary>
+    <div class="sim-sec-body">
+      <div class="grid two" id="themes"></div>
+      <div class="sim-sublabel">Цвет интерфейса</div>
+      <div class="row" style="flex-wrap:wrap;gap:6px" id="uiColors">
+        <input type="color" id="uiColorPicker" value="#ff5a1f" title="Свой цвет интерфейса" style="width:36px;height:28px;padding:0;border:1px solid #353844;border-radius:6px;background:transparent;cursor:pointer;">
       </div>
     </div>
-    <div class="row" style="margin-top:0">
-      <button id="presetHeteroBtn" type="button" style="flex:1">Гетерохромия: выкл</button>
-    </div>
-    <div class="preset-form-grid" id="presetHeteroColors" style="display:none">
-      <div class="preset-field">
-        <label for="presetEyeColorRight">Глаз (прав.)</label>
-        <div class="preset-color-wrap"><input type="color" id="presetEyeColorRight" value="#6ee7d2"><span class="preset-color-hex" id="presetEyeColorRightHex">#6ee7d2</span></div>
-      </div>
-      <div class="preset-field">
-        <label for="presetPupilColorRight">Зрачок (прав.)</label>
-        <div class="preset-color-wrap"><input type="color" id="presetPupilColorRight" value="#050609"><span class="preset-color-hex" id="presetPupilColorRightHex">#050609</span></div>
-      </div>
-    </div>
+  </details>
 
-    <div class="preset-sep">Зрачки и блики</div>
-    <div class="preset-form-grid">
-      <div class="preset-field">
-        <label for="presetPupilStyle">Стиль зрачков</label>
-        <select id="presetPupilStyle"></select>
+  <details class="sim-sec" open>
+    <summary>Глаза n1x</summary>
+    <div class="sim-sec-body" style="padding-top:4px">
+      <details class="sim-group" open>
+        <summary>Форма и размер</summary>
+        <div class="sim-group-body">
+          <div class="grid" id="eyeShapes"></div>
+          <div class="slider-row">
+            <label for="eyeSizeRange" style="min-width:92px">Размер глаз</label>
+            <input type="range" id="eyeSizeRange" min="0.7" max="1.3" step="0.05" value="1">
+            <output id="eyeSizeOut">100%</output>
+          </div>
+          <div class="slider-row" style="margin-top:4px">
+            <label for="eyeGapRange" style="min-width:92px">Расстояние</label>
+            <input type="range" id="eyeGapRange" min="0.7" max="1.35" step="0.05" value="1">
+            <output id="eyeGapOut">100%</output>
+          </div>
+          <div class="slider-row" style="margin-top:4px">
+            <label for="pupilScaleRange" style="min-width:92px">Размер зрачка</label>
+            <input type="range" id="pupilScaleRange" min="0.55" max="1.5" step="0.05" value="1">
+            <output id="pupilScaleOut">100%</output>
+          </div>
+          <div id="absOptsBox" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.08)">
+            <div class="row" style="margin-bottom:6px">
+              <button id="absGlitchBtn" type="button" class="on" style="flex:1">Глитч-эффект: вкл</button>
+            </div>
+            <div class="slider-row">
+              <label for="absMiniCountRange" style="min-width:92px">Мини-глаза</label>
+              <input type="range" id="absMiniCountRange" min="0" max="28" step="1" value="18">
+              <output id="absMiniCountOut">18</output>
+            </div>
+            <div class="slider-row" style="margin-top:4px">
+              <label for="absBlinkSpeedRange" style="min-width:92px">Моргание мини</label>
+              <input type="range" id="absBlinkSpeedRange" min="0.3" max="3" step="0.1" value="1">
+              <output id="absBlinkSpeedOut">1.0x</output>
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <details class="sim-group">
+        <summary>Цвет и гетерохромия</summary>
+        <div class="sim-group-body">
+          <div class="sim-sublabel">Цвет глаз</div>
+          <div class="row" style="flex-wrap:wrap;gap:6px" id="eyeColors">
+            <input type="color" id="eyeColorPicker" value="#ffffff" title="Свой цвет глаз" style="width:36px;height:28px;padding:0;border:1px solid #353844;border-radius:6px;background:transparent;cursor:pointer;">
+          </div>
+          <div class="sim-sublabel">Цвет зрачков</div>
+          <div class="row" style="flex-wrap:wrap;gap:6px" id="pupilColors">
+            <input type="color" id="pupilColorPicker" value="#050609" title="Свой цвет зрачков" style="width:36px;height:28px;padding:0;border:1px solid #353844;border-radius:6px;background:transparent;cursor:pointer;">
+          </div>
+          <div class="row" style="margin-top:10px">
+            <button id="heteroBtn" type="button" style="flex:1">Гетерохромия: выкл</button>
+          </div>
+          <div class="preset-form-grid" id="heteroColorsBox" style="display:none;margin-top:6px">
+            <div class="preset-field">
+              <label for="eyeColorRightPicker">Правый глаз</label>
+              <div class="preset-color-wrap"><input type="color" id="eyeColorRightPicker" value="#6ee7d2"><span class="preset-color-hex" id="eyeColorRightHex">#6ee7d2</span></div>
+            </div>
+            <div class="preset-field">
+              <label for="pupilColorRightPicker">Правый зрачок</label>
+              <div class="preset-color-wrap"><input type="color" id="pupilColorRightPicker" value="#050609"><span class="preset-color-hex" id="pupilColorRightHex">#050609</span></div>
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <details class="sim-group">
+        <summary>Зрачки</summary>
+        <div class="sim-group-body">
+          <div class="grid" id="pupilStyles"></div>
+          <div class="row" style="margin-top:8px;gap:6px">
+            <button id="emotionPupilBtn" type="button" class="on" style="flex:1">Зрачки от эмоции: вкл</button>
+            <button id="autoPupilBtn" type="button" style="flex:1">Сам меняет зрачки: выкл</button>
+          </div>
+          <div class="slider-row">
+            <label for="pupilIntervalRange" style="min-width:92px">Смена зрачков</label>
+            <input type="range" id="pupilIntervalRange" min="1" max="30" step="1" value="8">
+            <output id="pupilIntervalOut">8 сек.</output>
+            <button id="pupilRandomBtn" type="button" title="Отключить бегунок и менять стиль зрачков в случайное время">Рандом</button>
+          </div>
+        </div>
+      </details>
+
+      <details class="sim-group">
+        <summary>Блики, свечение и моргание</summary>
+        <div class="sim-group-body">
+          <div class="grid" id="eyeHighlights"></div>
+          <div class="row" style="margin-top:8px">
+            <button id="eyeGlowBtn" type="button" class="on" style="flex:1">Неоновое свечение: вкл</button>
+          </div>
+          <div class="slider-row">
+            <label for="blinkIntervalRange" style="min-width:92px">Частота морг.</label>
+            <input type="range" id="blinkIntervalRange" min="1" max="15" step="0.5" value="4">
+            <output id="blinkIntervalOut">4 сек.</output>
+          </div>
+          <div class="slider-row" style="margin-top:4px">
+            <label for="blinkSpeedRange" style="min-width:92px">Скорость морг.</label>
+            <input type="range" id="blinkSpeedRange" min="0.5" max="2" step="0.1" value="1">
+            <output id="blinkSpeedOut">1.0x</output>
+          </div>
+        </div>
+      </details>
+
+      <details class="sim-group">
+        <summary>Поведение и реакции</summary>
+        <div class="sim-group-body">
+          <div class="row" style="gap:6px">
+            <button id="nightSquintBtn" type="button" class="on" style="flex:1">Прищур ночью: вкл</button>
+            <button id="lowBatReactBtn" type="button" class="on" style="flex:1">Реакция на заряд: вкл</button>
+          </div>
+          <div class="row" style="margin-top:6px;gap:6px">
+            <button id="wakeGreetBtn" type="button" class="on" style="flex:1">Реакция на утро: вкл</button>
+            <button id="shakeReactBtn" type="button" class="on" style="flex:1">Головокружение: вкл</button>
+          </div>
+          <div class="row" style="margin-top:6px;gap:6px">
+            <button id="ecoBtn" type="button" style="flex:1">Эко: выкл</button>
+            <button id="ultraEcoBtn" type="button" style="flex:1">Мега-эко: выкл</button>
+          </div>
+          <div class="sim-toggle">
+            <div>Bluetooth<small>связь с телефоном и уведомления</small></div>
+            <label class="sim-switch"><input type="checkbox" id="bleToggle" aria-label="Bluetooth" checked><span></span></label>
+          </div>
+          <div class="sim-toggle">
+            <div>Wi-Fi<small>беспроводная сеть и обновления</small></div>
+            <label class="sim-switch"><input type="checkbox" id="wifiToggle" aria-label="Wi-Fi" checked><span></span></label>
+          </div>
+          <div class="sim-toggle">
+            <div>Гироскоп<small>наклон глаз, тряска и шагомер</small></div>
+            <label class="sim-switch"><input type="checkbox" id="gyroToggle" aria-label="Гироскоп" checked><span></span></label>
+          </div>
+          <div class="sim-toggle">
+            <div>Не беспокоить<small>тихие часы по расписанию</small></div>
+            <label class="sim-switch"><input type="checkbox" id="dndToggle" aria-label="Не беспокоить"><span></span></label>
+          </div>
+          <div id="dndSimWrap">
+            <div class="sim-dnd-times">
+              <div><label for="dndStartInput">Начало</label><input type="time" id="dndStartInput" value="23:00"></div>
+              <div><label for="dndEndInput">Конец</label><input type="time" id="dndEndInput" value="07:00"></div>
+            </div>
+            <div class="sim-dnd-note" id="dndStatusSim">Выключен</div>
+          </div>
+          <div class="sim-bat-est" id="simBatEst" aria-live="polite">
+            <span>Автономность (350 мА·ч)</span>
+            <b id="simBatEstVal">~10 ч · ≈ 35 мА</b>
+          </div>
+          <div class="row" style="margin-top:6px;gap:6px">
+            <button id="shakeTestBtn" type="button" style="flex:1">Покружить n1x</button>
+          </div>
+        </div>
+      </details>
+      <div class="note" style="font-size:12px">Синхронизируется с вкладкой «Настройки».</div>
+    </div>
+  </details>
+
+  <details class="sim-sec">
+    <summary>Настроение</summary>
+    <div class="sim-sec-body">
+      <input id="filter" placeholder="поиск: злость, страх…" autocomplete="off">
+      <div class="grid" id="moods"></div>
+    </div>
+  </details>
+
+  <details class="sim-sec">
+    <summary>Пресеты</summary>
+    <div class="sim-sec-body">
+      <div class="row" style="gap:6px">
+        <button id="presetQuickSaveBtn" type="button" class="on" style="flex:1">Сохранить текущий</button>
+        <button id="presetNewBtn" type="button" style="flex:1">+ Создать</button>
       </div>
-      <div class="preset-field">
-        <label for="presetEyeHighlight">Блики в глазах</label>
-        <select id="presetEyeHighlight">
-          <option value="none">Выкл</option>
-          <option value="classic">Классика</option>
-          <option value="anime">Аниме (двойной)</option>
-          <option value="star">Звёздочка</option>
-        </select>
+      <div class="row" style="gap:6px;margin-top:6px">
+        <button id="presetRandomBtn" type="button" style="flex:1">🎲 Рандом</button>
+        <button id="presetExportBtn" type="button" style="flex:1">Экспорт</button>
+        <button id="presetImportBtn" type="button" style="flex:1">Импорт</button>
+        <input type="file" id="presetImportInput" accept="application/json,.json" hidden>
+      </div>
+      <div id="presetStatusMsg" style="display:none;margin-top:6px;font-size:12px;color:#34c759;text-align:center"></div>
+      <div class="preset-form" id="presetForm">
+        <div class="preset-field">
+          <label for="presetNameInput">Название пресета</label>
+          <input type="text" id="presetNameInput" maxlength="32" placeholder="Например: Неоновый кот">
+        </div>
+        <div class="preset-sep">Форма и размер</div>
+        <div class="preset-form-grid">
+          <div class="preset-field">
+            <label for="presetEyeShape">Форма глаз</label>
+            <select id="presetEyeShape"></select>
+          </div>
+          <div class="preset-field">
+            <label for="presetTheme">Интерфейс</label>
+            <select id="presetTheme"></select>
+          </div>
+        </div>
+        <div class="slider-row" style="margin-top:0">
+          <label for="presetEyeSizeRange" style="min-width:92px">Размер глаз</label>
+          <input type="range" id="presetEyeSizeRange" min="0.7" max="1.3" step="0.05" value="1">
+          <output id="presetEyeSizeOut">100%</output>
+        </div>
+        <div class="slider-row" style="margin-top:0">
+          <label for="presetEyeGapRange" style="min-width:92px">Расстояние</label>
+          <input type="range" id="presetEyeGapRange" min="0.7" max="1.35" step="0.05" value="1">
+          <output id="presetEyeGapOut">100%</output>
+        </div>
+        <div class="slider-row" style="margin-top:0">
+          <label for="presetPupilScaleRange" style="min-width:92px">Размер зрачка</label>
+          <input type="range" id="presetPupilScaleRange" min="0.55" max="1.5" step="0.05" value="1">
+          <output id="presetPupilScaleOut">100%</output>
+        </div>
+
+        <div class="preset-sep">Цвета и гетерохромия</div>
+        <div class="preset-form-grid three">
+          <div class="preset-field">
+            <label for="presetEyeColor">Цвет глаз</label>
+            <div class="preset-color-wrap"><input type="color" id="presetEyeColor" value="#ffffff"><span id="presetEyeColorHex">#ffffff</span></div>
+          </div>
+          <div class="preset-field">
+            <label for="presetPupilColor">Зрачок</label>
+            <div class="preset-color-wrap"><input type="color" id="presetPupilColor" value="#050609"><span id="presetPupilColorHex">#050609</span></div>
+          </div>
+          <div class="preset-field">
+            <label for="presetUiColor">Интерфейс</label>
+            <div class="preset-color-wrap"><input type="color" id="presetUiColor" value="#ff5a1f"><span id="presetUiColorHex">#ff5a1f</span></div>
+          </div>
+        </div>
+        <div class="row" style="margin-top:0">
+          <button id="presetHeteroBtn" type="button" style="flex:1">Гетерохромия: выкл</button>
+        </div>
+        <div class="preset-form-grid" id="presetHeteroColors" style="display:none">
+          <div class="preset-field">
+            <label for="presetEyeColorRight">Глаз (прав.)</label>
+            <div class="preset-color-wrap"><input type="color" id="presetEyeColorRight" value="#6ee7d2"><span class="preset-color-hex" id="presetEyeColorRightHex">#6ee7d2</span></div>
+          </div>
+          <div class="preset-field">
+            <label for="presetPupilColorRight">Зрачок (прав.)</label>
+            <div class="preset-color-wrap"><input type="color" id="presetPupilColorRight" value="#050609"><span class="preset-color-hex" id="presetPupilColorRightHex">#050609</span></div>
+          </div>
+        </div>
+
+        <div class="preset-sep">Зрачки и блики</div>
+        <div class="preset-form-grid">
+          <div class="preset-field">
+            <label for="presetPupilStyle">Стиль зрачков</label>
+            <select id="presetPupilStyle"></select>
+          </div>
+          <div class="preset-field">
+            <label for="presetEyeHighlight">Блики в глазах</label>
+            <select id="presetEyeHighlight">
+              <option value="none">Выкл</option>
+              <option value="classic">Классика</option>
+              <option value="anime">Аниме (двойной)</option>
+              <option value="star">Звёздочка</option>
+            </select>
+          </div>
+        </div>
+        <div class="preset-field" style="display:flex;flex-direction:column;gap:5px">
+          <button id="presetEmotionPupilBtn" type="button" style="width:100%">Зрачки от эмоции: выкл</button>
+          <button id="presetAutoPupilBtn" type="button" style="width:100%">Сам меняет зрачки: выкл</button>
+          <button id="presetEyeGlowBtn" type="button" class="on" style="width:100%">Неоновое свечение: вкл</button>
+        </div>
+
+        <div class="preset-sep">Моргание и тайминги</div>
+        <div class="slider-row" style="margin-top:0">
+          <label for="presetBlinkIntervalRange" style="min-width:92px">Моргание</label>
+          <input type="range" id="presetBlinkIntervalRange" min="1" max="15" step="0.5" value="4">
+          <output id="presetBlinkIntervalOut">4 сек.</output>
+        </div>
+        <div class="slider-row" style="margin-top:0">
+          <label for="presetBlinkSpeedRange" style="min-width:92px">Скорость морг.</label>
+          <input type="range" id="presetBlinkSpeedRange" min="0.5" max="2" step="0.1" value="1">
+          <output id="presetBlinkSpeedOut">1.0x</output>
+        </div>
+        <div class="slider-row" style="margin-top:0">
+          <label for="presetPupilIntervalRange" style="min-width:92px">Смена зрачков</label>
+          <input type="range" id="presetPupilIntervalRange" min="1" max="30" step="1" value="8">
+          <output id="presetPupilIntervalOut">8 сек.</output>
+          <button id="presetPupilRandomBtn" type="button">Рандом</button>
+        </div>
+        <div class="slider-row" style="margin-top:0">
+          <label for="presetMoodIntervalRange" style="min-width:92px">Смена эмоции</label>
+          <input type="range" id="presetMoodIntervalRange" min="1" max="30" step="1" value="5">
+          <output id="presetMoodIntervalOut">5 сек.</output>
+          <button id="presetMoodRandomBtn" type="button">Рандом</button>
+        </div>
+        <div class="slider-row" style="margin-top:0">
+          <label for="presetLookIntervalRange" style="min-width:92px">Смена взгляда</label>
+          <input type="range" id="presetLookIntervalRange" min="1" max="30" step="1" value="2">
+          <output id="presetLookIntervalOut">2 сек.</output>
+          <button id="presetLookRandomBtn" type="button">Рандом</button>
+        </div>
+        <div class="row" style="gap:6px;margin-top:4px">
+          <button id="presetSaveBtn" type="button" class="on" style="flex:1">Сохранить</button>
+          <button id="presetCancelBtn" type="button" style="flex:1">Отмена</button>
+        </div>
+      </div>
+      <div class="preset-list" id="presetList"></div>
+      <details class="sim-group" style="margin-top:10px">
+        <summary>Автосмена день/ночь</summary>
+        <div class="sim-group-body">
+          <div class="row">
+            <button id="dayNightAutoBtn" type="button" style="flex:1">Автосмена день/ночь: выкл</button>
+          </div>
+          <div class="preset-form-grid" id="dayNightPickers" style="margin-top:8px">
+            <div class="preset-field">
+              <label for="dayPresetSelect">День (07–21)</label>
+              <select id="dayPresetSelect"></select>
+            </div>
+            <div class="preset-field">
+              <label for="nightPresetSelect">Ночь (21–07)</label>
+              <select id="nightPresetSelect"></select>
+            </div>
+          </div>
+        </div>
+      </details>
+    </div>
+  </details>
+
+  <details class="sim-sec">
+    <summary>Тойкоды</summary>
+    <div class="sim-sec-body">
+      <div class="toycode-grid" id="toycodeGrid"></div>
+      <div class="row" style="margin-top:8px">
+        <button id="toycodeMoodsBtn" type="button" class="on" style="flex:1">Смена настроения: вкл</button>
+        <button id="toycodeBgBtn" type="button" style="flex:1">Фон: белый</button>
       </div>
     </div>
-    <div class="preset-field" style="display:flex;flex-direction:column;gap:5px">
-      <button id="presetEmotionPupilBtn" type="button" style="width:100%">Зрачки от эмоции: выкл</button>
-      <button id="presetAutoPupilBtn" type="button" style="width:100%">Сам меняет зрачки: выкл</button>
-      <button id="presetEyeGlowBtn" type="button" class="on" style="width:100%">Неоновое свечение: вкл</button>
-    </div>
+  </details>
 
-    <div class="preset-sep">Моргание и тайминги</div>
-    <div class="slider-row" style="margin-top:0">
-      <label for="presetBlinkIntervalRange" style="min-width:92px">Моргание</label>
-      <input type="range" id="presetBlinkIntervalRange" min="1" max="15" step="0.5" value="4">
-      <output id="presetBlinkIntervalOut">4 сек.</output>
-    </div>
-    <div class="slider-row" style="margin-top:0">
-      <label for="presetBlinkSpeedRange" style="min-width:92px">Скорость морг.</label>
-      <input type="range" id="presetBlinkSpeedRange" min="0.5" max="2" step="0.1" value="1">
-      <output id="presetBlinkSpeedOut">1.0x</output>
-    </div>
-    <div class="slider-row" style="margin-top:0">
-      <label for="presetPupilIntervalRange" style="min-width:92px">Смена зрачков</label>
-      <input type="range" id="presetPupilIntervalRange" min="1" max="30" step="1" value="8">
-      <output id="presetPupilIntervalOut">8 сек.</output>
-      <button id="presetPupilRandomBtn" type="button">Рандом</button>
-    </div>
-    <div class="slider-row" style="margin-top:0">
-      <label for="presetMoodIntervalRange" style="min-width:92px">Смена эмоции</label>
-      <input type="range" id="presetMoodIntervalRange" min="1" max="30" step="1" value="5">
-      <output id="presetMoodIntervalOut">5 сек.</output>
-      <button id="presetMoodRandomBtn" type="button">Рандом</button>
-    </div>
-    <div class="slider-row" style="margin-top:0">
-      <label for="presetLookIntervalRange" style="min-width:92px">Смена взгляда</label>
-      <input type="range" id="presetLookIntervalRange" min="1" max="30" step="1" value="2">
-      <output id="presetLookIntervalOut">2 сек.</output>
-      <button id="presetLookRandomBtn" type="button">Рандом</button>
-    </div>
-    <div class="row" style="gap:6px;margin-top:4px">
-      <button id="presetSaveBtn" type="button" class="on" style="flex:1">Сохранить</button>
-      <button id="presetCancelBtn" type="button" style="flex:1">Отмена</button>
-    </div>
-  </div>
-  <div class="preset-list" id="presetList"></div>
-  <div class="row" style="margin-top:8px">
-    <button id="dayNightAutoBtn" type="button" style="flex:1">Автосмена день/ночь: выкл</button>
-  </div>
-  <div class="preset-form-grid" id="dayNightPickers" style="margin-top:6px">
-    <div class="preset-field">
-      <label for="dayPresetSelect">День (07–21)</label>
-      <select id="dayPresetSelect"></select>
-    </div>
-    <div class="preset-field">
-      <label for="nightPresetSelect">Ночь (21–07)</label>
-      <select id="nightPresetSelect"></select>
-    </div>
-  </div>
-  <div class="note">Пресеты сохраняют стиль глаз, блики, моргание, зрачки, интерфейс, их цвета, свечение и тайминги смены зрачков, эмоций и взгляда.</div>
-
-  <h2>Стиль</h2>
-  <div class="grid two" id="themes"></div>
-  <div class="note" style="margin-top:8px">Цвет интерфейса</div>
-  <div class="row" style="margin-top:4px;flex-wrap:wrap;gap:6px" id="uiColors">
-    <input type="color" id="uiColorPicker" value="#ff5a1f" title="Свой цвет интерфейса" style="width:36px;height:28px;padding:0;border:1px solid #353844;border-radius:6px;background:transparent;cursor:pointer;">
-  </div>
-  <div class="note">Меняет меню и приложения (n1x остаётся прежним). На брелоке — приложение «Стиль» в меню.</div>
-
-  <h2>Глаза n1x</h2>
-
-  <div class="sim-group">
-    <div class="sim-group-title">Форма и размер</div>
-    <div class="grid" id="eyeShapes"></div>
-    <div class="slider-row">
-      <label for="eyeSizeRange" style="min-width:92px">Размер глаз</label>
-      <input type="range" id="eyeSizeRange" min="0.7" max="1.3" step="0.05" value="1">
-      <output id="eyeSizeOut">100%</output>
-    </div>
-    <div class="slider-row" style="margin-top:4px">
-      <label for="eyeGapRange" style="min-width:92px">Расстояние</label>
-      <input type="range" id="eyeGapRange" min="0.7" max="1.35" step="0.05" value="1">
-      <output id="eyeGapOut">100%</output>
-    </div>
-    <div class="slider-row" style="margin-top:4px">
-      <label for="pupilScaleRange" style="min-width:92px">Размер зрачка</label>
-      <input type="range" id="pupilScaleRange" min="0.55" max="1.5" step="0.05" value="1">
-      <output id="pupilScaleOut">100%</output>
-    </div>
-    <div id="absOptsBox" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.08)">
-      <div class="row" style="margin-bottom:6px">
-        <button id="absGlitchBtn" type="button" class="on" style="flex:1">Глитч-эффект: вкл</button>
+  <details class="sim-sec">
+    <summary>Тамагочи</summary>
+    <div class="sim-sec-body">
+      <div id="needs"></div>
+      <div class="mono" id="petinfo" style="margin-top:8px"></div>
+      <div class="grid two" style="margin-top:8px">
+        <button id="feed">Покормить</button>
+        <button id="play">Поиграть</button>
+        <button id="chargeBtn">На зарядку ⚡</button>
+        <button id="auto" class="on">Авто-настроение</button>
       </div>
       <div class="slider-row">
-        <label for="absMiniCountRange" style="min-width:92px">Мини-глаза</label>
-        <input type="range" id="absMiniCountRange" min="0" max="28" step="1" value="18">
-        <output id="absMiniCountOut">18</output>
+        <label for="moodIntervalRange">Смена эмоции</label>
+        <input type="range" id="moodIntervalRange" min="1" max="30" step="1" value="5">
+        <output id="moodIntervalOut">5 сек.</output>
+        <button id="moodRandomBtn" type="button" title="Отключить бегунок и менять эмоции в случайное время">Рандом</button>
       </div>
-      <div class="slider-row" style="margin-top:4px">
-        <label for="absBlinkSpeedRange" style="min-width:92px">Моргание мини</label>
-        <input type="range" id="absBlinkSpeedRange" min="0.3" max="3" step="0.1" value="1">
-        <output id="absBlinkSpeedOut">1.0x</output>
+      <div class="slider-row">
+        <label for="lookIntervalRange">Смена взгляда</label>
+        <input type="range" id="lookIntervalRange" min="1" max="30" step="0.5" value="2">
+        <output id="lookIntervalOut">2 сек.</output>
+        <button id="lookRandomBtn" type="button" title="Отключить бегунок и менять взгляд в случайное время">Рандом</button>
       </div>
-    </div>
-  </div>
-
-  <div class="sim-group">
-    <div class="sim-group-title">Цвет и гетерохромия</div>
-    <div class="note" style="margin-top:0">Цвет глаз</div>
-    <div class="row" style="margin-top:4px;flex-wrap:wrap;gap:6px" id="eyeColors">
-      <input type="color" id="eyeColorPicker" value="#ffffff" title="Свой цвет глаз" style="width:36px;height:28px;padding:0;border:1px solid #353844;border-radius:6px;background:transparent;cursor:pointer;">
-    </div>
-    <div class="note" style="margin-top:8px">Цвет зрачков</div>
-    <div class="row" style="margin-top:4px;flex-wrap:wrap;gap:6px" id="pupilColors">
-      <input type="color" id="pupilColorPicker" value="#050609" title="Свой цвет зрачков" style="width:36px;height:28px;padding:0;border:1px solid #353844;border-radius:6px;background:transparent;cursor:pointer;">
-    </div>
-    <div class="row" style="margin-top:10px">
-      <button id="heteroBtn" type="button" style="flex:1">Гетерохромия: выкл</button>
-    </div>
-    <div class="preset-form-grid" id="heteroColorsBox" style="display:none;margin-top:6px">
-      <div class="preset-field">
-        <label for="eyeColorRightPicker">Правый глаз</label>
-        <div class="preset-color-wrap"><input type="color" id="eyeColorRightPicker" value="#6ee7d2"><span class="preset-color-hex" id="eyeColorRightHex">#6ee7d2</span></div>
-      </div>
-      <div class="preset-field">
-        <label for="pupilColorRightPicker">Правый зрачок</label>
-        <div class="preset-color-wrap"><input type="color" id="pupilColorRightPicker" value="#050609"><span class="preset-color-hex" id="pupilColorRightHex">#050609</span></div>
+      <div class="grid" style="margin-top:8px" id="speeds">
+        <button data-speed="1" class="on">время ×1</button>
+        <button data-speed="60">×60</button>
+        <button data-speed="600">×600</button>
+        <button id="plus1">+1 час</button>
+        <button id="plus8">+8 часов</button>
+        <button id="newpet">Новый питомец</button>
       </div>
     </div>
-  </div>
+  </details>
 
-  <div class="sim-group">
-    <div class="sim-group-title">Зрачки</div>
-    <div class="grid" id="pupilStyles"></div>
-    <div class="row" style="margin-top:8px;gap:6px">
-      <button id="emotionPupilBtn" type="button" class="on" style="flex:1">Зрачки от эмоции: вкл</button>
-      <button id="autoPupilBtn" type="button" style="flex:1">Сам меняет зрачки: выкл</button>
+  <details class="sim-sec">
+    <summary>Голос</summary>
+    <div class="sim-sec-body">
+      <div class="grid" id="voices"></div>
+      <div class="grid two" style="margin-top:6px"><button id="mute" class="on">Звук включён</button></div>
+      <div class="note" id="audio-note" style="font-size:12px">Включится после первого клика по странице.</div>
     </div>
-    <div class="slider-row">
-      <label for="pupilIntervalRange" style="min-width:92px">Смена зрачков</label>
-      <input type="range" id="pupilIntervalRange" min="1" max="30" step="1" value="8">
-      <output id="pupilIntervalOut">8 сек.</output>
-      <button id="pupilRandomBtn" type="button" title="Отключить бегунок и менять стиль зрачков в случайное время">Рандом</button>
+  </details>
+
+  <details class="sim-sec">
+    <summary>Датчики</summary>
+    <div class="sim-sec-body">
+      <div class="mono" id="readout"></div>
     </div>
-  </div>
+  </details>
 
-  <div class="sim-group">
-    <div class="sim-group-title">Блики, свечение и моргание</div>
-    <div class="grid" id="eyeHighlights"></div>
-    <div class="row" style="margin-top:8px">
-      <button id="eyeGlowBtn" type="button" class="on" style="flex:1">Неоновое свечение: вкл</button>
+  <details class="sim-sec">
+    <summary>Компьютер (пульт)</summary>
+    <div class="sim-sec-body">
+      <div class="grid" id="host">
+        <button data-k="X" data-a="1">Сопряжение</button>
+        <button data-k="X" data-a="2">Подключить</button>
+        <button data-k="X" data-a="0">Отключить</button>
+      </div>
+      <div class="mono" id="hostlog" style="margin-top:8px">брелок → компьютер: —</div>
+      <div class="note" style="font-size:12px">Shift + тянуть по экрану — указка; с нижней кнопкой — скролл.</div>
     </div>
-    <div class="slider-row">
-      <label for="blinkIntervalRange" style="min-width:92px">Частота морг.</label>
-      <input type="range" id="blinkIntervalRange" min="1" max="15" step="0.5" value="4">
-      <output id="blinkIntervalOut">4 сек.</output>
-    </div>
-    <div class="slider-row" style="margin-top:4px">
-      <label for="blinkSpeedRange" style="min-width:92px">Скорость морг.</label>
-      <input type="range" id="blinkSpeedRange" min="0.5" max="2" step="0.1" value="1">
-      <output id="blinkSpeedOut">1.0x</output>
-    </div>
-  </div>
-
-  <div class="sim-group">
-    <div class="sim-group-title">Поведение и реакции</div>
-    <div class="row" style="gap:6px">
-      <button id="nightSquintBtn" type="button" class="on" style="flex:1">Прищур ночью: вкл</button>
-      <button id="lowBatReactBtn" type="button" class="on" style="flex:1">Реакция на заряд: вкл</button>
-    </div>
-    <div class="row" style="margin-top:6px;gap:6px">
-      <button id="wakeGreetBtn" type="button" class="on" style="flex:1">Реакция на утро: вкл</button>
-      <button id="shakeReactBtn" type="button" class="on" style="flex:1">Головокружение: вкл</button>
-    </div>
-    <div class="row" style="margin-top:6px;gap:6px">
-      <button id="ecoBtn" type="button" style="flex:1">Эко: выкл</button>
-      <button id="ultraEcoBtn" type="button" style="flex:1">Мега-эко: выкл</button>
-    </div>
-    <div class="row" style="margin-top:6px;gap:6px">
-      <button id="shakeTestBtn" type="button" style="flex:1">Покружить n1x</button>
-    </div>
-  </div>
-  <div class="note">Все параметры синхронизируются с вкладкой «Настройки».</div>
-
-  <h2>Тойкоды</h2>
-  <div class="toycode-grid" id="toycodeGrid"></div>
-  <div class="row" style="margin-top:8px">
-    <button id="toycodeMoodsBtn" type="button" class="on" style="flex:1">Смена настроения: вкл</button>
-    <button id="toycodeBgBtn" type="button" style="flex:1">Фон: белый</button>
-  </div>
-  <div class="note">Отдельные лица из коллекции тойкодов. В спящем режиме n1x закрывает глазки как обычно. Отключение смены настроения влияет только на тойкоды — обычные глаза продолжают менять эмоции.</div>
-
-  <h2>Компьютер (поддельный)</h2>
-  <div class="grid" id="host">
-    <button data-k="X" data-a="1">Сопряжение</button>
-    <button data-k="X" data-a="2">Подключить</button>
-    <button data-k="X" data-a="0">Отключить</button>
-  </div>
-  <div class="mono" id="hostlog">брелок → компьютер: —</div>
-  <div class="note">Приложение «Пульт»: кнопки листают слайды (Page Down / Page Up), зажатая нижняя + наклон — скролл, палец на экране + поворот брелока — указка. С зажатым Shift нажмите на экран и тяните: палец остаётся на месте, а брелок поворачивается (указка). Так же с нижней кнопкой — скролл.</div>
-
-  <h2>Тамагочи</h2>
-  <div id="needs"></div>
-  <div class="mono" id="petinfo"></div>
-  <div class="grid two" style="margin-top:8px">
-    <button id="feed">Покормить</button>
-    <button id="play">Поиграть</button>
-    <button id="chargeBtn">На зарядку ⚡</button>
-    <button id="auto" class="on">Авто-настроение</button>
-  </div>
-  <div class="slider-row">
-    <label for="moodIntervalRange">Смена эмоции</label>
-    <input type="range" id="moodIntervalRange" min="1" max="30" step="1" value="5">
-    <output id="moodIntervalOut">5 сек.</output>
-    <button id="moodRandomBtn" type="button" title="Отключить бегунок и менять эмоции в случайное время">Рандом</button>
-  </div>
-  <div class="slider-row">
-    <label for="lookIntervalRange">Смена взгляда</label>
-    <input type="range" id="lookIntervalRange" min="1" max="30" step="0.5" value="2">
-    <output id="lookIntervalOut">2 сек.</output>
-    <button id="lookRandomBtn" type="button" title="Отключить бегунок и менять взгляд в случайное время">Рандом</button>
-  </div>
-
-  <div class="grid" style="margin-top:6px" id="speeds">
-    <button data-speed="1" class="on">время ×1</button>
-    <button data-speed="60">×60</button>
-    <button data-speed="600">×600</button>
-    <button id="plus1">+1 час</button>
-    <button id="plus8">+8 часов</button>
-    <button id="newpet">Новый питомец</button>
-  </div>
-  <div class="note">n1x сохраняется в браузере и живёт, пока вкладка закрыта: вернёшься через час — он проголодается. Ночью n1x зевает и включает эконом-режим, утром приветствует.</div>
-
-  <h2>Голос</h2>
-  <div class="grid" id="voices"></div>
-  <div class="grid two" style="margin-top:6px"><button id="mute" class="on">Звук включён</button></div>
-  <div class="note" id="audio-note">Звук включится после первого клика по странице (так требует браузер).</div>
-
-  <h2>Жесты</h2>
-  <div class="grid">
-    <button id="poke">Тык</button>
-    <button id="poke3">Тык ×3</button>
-    <button id="pet">Погладить</button>
-  </div>
-
-  <h2>Кнопки корпуса</h2>
-  <div class="grid two">
-    <button id="pwr">Верхняя · меню / открыть</button>
-    <button id="boot">Нижняя · сон / назад</button>
-    <button id="menustyle">Меню: соты</button>
-  </div>
-
-  <h2>Настроение</h2>
-  <input id="filter" placeholder="поиск: злость, страх…" autocomplete="off">
-  <div class="grid" id="moods"></div>
+  </details>
 </div>
 
 <script type="importmap">
@@ -4554,101 +4738,54 @@ function isToycodeDarkColor(col) {
 function drawToycodeClassicDarkLayers(c, id, vec) {
   const raw = TOYCODE_EXACT_VEC[id];
   const subs = getToycodeDarkSubPaths(id, raw);
-  const rimCol = '#f4f7fc';
   c.lineJoin = 'round';
   c.lineCap = 'round';
-  const strokeFillInk = (path, fillCol, rimW = 3.4) => {
-    c.strokeStyle = rimCol;
-    c.lineWidth = rimW;
-    c.stroke(path);
-    c.fillStyle = fillCol;
+  const drawLayer = (layer) => {
+    const [col, path] = layer;
+    if (vec.seam) {
+      c.strokeStyle = col;
+      c.lineWidth = 0.72;
+      c.stroke(path);
+    }
+    c.fillStyle = col;
     c.fill(path, 'evenodd');
+    if (col === '#060608') {
+      c.strokeStyle = '#f4f7fc';
+      c.lineWidth = 0.3;
+      c.stroke(path);
+    }
   };
-  if (id === 'snow_queen') {
-    if (subs.teeth) {
-      c.fillStyle = '#f8fbff';
-      for (const p of subs.teeth) c.fill(p);
-    }
-    const [c0, p0] = vec.layers[0];
-    c.fillStyle = c0;
-    c.fill(p0, 'evenodd');
-    strokeFillInk(vec.layers[1][1], '#0a0f18', 3.4);
-  } else if (id === 'miss_scarlet') {
-    if (subs.teeth) {
-      c.fillStyle = '#f8fbff';
-      for (const p of subs.teeth) c.fill(p);
-    }
-    const [, p0] = vec.layers[0];
-    c.fillStyle = '#e01d28';
-    c.fill(p0, 'evenodd');
-    strokeFillInk(vec.layers[1][1], '#0c0b0e', 3.4);
+  const fillSubs = (list, color) => {
+    if (!list) return;
+    c.fillStyle = color;
+    for (const p of list) c.fill(p);
+  };
+  if (id === 'snow_queen' || id === 'miss_scarlet') {
+    fillSubs(subs.teeth, '#ffffff');
+    drawLayer(vec.layers[0]);
+    drawLayer(vec.layers[1]);
   } else if (id === 'playful_vampire') {
-    strokeFillInk(vec.layers[1][1], '#111018', 3.6);
-    if (subs.fangs) {
-      c.fillStyle = '#f8fbff';
-      for (const p of subs.fangs) c.fill(p);
-    }
-    const [c0, p0] = vec.layers[0];
-    c.fillStyle = c0;
-    c.fill(p0, 'evenodd');
+    drawLayer(vec.layers[1]);
+    fillSubs(subs.fangs, '#ffffff');
+    drawLayer(vec.layers[0]);
   } else if (id === 'sapphire_gaze') {
-    const [c0, p0] = vec.layers[0];
-    c.fillStyle = c0;
-    c.fill(p0, 'evenodd');
-    if (subs.mouthHole) {
-      c.fillStyle = '#12060c';
-      for (const p of subs.mouthHole) c.fill(p);
-    }
-    strokeFillInk(vec.layers[2][1], '#080c14', 3.4);
-    c.fillStyle = vec.layers[1][0];
-    c.fill(vec.layers[1][1], 'evenodd');
-    if (subs.catchlights) {
-      c.fillStyle = '#ffffff';
-      for (const p of subs.catchlights) c.fill(p);
-    }
+    drawLayer(vec.layers[0]);
+    fillSubs(subs.mouthHole, '#12060c');
+    drawLayer(vec.layers[2]);
+    drawLayer(vec.layers[1]);
+    fillSubs(subs.catchlights, '#ffffff');
   } else if (id === 'green_smirk') {
-    strokeFillInk(vec.layers[1][1], '#080e0a', 3.4);
-    c.fillStyle = '#26c412';
-    c.fill(vec.layers[0][1], 'evenodd');
-    if (subs.catchlights) {
-      c.fillStyle = '#ffffff';
-      for (const p of subs.catchlights) c.fill(p);
-    }
+    drawLayer(vec.layers[1]);
+    drawLayer(vec.layers[0]);
+    fillSubs(subs.catchlights, '#ffffff');
   } else if (id === 'rainbow_barf') {
-    for (let i = 0; i < vec.layers.length - 1; i++) {
-      const [col, path] = vec.layers[i];
-      if (vec.seam) {
-        c.strokeStyle = col;
-        c.lineWidth = 0.72;
-        c.stroke(path);
-      }
-      c.fillStyle = col;
-      c.fill(path, 'evenodd');
-    }
-    strokeFillInk(vec.layers[vec.layers.length - 1][1], '#08090e', 3.4);
-    if (subs.catchlights) {
-      c.fillStyle = '#ffffff';
-      for (const p of subs.catchlights) c.fill(p);
-    }
+    for (let i = 0; i < vec.layers.length; i++) drawLayer(vec.layers[i]);
+    fillSubs(subs.catchlights, '#ffffff');
   } else if (id === 'classic_frown') {
-    if (subs.teeth) {
-      c.fillStyle = '#f8fbff';
-      for (const p of subs.teeth) c.fill(p);
-    }
-    strokeFillInk(vec.layers[0][1], '#0a0d14', 3.4);
+    fillSubs(subs.teeth, '#ffffff');
+    drawLayer(vec.layers[0]);
   } else {
-    // super_happy, yum_smile: luminous white ink on pure OLED black!
-    for (let i = 0; i < vec.layers.length; i++) {
-      const [col, path] = vec.layers[i];
-      const useCol = col === '#060608' ? rimCol : col;
-      if (vec.seam) {
-        c.strokeStyle = useCol;
-        c.lineWidth = 0.72;
-        c.stroke(path);
-      }
-      c.fillStyle = useCol;
-      c.fill(path, 'evenodd');
-    }
+    for (let i = 0; i < vec.layers.length; i++) drawLayer(vec.layers[i]);
   }
 }
 function drawToycodeVectorFace(c, id, opts = {}) {
@@ -4764,7 +4901,7 @@ function drawToycodeVectorFace(c, id, opts = {}) {
   const effBlink = opts.thumb ? 0 : Math.max(blink, moodLid, petLid);
 
   if (isSmooth) {
-    // 100% pure Canvas2D silky-smooth gradient vector art
+    // 100% pure Canvas2D silky-smooth gradient vector art (original look on both white and black backgrounds)
     if (isDarkBg) {
       const scv = getToycodeScratchCanvas();
       if (scv && scv.getContext) {
@@ -4772,26 +4909,20 @@ function drawToycodeVectorFace(c, id, opts = {}) {
         sctx.clearRect(0, 0, scv.width, scv.height);
         sctx.save();
         sctx.translate(scv.width / 2, scv.height / 2);
-        drawToycodeSmoothFace(sctx, id, effGx, effGy, effBlink, tSec, emo, isDarkBg);
+        drawToycodeSmoothFace(sctx, id, effGx, effGy, effBlink, tSec, emo, false);
         sctx.restore();
         c.save();
-        c.shadowColor = 'rgba(255, 255, 255, 0.34)';
-        c.shadowBlur = 13;
+        c.shadowColor = 'rgba(244, 247, 252, 0.9)';
+        c.shadowBlur = 0.3;
         c.shadowOffsetX = 0;
         c.shadowOffsetY = 0;
         c.drawImage(scv, -scv.width / 2, -scv.height / 2);
-        c.shadowColor = 'rgba(255, 255, 255, 0.88)';
-        c.shadowBlur = 5;
-        c.drawImage(scv, -scv.width / 2, -scv.height / 2);
-        c.shadowBlur = 0;
-        c.shadowColor = 'transparent';
-        c.drawImage(scv, -scv.width / 2, -scv.height / 2);
         c.restore();
       } else {
-        drawToycodeSmoothFace(c, id, effGx, effGy, effBlink, tSec, emo, isDarkBg);
+        drawToycodeSmoothFace(c, id, effGx, effGy, effBlink, tSec, emo, false);
       }
     } else {
-      drawToycodeSmoothFace(c, id, effGx, effGy, effBlink, tSec, emo, isDarkBg);
+      drawToycodeSmoothFace(c, id, effGx, effGy, effBlink, tSec, emo, false);
     }
   } else {
     // Razor-sharp 1:1 exact SVG Path2D vector rendering for classic graphic ToyCodes
@@ -4883,14 +5014,14 @@ function drawToycodeVectorFace(c, id, opts = {}) {
         c.quadraticCurveTo(24.5, outerY + 5.8 - b * 1.4, outerX - 1.2, outerY + thick * 0.78);
         c.quadraticCurveTo(0, topCtrlY + thick * 1.05, innerX + 0.6, innerY + 1.4 + b * 0.6);
         c.closePath();
+        c.fillStyle = spec.fg;
+        c.fill();
         if (isDarkBg) {
           c.strokeStyle = '#f4f7fc';
-          c.lineWidth = 3.2;
+          c.lineWidth = 0.3;
           c.lineJoin = 'round';
           c.stroke();
-          c.fillStyle = '#080c14';
         }
-        c.fill();
 
         c.restore();
       }
@@ -4929,12 +5060,17 @@ function drawToycodeVectorFace(c, id, opts = {}) {
           c.translate(-ex, -lidY);
         }
         c.globalAlpha = Math.min(1, b * 3.0);
-        c.strokeStyle = isDarkBg ? '#f4f7fc' : spec.fg;
-        c.lineWidth = lw;
         c.lineCap = 'round';
         c.beginPath();
         c.moveTo(ex - spec.rx * 0.88, lidY);
         c.quadraticCurveTo(ex, midY, ex + spec.rx * 0.88, lidY);
+        if (isDarkBg) {
+          c.strokeStyle = '#f4f7fc';
+          c.lineWidth = lw + 0.6;
+          c.stroke();
+        }
+        c.strokeStyle = spec.fg;
+        c.lineWidth = lw;
         c.stroke();
         c.restore();
       }
@@ -5521,17 +5657,26 @@ function drawToycodeSleepAod(ctx, id, sleepAnim, S, tSec, opts = {}) {
     ctx.restore();
   }
 
-  // 6. Sleek minimalist AOD clock, date & wake hint tinted to ToyCode palette
+  // 6. Sleek minimalist AOD clock, date & wake hint tinted to user clock color or ToyCode palette
   if (clockT > 0.01 && opts.timeLabel) {
     const tapPulse = opts.tapPulse || 0;
     const yShift = 10 * (1 - clockT) * u;
+    const rawClkCol = typeof opts.clockColor === 'string' && /^#[0-9a-f]{6}$/i.test(opts.clockColor) ? opts.clockColor.toLowerCase() : '#ffffff';
+    const hasCustomClkCol = rawClkCol !== '#ffffff';
+    const clkRgb = hasCustomClkCol
+      ? [parseInt(rawClkCol.slice(1, 3), 16), parseInt(rawClkCol.slice(3, 5), 16), parseInt(rawClkCol.slice(5, 7), 16)]
+      : null;
     ctx.save();
     ctx.textAlign = 'center';
-    ctx.fillStyle = st.text + ((0.62 + tapPulse * 0.4) * clockT).toFixed(3) + ')';
+    ctx.fillStyle = hasCustomClkCol
+      ? `rgba(${clkRgb[0]}, ${clkRgb[1]}, ${clkRgb[2]}, ${((0.84 + tapPulse * 0.25) * clockT).toFixed(3)})`
+      : st.text + ((0.72 + tapPulse * 0.35) * clockT).toFixed(3) + ')';
     ctx.font = `500 ${Math.max(12, Math.round((opts.ampm ? 34 : 42) * u))}px ${opts.font || 'Inter, system-ui, sans-serif'}`;
     ctx.fillText(opts.timeLabel, cx, 98 * u + yShift);
     if (opts.dateStr) {
-      ctx.fillStyle = st.sub + ((0.46 + tapPulse * 0.3) * clockT).toFixed(3) + ')';
+      ctx.fillStyle = hasCustomClkCol
+        ? `rgba(${Math.round(clkRgb[0] * 0.7 + 44)}, ${Math.round(clkRgb[1] * 0.7 + 46)}, ${Math.round(clkRgb[2] * 0.7 + 52)}, ${((0.64 + tapPulse * 0.25) * clockT).toFixed(3)})`
+        : st.sub + ((0.52 + tapPulse * 0.3) * clockT).toFixed(3) + ')';
       ctx.font = `500 ${Math.max(7, 12.5 * u).toFixed(1)}px ${opts.font || 'Inter, system-ui, sans-serif'}`;
       ctx.fillText(opts.dateStr, cx, 120 * u + yShift);
     }
@@ -8808,7 +8953,7 @@ function createJsFallbackPip() {
       };
     });
   }
-  const SETTINGS_SUBS = new Set(['settings_display', 'settings_clock', 'settings_board', 'settings_eyes', 'settings_toycodes', 'settings_sensors']);
+  const SETTINGS_SUBS = new Set(['settings_display', 'settings_clock', 'settings_board', 'settings_eyes', 'settings_toycodes', 'settings_presets', 'settings_sensors']);
   const isSettingsScreen = s => SETTINGS_SUBS.has(s);
   function isListScreen(s) { return s === 'menu' || s === 'games' || s === 'qr' || s === 'settings'; }
   function getSettingsMenuItems() {
@@ -8822,13 +8967,16 @@ function createJsFallbackPip() {
     const soundOn = st.volume > 0 && os.feats[3] !== false;
     const themeName = st.theme === 5 ? 'Абстракция' : st.theme === 4 ? 'Nothing OS' : st.theme === 3 ? 'Диагностика' : 'Приборка';
     const effAcc = getEffectiveAcc();
+    const pList = Array.isArray(stylePresets) ? stylePresets : [];
+    const pAct = pList.find(x => x.id === activeStylePresetId);
     return [
       { id: 'settings_display', label: 'Экран и питание', sub: `Яркость ${Math.round(os.ultraEco ? Math.min(25, os.bright || 80) : (os.bright || 80))}% · ${os.ultraEco ? 'Мега-эко' : os.eco ? 'Эко вкл' : 'Обычный'}`, badge: effAcc, icon: 'display' },
       { id: 'settings_clock', label: 'Часы и дата', sub: `${pClk.hh}:${pClk.mm}${pClk.ampm ? ' ' + pClk.ampm : ''} · ${pClk.dateShort}`, badge: effAcc, icon: 'clock' },
       { id: 'settings_board', label: 'Инфо о плате', sub: `АКБ ${tel.batPct}% · ${tel.sramUsedKb}KB · ${tel.tempC.toFixed(1)}°C`, badge: effAcc, icon: 'board' },
       { id: 'settings_eyes', label: 'Глаза и вид', sub: `${curToy !== 'none' ? TOYCODE_NAMES[curToy] : (EYE_SHAPE_NAMES[curEye.shape] || 'Обычные')} · ${themeName}`, badge: effAcc, icon: 'pip' },
       { id: 'settings_toycodes', label: 'Тойкоды', sub: TOYCODE_NAMES[curToy] || 'Выкл', badge: effAcc, icon: 'pip' },
-      { id: 'settings_sensors', label: 'Датчики и звук', sub: `Звук ${soundOn && !os.ultraEco ? 'вкл' : 'выкл'} · Сон ${os.ultraEco ? '10 с' : (POWER_NAMES[os.power] || os.power + 'с')}`, badge: effAcc, icon: 'sensors' }
+      { id: 'settings_presets', label: 'Пресеты', sub: pAct ? `${pAct.name} · ${pList.length} шт.` : `${pList.length} шт. в памяти`, badge: effAcc, icon: 'pip' },
+      { id: 'settings_sensors', label: 'Датчики и звук', sub: `BT ${os.ble !== false && !os.ultraEco ? 'вкл' : 'выкл'} · Wi-Fi ${os.wifi !== false && !os.ultraEco ? 'вкл' : 'выкл'} · Гиро ${os.gyro !== false ? 'вкл' : 'выкл'}`, badge: effAcc, icon: 'sensors' }
     ];
   }
   function getScreenDepth(scr) {
@@ -9771,6 +9919,7 @@ function createJsFallbackPip() {
     settings_board: 'ИНФО О ПЛАТЕ',
     settings_eyes: 'ГЛАЗА И ВИД',
     settings_toycodes: 'ТОЙКОДЫ',
+    settings_presets: 'ПРЕСЕТЫ',
     settings_sensors: 'ДАТЧИКИ И ЗВУК'
   };
   function formatUptimeSim(sec) {
@@ -9794,7 +9943,11 @@ function createJsFallbackPip() {
     const sramTotalKb = 512;
     const psramTotalMb = 8.0;
     const gameLoad = GAME_IDS.has(st.screen) ? 1 : (st.screen === 'qr_view' ? 0.5 : 0);
-    const targetTemp = 31.2 + (bright / 100) * 4.4 + (charging ? 4.6 : 0) + (ultraEco ? -4.2 : eco ? -2.8 : 1.9) + (st.asleep ? -3.0 : gameLoad * 2.5 + 0.5);
+    const bleOn = os.ble !== false && !ultraEco;
+    const wifiOn = os.wifi !== false && !ultraEco;
+    const gyroOn = os.gyro !== false;
+    const radioDelta = (bleOn ? 0 : (ultraEco ? 0 : -0.6)) + (wifiOn ? 0 : (ultraEco ? 0 : -1.4)) + (gyroOn ? 0 : -0.3);
+    const targetTemp = 31.2 + (bright / 100) * 4.4 + (charging ? 4.6 : 0) + (ultraEco ? -4.2 : eco ? -2.8 : 1.9) + radioDelta + (st.asleep ? -3.0 : gameLoad * 2.5 + 0.5);
     const targetSram = Math.round(196 + gameLoad * 34 + (st.theme === 4 ? 18 : 6) + (charging ? 4 : 0));
     const targetPsram = Number((2.1 + gameLoad * 0.75 + (st.theme === 4 ? 0.45 : 0.15)).toFixed(2));
     if (dt > 0) {
@@ -9833,6 +9986,9 @@ function createJsFallbackPip() {
       tempC,
       eco,
       ultraEco,
+      bleOn,
+      wifiOn,
+      gyroOn,
       bright,
       fps: ultraEco ? Math.min(12, Math.max(1, Math.round(typeof fps === 'number' ? fps : 12))) : Math.max(1, Math.round(typeof fps === 'number' ? fps : 60)),
       uptimeStr: formatUptimeSim(tSec)
@@ -9852,13 +10008,16 @@ function createJsFallbackPip() {
 
     const curToy = typeof getToycode === 'function' ? getToycode() : 'none';
     if (scr === 'settings') {
+      const pList = Array.isArray(stylePresets) ? stylePresets : [];
+      const pAct = pList.find(x => x.id === activeStylePresetId);
       return [
         { id: 'cat_display', kind: 'nav', target: 'settings_display', label: 'Экран и питание', sub: `Яркость ${Math.round(os.ultraEco ? Math.min(25, os.bright || 80) : (os.bright || 80))}% · ${os.ultraEco ? 'Мега-эко' : os.eco ? 'Эко вкл' : 'Обычный'}`, badge: '#ff9f0a', on: true },
         { id: 'cat_clock', kind: 'nav', target: 'settings_clock', label: 'Часы и дата', sub: `${pClk.hh}:${pClk.mm}${pClk.ampm ? ' ' + pClk.ampm : ''} · ${pClk.dateShort} · ${pClk.tzLabel || 'Авто'}`, badge: '#38bdf8', on: true },
         { id: 'cat_board', kind: 'nav', target: 'settings_board', label: 'Инфо о плате', sub: `АКБ ${tel.batPct}% · ${tel.sramUsedKb}KB · ${tel.tempC.toFixed(1)}°C`, badge: '#34c759', on: true },
         { id: 'cat_eyes', kind: 'nav', target: 'settings_eyes', label: 'Глаза и вид', sub: `${curToy !== 'none' ? TOYCODE_NAMES[curToy] : (EYE_SHAPE_NAMES[curEye.shape] || 'Обычные')} · ${st.theme === 5 ? 'Абстракция' : st.theme === 4 ? 'Nothing OS' : st.theme === 3 ? 'Диагностика' : 'Приборка'}`, badge: '#bf5af2', on: true },
         { id: 'cat_toycodes', kind: 'nav', target: 'settings_toycodes', label: 'Тойкоды', sub: TOYCODE_NAMES[curToy] || 'Выкл', badge: '#38bdf8', on: curToy !== 'none' },
-        { id: 'cat_sensors', kind: 'nav', target: 'settings_sensors', label: 'Датчики и звук', sub: `Звук ${soundOn && !os.ultraEco ? 'вкл' : 'выкл'} · Авто-сон ${os.ultraEco ? '10 с' : (POWER_NAMES[os.power] || os.power + 'с')}`, badge: '#ff5a1f', on: true }
+        { id: 'cat_presets', kind: 'nav', target: 'settings_presets', label: 'Пресеты', sub: pAct ? `${pAct.name} · ${pList.length} шт.` : `${pList.length} шт. в памяти`, badge: '#ff375f', on: !!pAct },
+        { id: 'cat_sensors', kind: 'nav', target: 'settings_sensors', label: 'Датчики и звук', sub: `BT ${os.ble !== false && !os.ultraEco ? 'вкл' : 'выкл'} · Wi-Fi ${os.wifi !== false && !os.ultraEco ? 'вкл' : 'выкл'} · Гиро ${os.gyro !== false ? 'вкл' : 'выкл'}`, badge: '#ff5a1f', on: true }
       ];
     }
     if (scr === 'settings_display') {
@@ -9918,8 +10077,41 @@ function createJsFallbackPip() {
         }))
       ];
     }
+    if (scr === 'settings_presets') {
+      const pList = Array.isArray(stylePresets) ? stylePresets : [];
+      const rows = [
+        { id: 'preset_save_cur', kind: 'action', label: '+ Сохранить тек.', val: `${Math.min(pList.length, 12)}/12`, on: true },
+        { id: 'preset_random', kind: 'action', label: 'Рандом стиль', val: 'Создать', on: true }
+      ];
+      pList.forEach((p, idx) => {
+        rows.push({
+          id: 'preset_item_' + idx,
+          kind: 'toggle',
+          presetId: p.id,
+          hasThumb: true,
+          presetEyeColor: p.eyeColor || '#ffffff',
+          presetPupilColor: p.pupilColor || '#050609',
+          presetUiColor: p.uiColor || '#ff5a1f',
+          presetToycodeId: p.toycode || 'none',
+          label: p.name || `Пресет ${idx + 1}`,
+          val: p.id === activeStylePresetId ? 'Вкл' : '',
+          on: p.id === activeStylePresetId
+        });
+      });
+      if (pList.some(p => p.id === activeStylePresetId)) {
+        rows.push({ id: 'preset_del_active', kind: 'action', label: 'Удалить активный', val: '×', on: false });
+      }
+      return rows;
+    }
     if (scr === 'settings_sensors') {
+      const bleEff = os.ble !== false && !os.ultraEco;
+      const wifiEff = os.wifi !== false && !os.ultraEco;
+      const gyroEff = os.gyro !== false;
       return [
+        { id: 'ble', kind: 'toggle', label: 'Bluetooth', val: os.ultraEco ? 'Эко' : (bleEff ? 'Вкл' : 'Выкл'), on: bleEff },
+        { id: 'wifi', kind: 'toggle', label: 'Wi-Fi', val: os.ultraEco ? 'Эко' : (wifiEff ? 'Вкл' : 'Выкл'), on: wifiEff },
+        { id: 'gyro', kind: 'toggle', label: 'Гироскоп', val: gyroEff ? 'Вкл' : 'Выкл', on: gyroEff },
+        { id: 'dnd', kind: 'toggle', label: 'Не беспокоить', val: os.dndEnabled ? (typeof isDndActiveNow === 'function' && isDndActiveNow() ? 'Активен' : `${os.dndStart || '23:00'}–${os.dndEnd || '07:00'}`) : 'Выкл', on: !!os.dndEnabled },
         { id: 'sound', kind: 'toggle', label: 'Звук', val: soundOn ? 'Вкл' : 'Выкл', on: soundOn },
         { id: 'autoMood', kind: 'toggle', label: 'Авто-эмоции', val: st.auto ? 'Вкл' : 'Выкл', on: !!st.auto },
         { id: 'facedown', kind: 'toggle', label: 'Сон вниз экраном', val: os.feats[2] !== false ? 'Вкл' : 'Выкл', on: os.feats[2] !== false },
@@ -10513,14 +10705,22 @@ function createJsFallbackPip() {
         }
       }
       const osBrightCfg = typeof getOsSettings === 'function' ? getOsSettings() : { bright: 80 };
-      const brightValAll = Math.max(10, Math.min(100, osBrightCfg.bright || 80));
+      const dndActNow = typeof isDndActiveNow === 'function' && isDndActiveNow();
+      const rawBrightAll = Math.max(10, Math.min(100, osBrightCfg.bright || 80));
+      const dndCapAll = Math.max(10, Math.min(50, Number(osBrightCfg.dndBright) || 20));
+      const brightValAll = dndActNow ? Math.min(rawBrightAll, dndCapAll) : rawBrightAll;
       const isPipFaceAll = scr === 'pip' && !st.aod;
+      const isAodAll = scr === 'pip' && !!st.aod;
       if (brightValAll < 100 && scr !== 'torch' && scr !== 'qr_view' && !(isPipFaceAll && brightValAll >= 80)) {
-        const dimAlpha = isPipFaceAll ? ((80 - brightValAll) / 70) * 0.62 : ((1 - brightValAll / 100) * 0.58);
-        destCtx.save();
-        destCtx.fillStyle = `rgba(0,0,0,${dimAlpha.toFixed(3)})`;
-        destCtx.fillRect(0, 0, S, S);
-        destCtx.restore();
+        const dimAlpha = isAodAll
+          ? (dndActNow || brightValAll < 50 ? Math.min(0.22, ((50 - Math.min(50, brightValAll)) / 40) * 0.22) : 0)
+          : (isPipFaceAll ? ((80 - brightValAll) / 70) * 0.62 : ((1 - brightValAll / 100) * 0.58));
+        if (dimAlpha > 0.005) {
+          destCtx.save();
+          destCtx.fillStyle = `rgba(0,0,0,${dimAlpha.toFixed(3)})`;
+          destCtx.fillRect(0, 0, S, S);
+          destCtx.restore();
+        }
       }
     } finally {
       st.screen = savedScr;
@@ -10647,10 +10847,14 @@ function createJsFallbackPip() {
     ctx.save();
     ctx.textAlign = 'center';
     if (clockT > 0.01) {
-      ctx.fillStyle = `rgba(218, 224, 236, ${((0.52 + tapPulse * 0.45) * clockT).toFixed(3)})`;
+      const clkColN = typeof clockCfg.color === 'string' && /^#[0-9a-f]{6}$/i.test(clockCfg.color) ? clockCfg.color.toLowerCase() : '#ffffff';
+      const customClkN = clkColN !== '#ffffff';
+      const [crN, cgN, cbN] = customClkN ? parseCssRgb(clkColN) : [218, 224, 236];
+      ctx.fillStyle = `rgba(${crN}, ${cgN}, ${cbN}, ${Math.min(1, ((customClkN ? 0.84 : 0.68) + tapPulse * 0.30) * clockT).toFixed(3)})`;
       ctx.font = `600 ${pAod.ampm ? 34 : 42}px "Courier New", monospace`;
       ctx.fillText(timeLabel, S / 2, 114 + yShift);
-      ctx.fillStyle = `rgba(148, 163, 184, ${((0.40 + tapPulse * 0.35) * clockT).toFixed(3)})`;
+      const [drN, dgN, dbN] = customClkN ? [Math.round(crN * 0.72 + 42), Math.round(cgN * 0.72 + 44), Math.round(cbN * 0.72 + 50)] : [148, 163, 184];
+      ctx.fillStyle = `rgba(${drN}, ${dgN}, ${dbN}, ${Math.min(1, ((customClkN ? 0.62 : 0.48) + tapPulse * 0.25) * clockT).toFixed(3)})`;
       ctx.font = '500 13px "Courier New", monospace';
       ctx.fillText(pAod.dateStr, S / 2, 138 + yShift);
     }
@@ -14086,7 +14290,25 @@ function createJsFallbackPip() {
               const tcR = 14.5;
               ctx.save();
               ctx.beginPath(); ctx.arc(tcX, tcY, tcR, 0, Math.PI * 2); ctx.clip();
-              if (r.toycodeId && r.toycodeId !== 'none') {
+              if (r.presetId) {
+                if (r.presetToycodeId && r.presetToycodeId !== 'none') {
+                  const tcMenuBg = '#ffffff';
+                  ctx.fillStyle = tcMenuBg;
+                  ctx.fillRect(tcX - tcR, tcY - tcR, tcR * 2, tcR * 2);
+                  ctx.save();
+                  ctx.translate(tcX, tcY);
+                  ctx.scale((tcR * 2) / 258, (tcR * 2) / 258);
+                  drawToycodeVectorFace(ctx, r.presetToycodeId, { thumb: true, bg: tcMenuBg });
+                  ctx.restore();
+                } else {
+                  ctx.fillStyle = r.presetEyeColor || '#ffffff';
+                  ctx.fillRect(tcX - tcR, tcY - tcR, tcR * 2, tcR * 2);
+                  ctx.fillStyle = r.presetPupilColor || '#050609';
+                  ctx.beginPath(); ctx.arc(tcX, tcY, 6, 0, Math.PI * 2); ctx.fill();
+                  ctx.fillStyle = r.presetUiColor || acc;
+                  ctx.beginPath(); ctx.arc(tcX + 7, tcY - 7, 3.5, 0, Math.PI * 2); ctx.fill();
+                }
+              } else if (r.toycodeId && r.toycodeId !== 'none') {
                 const tcMenuBg = typeof getToycodeBgHex === 'function' ? getToycodeBgHex() : '#ffffff';
                 ctx.fillStyle = tcMenuBg;
                 ctx.fillRect(tcX - tcR, tcY - tcR, tcR * 2, tcR * 2);
@@ -14133,6 +14355,21 @@ function createJsFallbackPip() {
               ctx.fillStyle = acc;
               ctx.font = `700 13.5px ${font}`;
               ctx.fillText(r.val, minusX - 8, r.y + r.h / 2 + 1, 102);
+            } else if (r.kind === 'toggle' && r.id !== 'clock24h') {
+              const swW = 42, swH = 22;
+              const swX = r.x + r.w - 14 - swW;
+              const swY = r.y + (r.h - swH) / 2;
+              ctx.fillStyle = r.on ? acc : 'rgba(255,255,255,0.16)';
+              ctx.beginPath(); ctx.roundRect(swX, swY, swW, swH, swH / 2); ctx.fill();
+              if (!r.on) {
+                ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+              }
+              const knobR = 8;
+              const knobX = r.on ? (swX + swW - knobR - 3) : (swX + knobR + 3);
+              ctx.fillStyle = '#ffffff';
+              ctx.beginPath(); ctx.arc(knobX, r.y + r.h / 2, knobR, 0, Math.PI * 2); ctx.fill();
             } else {
               ctx.textAlign = 'right';
               ctx.fillStyle = r.on ? acc : '#71717a';
@@ -14293,6 +14530,7 @@ function createJsFallbackPip() {
         ampm: !!pTc.ampm,
         tapPulse: tcTapPulse,
         wakeTapCount,
+        clockColor: clockCfgTc.color || '#ffffff',
         hideHint: !!dotMatrixPass
       });
       if (chargeOverlayUntil > tSec) drawChargeBezelOverlay(true);
@@ -14310,10 +14548,14 @@ function createJsFallbackPip() {
       ctx.save();
       ctx.textAlign = 'center';
       if (clockAlpha > 0.01) {
-        ctx.fillStyle = `rgba(205, 216, 234, ${((0.44 + tapPulse * 0.5) * clockAlpha).toFixed(3)})`;
+        const clkColA = typeof clockCfg.color === 'string' && /^#[0-9a-f]{6}$/i.test(clockCfg.color) ? clockCfg.color.toLowerCase() : '#ffffff';
+        const customClkA = clkColA !== '#ffffff';
+        const [crA, cgA, cbA] = customClkA ? parseCssRgb(clkColA) : [215, 225, 240];
+        ctx.fillStyle = `rgba(${crA}, ${cgA}, ${cbA}, ${Math.min(1, ((customClkA ? 0.86 : 0.68) + tapPulse * 0.32) * clockAlpha).toFixed(3)})`;
         ctx.font = `500 ${pAod.ampm ? 36 : 44}px ${font}`;
         ctx.fillText(timeLabel, cxA, 114 + yShift);
-        ctx.fillStyle = `rgba(148, 163, 184, ${((0.34 + tapPulse * 0.4) * clockAlpha).toFixed(3)})`;
+        const [drA, dgA, dbA] = customClkA ? [Math.round(crA * 0.72 + 42), Math.round(cgA * 0.72 + 44), Math.round(cbA * 0.72 + 50)] : [148, 163, 184];
+        ctx.fillStyle = `rgba(${drA}, ${dgA}, ${dbA}, ${Math.min(1, ((customClkA ? 0.62 : 0.48) + tapPulse * 0.25) * clockAlpha).toFixed(3)})`;
         ctx.font = `500 13px ${font}`;
         ctx.fillText(dateStr, cxA, 138 + yShift);
       }
@@ -14361,8 +14603,8 @@ function createJsFallbackPip() {
       const rL = Math.round(startRgb[0] + (targetRgb[0] - startRgb[0]) * dimT);
       const gL = Math.round(startRgb[1] + (targetRgb[1] - startRgb[1]) * dimT);
       const bL = Math.round(startRgb[2] + (targetRgb[2] - startRgb[2]) * dimT);
-      const aBase = (isDefaultWhiteAod ? 0.44 : 0.56) + tapPulse;
-      const aL = 0.88 + (aBase - 0.88) * dimT;
+      const aBase = (isDefaultWhiteAod ? 0.68 : 0.86) + tapPulse;
+      const aL = Math.min(1, 0.94 + (aBase - 0.94) * dimT);
       ctx.lineWidth = 15 - 2 * dimT;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
@@ -14370,7 +14612,7 @@ function createJsFallbackPip() {
       const N_ARC = 22;
       const radSleep = 58;
       const spanSleep = 50;
-      const sleepGlowA = 0.115 * (1 - dimT * 0.55) + tapPulse * 0.18;
+      const sleepGlowA = (isDefaultWhiteAod ? 0.14 : 0.19) * (1 - dimT * 0.35) + tapPulse * 0.22;
       const buildSleepArcPts = exA => {
         const pts = [];
         for (let i = 0; i <= N_ARC; i++) {
@@ -16382,13 +16624,14 @@ function createJsFallbackPip() {
       void tz;
       if (typeof now !== 'number' || !Number.isFinite(now)) return;
       currentSimNow = now;
+      if (typeof syncDndSleepState === 'function') syncDndSleepState();
       if (!nextAutoNapSimAt) nextAutoNapSimAt = now + 480 + Math.random() * 420;
       if (lastSimTime == null) { lastSimTime = now; return; }
       const dtSim = Math.max(0, Math.min(30 * 86400, now - lastSimTime));
       lastSimTime = now;
       const checkSleepWake = (prevVigor, isTimeJump) => {
         if (st.asleep) {
-          if (!st.faceDown && st.vigor >= 1 && (sleepMode === 'vigor' || prevVigor < 1)) {
+          if (!st.faceDown && sleepMode !== 'dnd' && st.vigor >= 1 && (sleepMode === 'vigor' || prevVigor < 1)) {
             wakePip('cheerful');
           }
         } else if (st.vigor < 0.05 && !st.faceDown && !GAME_IDS.has(st.screen) && (isTimeJump || tSec >= vigorWakeGraceUntil)) {
@@ -17011,6 +17254,28 @@ function createJsFallbackPip() {
                 setToycodeBg(toycodeBg === 'black' ? 'white' : 'black', true);
               } else if (r.toycodeId) {
                 setToycode(r.toycodeId, true);
+              } else if (r.id === 'preset_save_cur' && typeof captureCurrentStylePreset === 'function') {
+                const np = captureCurrentStylePreset();
+                if (np) {
+                  stylePresets.unshift(np);
+                  activeStylePresetId = np.id;
+                  saveStylePresets(true);
+                  renderStylePresets();
+                  if (typeof showPresetStatus === 'function') showPresetStatus(`Сохранено: «${np.name}»`);
+                }
+              } else if (r.id === 'preset_random' && typeof createRandomStylePreset === 'function') {
+                createRandomStylePreset();
+              } else if (r.id === 'preset_del_active') {
+                if (activeStylePresetId) {
+                  stylePresets = stylePresets.filter(x => x.id !== activeStylePresetId);
+                  activeStylePresetId = '';
+                  saveStylePresets(true);
+                  renderStylePresets();
+                  settingsScrollTarget = Math.min(settingsScrollTarget, getOsSettingsMaxScroll());
+                }
+              } else if (r.presetId && Array.isArray(stylePresets)) {
+                const targetP = stylePresets.find(x => x.id === r.presetId);
+                if (targetP && typeof applyStylePreset === 'function') applyStylePreset(targetP, true);
               } else if (r.id === 'eyeGlow') {
                 eyeGlow = !eyeGlow;
                 store.set('keypet.eyeGlow', eyeGlow ? '1' : '0');
@@ -17040,6 +17305,14 @@ function createJsFallbackPip() {
                 st.ultraEco = nextUltra;
                 st.eco = nextUltra || !!os.eco;
                 syncOsSettingFromUi({ ultraEco: nextUltra });
+              } else if (r.id === 'ble') {
+                syncOsSettingFromUi({ ble: os.ble === false });
+              } else if (r.id === 'wifi') {
+                syncOsSettingFromUi({ wifi: os.wifi === false });
+              } else if (r.id === 'gyro') {
+                syncOsSettingFromUi({ gyro: os.gyro === false });
+              } else if (r.id === 'dnd') {
+                syncOsSettingFromUi({ dndEnabled: !os.dndEnabled });
               } else if (r.id === 'facedown') {
                 syncOsSettingFromUi({ feats: { ...os.feats, 2: os.feats[2] === false } });
               } else if (r.id === 'shake') {
@@ -17342,7 +17615,7 @@ function createJsFallbackPip() {
       if (ch === 'L') phoneState = a === 2 ? 'подключён' : a === 1 ? 'сопряжение' : 'отключён';
       if (ch === 'N') {
         const os = typeof getOsSettings === 'function' ? getOsSettings() : { privacy: 1 };
-        if (os.privacy === 2) return;
+        if (os.privacy === 2 || (typeof isDndActiveNow === 'function' && isDndActiveNow())) return;
         idleBlanked = false; displayOn = true; lastActivityAt = tSec;
         phoneState = 'уведомление';
         notifyBannerText = os.privacy === 0 ? 'iPhone: новое сообщение' : 'Уведомление (скрыто)';
@@ -17556,7 +17829,14 @@ function createJsFallbackPip() {
       return reactTextPtr;
     },
     _sim_imu: (ax, ay, az, dt) => {
-      const os = typeof getOsSettings === 'function' ? getOsSettings() : { feats: { 0: true, 2: true } };
+      const os = typeof getOsSettings === 'function' ? getOsSettings() : { feats: { 0: true, 2: true }, gyro: true };
+      if (os.gyro === false) {
+        st.tilt = [0, 0];
+        st.shake = 0;
+        [eyeOffset[0], eyeVel[0]] = smoothDamp(eyeOffset[0], eyeVel[0], 0, 0.25, dt);
+        [eyeOffset[1], eyeVel[1]] = smoothDamp(eyeOffset[1], eyeVel[1], 0, 0.25, dt);
+        return;
+      }
       st.tilt = [Math.max(-1, Math.min(1, ax)), Math.max(-1, Math.min(1, -az))];
       [eyeOffset[0], eyeVel[0]] = smoothDamp(eyeOffset[0], eyeVel[0], st.tilt[0], 0.32, dt);
       [eyeOffset[1], eyeVel[1]] = smoothDamp(eyeOffset[1], eyeVel[1], st.tilt[1], 0.32, dt);
@@ -17621,6 +17901,8 @@ function createJsFallbackPip() {
       }
     },
     _sim_gyro: (gx, gy, gz, dt) => {
+      const os = typeof getOsSettings === 'function' ? getOsSettings() : { gyro: true };
+      if (os.gyro === false) { spinEnergy = 0; return; }
       const spd = Math.hypot(gx || 0, gy || 0, gz || 0);
       spinEnergy = Math.max(0, spinEnergy * Math.exp(-dt * 1.45) + (spd > 95 ? (spd / 220) * dt * 2.2 : 0));
       if (typeof isShakeReactEnabled !== 'function' || !isShakeReactEnabled()) return;
@@ -19003,6 +19285,13 @@ function createJsFallbackPip() {
       renderScreen();
     },
     _sim_board_stats: () => getBoardTelemetry(0),
+    _sim_sleep_dnd: (goSleep) => {
+      if (goSleep) {
+        if (!st.asleep && !GAME_IDS.has(st.screen)) sleepPip('dnd', false);
+      } else if (st.asleep && sleepMode === 'dnd') {
+        wakePip('sleepy');
+      }
+    },
     _sim_status: () => allocStr(JSON.stringify({ ...st, sleepMode }))
   };
   return M;
@@ -19151,8 +19440,8 @@ dev.add(lathe([new THREE.Vector2(GLASS_R + 0.55, GLASS_Z + 0.14), new THREE.Vect
 const screenTex = new THREE.CanvasTexture(screenCanvas);
 screenTex.colorSpace = THREE.SRGBColorSpace;
 screenTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x000000, roughness: 0.05,
-  emissive: 0xffffff, emissiveMap: screenTex, envMapIntensity: 0.025, specularIntensity: 0.35 });
+const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x000000, roughness: 0.08,
+  emissive: 0xffffff, emissiveMap: screenTex, envMapIntensity: 0.004, specularIntensity: 0.04 });
 glassMat.toneMapped = false; // the panel's own colors, not the scene's tone curve
 const screen = new THREE.Mesh(new THREE.CircleGeometry(GLASS_R, 160), glassMat);
 screen.position.z = GLASS_Z;
@@ -19230,8 +19519,11 @@ function padMove(e) {
   faceDown = false; flipBtn.classList.remove('on');
   syncDot();
 }
-pad.addEventListener('pointerdown', e => { pad.setPointerCapture(e.pointerId); padMove(e); });
-pad.addEventListener('pointermove', e => { if (e.buttons) padMove(e); });
+let padActive = false;
+pad.addEventListener('pointerdown', e => { padActive = true; pad.setPointerCapture(e.pointerId); padMove(e); });
+pad.addEventListener('pointermove', e => { if (padActive || e.buttons) padMove(e); });
+pad.addEventListener('pointerup', () => { padActive = false; });
+pad.addEventListener('pointercancel', () => { padActive = false; });
 
 const flipBtn = document.getElementById('flip');
 flipBtn.onclick = () => {
@@ -19272,8 +19564,19 @@ function releaseButton(b) {
   if (held === b) held = null;
 }
 const canvas = renderer.domElement;
+const activePtrs = new Map();
+let pinchDist0 = 0, pinchCam0 = camDist;
 canvas.addEventListener('pointerdown', e => {
   canvas.setPointerCapture(e.pointerId);
+  activePtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (activePtrs.size === 2) {
+    if (touch) { M._sim_touch(touch[0], touch[1], 0); touch = null; }
+    drag = null;
+    const pts = [...activePtrs.values()];
+    pinchDist0 = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+    pinchCam0 = camDist;
+    return;
+  }
   const h = hit(e);
   if (h && h.object === screen) {
     const sp = screenPoint(h);
@@ -19290,6 +19593,13 @@ canvas.addEventListener('pointerdown', e => {
   }
 });
 canvas.addEventListener('pointermove', e => {
+  if (activePtrs.has(e.pointerId)) activePtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (activePtrs.size >= 2 && pinchDist0 > 10) {
+    const pts = [...activePtrs.values()];
+    const d = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+    if (d > 10) camDist = Math.min(320, Math.max(90, pinchCam0 * (pinchDist0 / d)));
+    return;
+  }
   if (touch && !drag) {
     const h = hit(e);
     if (h && h.object === screen) {
@@ -19334,7 +19644,9 @@ canvas.addEventListener('contextmenu', e => {
   const h = hit(e);
   if (h && h.object === screen) e.preventDefault();
 });
-const release = () => {
+const release = (e) => {
+  if (e && e.pointerId !== undefined) activePtrs.delete(e.pointerId);
+  if (activePtrs.size < 2) pinchDist0 = 0;
   if (touch) M._sim_touch(touch[0], touch[1], 0);
   if (held) releaseButton(held);
   touch = drag = null;
@@ -19409,7 +19721,7 @@ function applyUiColorCss(hex) {
       btn.style.outlineOffset = '2px';
     });
   }
-  if (uiPicker) uiPicker.value = c;
+  if (uiPicker && document.activeElement !== uiPicker) uiPicker.value = c;
 }
 function readOsSettingsFromStorage() {
   const num = (k, def) => {
@@ -19442,6 +19754,15 @@ function readOsSettingsFromStorage() {
     bright: Math.max(10, Math.min(100, num('keypet.bright', 80))),
     eco: store.get('keypet.eco') === '1',
     ultraEco: store.get('keypet.ultraEco') === '1',
+    ble: store.get('keypet.ble') !== '0',
+    wifi: store.get('keypet.wifi') !== '0',
+    gyro: store.get('keypet.gyro') !== '0',
+    dndEnabled: store.get('keypet.dndEnabled') === '1',
+    dndStart: /^\d{2}:\d{2}$/.test(store.get('keypet.dndStart') || '') ? store.get('keypet.dndStart') : '23:00',
+    dndEnd: /^\d{2}:\d{2}$/.test(store.get('keypet.dndEnd') || '') ? store.get('keypet.dndEnd') : '07:00',
+    dndBright: Math.max(10, Math.min(50, num('keypet.dndBright', 20))),
+    dndSleep: store.get('keypet.dndSleep') !== '0',
+    dndMute: store.get('keypet.dndMute') !== '0',
     privacy: [0, 1, 2].includes(num('keypet.privacy', 1)) ? num('keypet.privacy', 1) : 1,
     links,
     feats
@@ -19473,6 +19794,124 @@ function syncUltraEcoBtnUi() {
     eBtn.classList.toggle('on', eOn);
     eBtn.textContent = eOn ? 'Эко: вкл' : 'Эко: выкл';
   }
+  const btEl = document.getElementById('bleToggle');
+  if (btEl) btEl.checked = osSettings.ble !== false;
+  const wfEl = document.getElementById('wifiToggle');
+  if (wfEl) wfEl.checked = osSettings.wifi !== false;
+  const gyEl = document.getElementById('gyroToggle');
+  if (gyEl) gyEl.checked = osSettings.gyro !== false;
+  const dndEl = document.getElementById('dndToggle');
+  if (dndEl) dndEl.checked = !!osSettings.dndEnabled;
+  const dndSEl = document.getElementById('dndStartInput');
+  if (dndSEl) dndSEl.value = osSettings.dndStart || '23:00';
+  const dndEEl = document.getElementById('dndEndInput');
+  if (dndEEl) dndEEl.value = osSettings.dndEnd || '07:00';
+  const dndWrap = document.getElementById('dndSimWrap');
+  if (dndWrap) dndWrap.style.opacity = osSettings.dndEnabled ? '1' : '0.6';
+  const dndNote = document.getElementById('dndStatusSim');
+  if (dndNote) {
+    if (!osSettings.dndEnabled) {
+      dndNote.classList.remove('active');
+      dndNote.textContent = 'Выключен';
+    } else {
+      const act = isDndActiveNow();
+      dndNote.classList.toggle('active', act);
+      dndNote.textContent = act ? `Активен до ${osSettings.dndEnd || '07:00'}` : `Расписание: ${osSettings.dndStart || '23:00'}–${osSettings.dndEnd || '07:00'}`;
+    }
+  }
+  updateSimBatteryAutonomyUi();
+}
+function parseHHMMSim(str, fallback = 0) {
+  const m = /^(\d{2}):(\d{2})$/.exec(String(str || ''));
+  if (!m) return fallback;
+  return Math.min(23, Number(m[1])) * 60 + Math.min(59, Number(m[2]));
+}
+function isDndActiveNow() {
+  if (!osSettings || !osSettings.dndEnabled) return false;
+  const s = parseHHMMSim(osSettings.dndStart, 23 * 60);
+  const e = parseHHMMSim(osSettings.dndEnd, 7 * 60);
+  if (s === e) return false;
+  let clk = null;
+  try { clk = clockCfg; } catch (_) { clk = null; }
+  const shiftMs = clk ? (Number(clk.timeShiftMs) || 0) : (Number(store.get('keypet.clockShiftMs')) || 0);
+  const tzVal = clk ? clk.tz : (store.get('keypet.clockTz') || 'auto');
+  const baseMs = Date.now() + shiftMs;
+  let h24, min;
+  if (tzVal && tzVal !== 'auto' && Number.isFinite(Number(tzVal))) {
+    const d = new Date(baseMs + Number(tzVal) * 60000);
+    h24 = d.getUTCHours(); min = d.getUTCMinutes();
+  } else {
+    const d = new Date(baseMs);
+    h24 = d.getHours(); min = d.getMinutes();
+  }
+  const cur = h24 * 60 + min;
+  return s < e ? (cur >= s && cur < e) : (cur >= s || cur < e);
+}
+let prevDndActiveState = null;
+function syncDndSleepState() {
+  const active = isDndActiveNow();
+  if (active === prevDndActiveState) return;
+  const wasActive = prevDndActiveState;
+  prevDndActiveState = active;
+  if (active) {
+    if (osSettings.dndMute !== false && M && M._sim_volume) M._sim_volume(0);
+    if (osSettings.dndSleep !== false && M && M._sim_sleep_dnd) M._sim_sleep_dnd(true);
+  } else if (wasActive) {
+    if (M && M._sim_volume) M._sim_volume((!osSettings.ultraEco && osSettings.feats[3] !== false) ? 0.8 : 0);
+    if (M && M._sim_sleep_dnd) M._sim_sleep_dnd(false);
+  }
+  const dndNote = document.getElementById('dndStatusSim');
+  if (dndNote && osSettings.dndEnabled) {
+    dndNote.classList.toggle('active', active);
+    dndNote.textContent = active ? `Активен до ${osSettings.dndEnd || '07:00'}` : `Расписание: ${osSettings.dndStart || '23:00'}–${osSettings.dndEnd || '07:00'}`;
+  }
+}
+function formatSimDurRu(hours) {
+  const totalMin = Math.max(1, Math.round(hours * 60));
+  if (totalMin >= 48 * 60) {
+    const d = Math.floor(totalMin / 1440);
+    const h = Math.round((totalMin % 1440) / 60);
+    return h > 0 ? `~${d} дн. ${h} ч` : `~${d} дн.`;
+  }
+  const h = Math.floor(totalMin / 60), m = totalMin % 60;
+  return h === 0 ? `~${m} мин` : (m >= 5 ? `~${h} ч ${m} мин` : `~${h} ч`);
+}
+function updateSimBatteryAutonomyUi() {
+  const el = document.getElementById('simBatEstVal');
+  if (!el) return;
+  const o = osSettings || {};
+  const ultraEco = !!o.ultraEco;
+  const eco = !!(o.eco || ultraEco);
+  const bleOn = o.ble !== false && !ultraEco;
+  const wifiOn = o.wifi !== false && !ultraEco;
+  const gyroOn = o.gyro !== false;
+  const soundOn = (!o.feats || o.feats[3] !== false) && !ultraEco;
+  const rawBright = Math.max(10, Math.min(100, Number(o.bright) || 80));
+  const effBright = ultraEco ? Math.min(25, rawBright) : rawBright;
+  const dutyMap = { 15: 0.22, 30: 0.30, 60: 0.42, 120: 0.56, 300: 0.72, 0: 1.0 };
+  const awakeDuty = dutyMap[Number(o.power)] != null ? dutyMap[Number(o.power)] : 0.35;
+  const mcuMa = ultraEco ? 11 : eco ? 21 : 38;
+  const screenMa = 46 * (effBright / 100) * awakeDuty + 2.5 * (1 - awakeDuty);
+  const radioMa = (bleOn ? 7.5 : 0) + (wifiOn ? 18 : 0);
+  const gyroMa = gyroOn ? 2.5 : 0;
+  const soundMa = soundOn ? 1.5 : 0;
+  const dayMa = mcuMa + screenMa + radioMa + gyroMa + soundMa;
+  let avgMa = dayMa;
+  if (o.dndEnabled) {
+    const s = parseHHMMSim(o.dndStart, 23 * 60), e = parseHHMMSim(o.dndEnd, 7 * 60);
+    if (s !== e) {
+      const dndFrac = (s < e ? (e - s) : (1440 - s + e)) / 1440;
+      const dndBr = Math.min(effBright, Math.max(10, Math.min(50, Number(o.dndBright) || 20)));
+      const dndDuty = o.dndSleep !== false ? 0.06 : awakeDuty;
+      const dndMcu = o.dndSleep !== false ? 9.5 : Math.min(mcuMa, 18);
+      const dndScreen = 46 * (dndBr / 100) * dndDuty + 1.6 * (1 - dndDuty);
+      const nightMa = dndMcu + dndScreen + radioMa * (o.dndSleep !== false ? 0.55 : 1) + gyroMa * (o.dndSleep !== false ? 0.4 : 1) + (o.dndMute !== false ? 0 : soundMa);
+      avgMa = dayMa * (1 - dndFrac) + nightMa * dndFrac;
+    }
+  }
+  const fullHours = 350 / avgMa;
+  el.textContent = `${formatSimDurRu(fullHours)} · ≈ ${Math.round(avgMa)} мА`;
+  el.style.color = fullHours >= 18 ? '#34c759' : fullHours >= 8 ? '#ffd60a' : '#ff9f0a';
 }
 function applyOsSettings(next, broadcastToParent = false) {
   const prevUltraEco = !!osSettings.ultraEco;
@@ -19483,6 +19922,15 @@ function applyOsSettings(next, broadcastToParent = false) {
     bright: Math.max(10, Math.min(100, Number(next.bright ?? osSettings.bright) || 80)),
     eco: next.eco !== undefined ? !!next.eco : osSettings.eco,
     ultraEco: next.ultraEco !== undefined ? !!next.ultraEco : osSettings.ultraEco,
+    ble: next.ble !== undefined ? !!next.ble : (osSettings.ble !== false),
+    wifi: next.wifi !== undefined ? !!next.wifi : (osSettings.wifi !== false),
+    gyro: next.gyro !== undefined ? !!next.gyro : (osSettings.gyro !== false),
+    dndEnabled: next.dndEnabled !== undefined ? !!next.dndEnabled : !!osSettings.dndEnabled,
+    dndStart: typeof next.dndStart === 'string' && /^\d{2}:\d{2}$/.test(next.dndStart) ? next.dndStart : (osSettings.dndStart || '23:00'),
+    dndEnd: typeof next.dndEnd === 'string' && /^\d{2}:\d{2}$/.test(next.dndEnd) ? next.dndEnd : (osSettings.dndEnd || '07:00'),
+    dndBright: next.dndBright !== undefined ? Math.max(10, Math.min(50, Number(next.dndBright) || 20)) : (osSettings.dndBright || 20),
+    dndSleep: next.dndSleep !== undefined ? !!next.dndSleep : (osSettings.dndSleep !== false),
+    dndMute: next.dndMute !== undefined ? !!next.dndMute : (osSettings.dndMute !== false),
     privacy: [0, 1, 2].includes(Number(next.privacy)) ? Number(next.privacy) : osSettings.privacy,
     links: Array.isArray(next.links) ? next.links : osSettings.links,
     feats: next.feats ? { ...OS_FEAT_DEFAULTS, ...osSettings.feats, ...next.feats } : osSettings.feats
@@ -19490,9 +19938,10 @@ function applyOsSettings(next, broadcastToParent = false) {
   M._sim_set_theme(osSettings.theme);
   if (M._sim_set_ultra_eco) M._sim_set_ultra_eco(osSettings.ultraEco);
   if (M._sim_set_eco) M._sim_set_eco(osSettings.eco || osSettings.ultraEco);
-  if (osSettings.ultraEco) {
+  const dndMutedNow = isDndActiveNow() && osSettings.dndMute !== false;
+  if (osSettings.ultraEco || dndMutedNow) {
     M._sim_volume(0);
-  } else if (prevUltraEco || (next.feats && 3 in next.feats)) {
+  } else if (prevUltraEco || (next.feats && 3 in next.feats) || next.dndEnabled !== undefined || next.dndMute !== undefined) {
     M._sim_volume(osSettings.feats[3] !== false ? 0.8 : 0);
   } else if (osSettings.feats[3] === false) {
     M._sim_volume(0);
@@ -19500,6 +19949,7 @@ function applyOsSettings(next, broadcastToParent = false) {
   applyUiColorCss(osSettings.uiColor);
   showTheme();
   syncUltraEcoBtnUi();
+  syncDndSleepState();
   if (broadcastToParent) notifyParentSync(next);
 }
 function syncOsSettingFromUi(partial) {
@@ -19511,6 +19961,15 @@ function syncOsSettingFromUi(partial) {
   if (partial.bright !== undefined) store.set('keypet.bright', String(merged.bright));
   if (partial.eco !== undefined) store.set('keypet.eco', merged.eco ? '1' : '0');
   if (partial.ultraEco !== undefined) store.set('keypet.ultraEco', merged.ultraEco ? '1' : '0');
+  if (partial.ble !== undefined) store.set('keypet.ble', merged.ble ? '1' : '0');
+  if (partial.wifi !== undefined) store.set('keypet.wifi', merged.wifi ? '1' : '0');
+  if (partial.gyro !== undefined) store.set('keypet.gyro', merged.gyro ? '1' : '0');
+  if (partial.dndEnabled !== undefined) store.set('keypet.dndEnabled', merged.dndEnabled ? '1' : '0');
+  if (partial.dndStart !== undefined) store.set('keypet.dndStart', merged.dndStart);
+  if (partial.dndEnd !== undefined) store.set('keypet.dndEnd', merged.dndEnd);
+  if (partial.dndBright !== undefined) store.set('keypet.dndBright', String(merged.dndBright));
+  if (partial.dndSleep !== undefined) store.set('keypet.dndSleep', merged.dndSleep ? '1' : '0');
+  if (partial.dndMute !== undefined) store.set('keypet.dndMute', merged.dndMute ? '1' : '0');
   if (partial.privacy !== undefined) store.set('keypet.privacy', String(merged.privacy));
   if (partial.links !== undefined) store.set('keypet.qrLinks', JSON.stringify(merged.links));
   if (partial.feats !== undefined) store.set('keypet.feats', JSON.stringify(merged.feats));
@@ -19842,14 +20301,14 @@ function syncEyeUi() {
     b.style.outline = b.dataset.color.toLowerCase() === eyeColor.toLowerCase() ? '2px solid #fff' : 'none';
     b.style.outlineOffset = '2px';
   });
-  eyePicker.value = /^#[0-9a-f]{6}$/i.test(eyeColor) ? eyeColor : '#ffffff';
+  if (document.activeElement !== eyePicker) eyePicker.value = /^#[0-9a-f]{6}$/i.test(eyeColor) ? eyeColor : '#ffffff';
   if (pupilColorsEl) {
     [...pupilColorsEl.querySelectorAll('button')].forEach(b => {
       b.style.outline = b.dataset.color.toLowerCase() === pupilColor.toLowerCase() ? '2px solid #fff' : 'none';
       b.style.outlineOffset = '2px';
     });
   }
-  if (pupilPicker) pupilPicker.value = /^#[0-9a-f]{6}$/i.test(pupilColor) ? pupilColor : '#050609';
+  if (pupilPicker && document.activeElement !== pupilPicker) pupilPicker.value = /^#[0-9a-f]{6}$/i.test(pupilColor) ? pupilColor : '#050609';
   if (eyeGlowBtn) {
     eyeGlowBtn.classList.toggle('on', eyeGlow);
     eyeGlowBtn.textContent = eyeGlow ? 'Неоновое свечение: вкл' : 'Неоновое свечение: выкл';
@@ -19882,9 +20341,9 @@ function syncEyeUi() {
     heteroBtn.textContent = heterochromia ? 'Гетерохромия: вкл' : 'Гетерохромия: выкл';
   }
   if (heteroColorsBox) heteroColorsBox.style.display = heterochromia ? '' : 'none';
-  if (eyeColorRightPicker) eyeColorRightPicker.value = eyeColorRight;
+  if (eyeColorRightPicker && document.activeElement !== eyeColorRightPicker) eyeColorRightPicker.value = eyeColorRight;
   if (eyeColorRightHex) eyeColorRightHex.textContent = eyeColorRight;
-  if (pupilColorRightPicker) pupilColorRightPicker.value = pupilColorRight;
+  if (pupilColorRightPicker && document.activeElement !== pupilColorRightPicker) pupilColorRightPicker.value = pupilColorRight;
   if (pupilColorRightHex) pupilColorRightHex.textContent = pupilColorRight;
   if (eyeSizeRange) eyeSizeRange.value = String(eyeSize);
   if (eyeSizeOut) eyeSizeOut.textContent = `${Math.round(eyeSize * 100)}%`;
@@ -20168,6 +20627,36 @@ if (ultraEcoBtn) {
     syncOsSettingFromUi(nextUltra ? { ultraEco: true, eco: true } : { ultraEco: false });
   };
 }
+const bleToggleEl = document.getElementById('bleToggle');
+const wifiToggleEl = document.getElementById('wifiToggle');
+const gyroToggleEl = document.getElementById('gyroToggle');
+if (bleToggleEl) {
+  bleToggleEl.checked = osSettings.ble !== false;
+  bleToggleEl.onchange = e => syncOsSettingFromUi({ ble: !!e.target.checked });
+}
+if (wifiToggleEl) {
+  wifiToggleEl.checked = osSettings.wifi !== false;
+  wifiToggleEl.onchange = e => syncOsSettingFromUi({ wifi: !!e.target.checked });
+}
+if (gyroToggleEl) {
+  gyroToggleEl.checked = osSettings.gyro !== false;
+  gyroToggleEl.onchange = e => syncOsSettingFromUi({ gyro: !!e.target.checked });
+}
+const dndToggleEl = document.getElementById('dndToggle');
+const dndStartEl = document.getElementById('dndStartInput');
+const dndEndEl = document.getElementById('dndEndInput');
+if (dndToggleEl) {
+  dndToggleEl.checked = !!osSettings.dndEnabled;
+  dndToggleEl.onchange = e => syncOsSettingFromUi({ dndEnabled: !!e.target.checked });
+}
+if (dndStartEl) {
+  dndStartEl.value = osSettings.dndStart || '23:00';
+  dndStartEl.onchange = e => { if (/^\d{2}:\d{2}$/.test(e.target.value)) syncOsSettingFromUi({ dndStart: e.target.value }); };
+}
+if (dndEndEl) {
+  dndEndEl.value = osSettings.dndEnd || '07:00';
+  dndEndEl.onchange = e => { if (/^\d{2}:\d{2}$/.test(e.target.value)) syncOsSettingFromUi({ dndEnd: e.target.value }); };
+}
 if (shakeTestBtn) {
   shakeTestBtn.onclick = () => {
     shakeLeft = 0.65;
@@ -20312,7 +20801,14 @@ function normalizeStylePreset(p, idx = 0) {
     moodIntervalSec: clampInt(p.moodIntervalSec, 1, 30, 5),
     moodRandom: !!p.moodRandom,
     lookIntervalSec: clampInt(p.lookIntervalSec, 1, 30, 2),
-    lookRandom: !!p.lookRandom
+    lookRandom: !!p.lookRandom,
+    toycode: normalizeToycode(p.toycode || 'none'),
+    toycodeMoods: p.toycodeMoods !== undefined ? !!p.toycodeMoods : true,
+    toycodeBg: p.toycodeBg === 'black' ? 'black' : 'white',
+    clockColor: validHex6(p.clockColor, '#ffffff'),
+    absGlitch: p.absGlitch !== undefined ? !!p.absGlitch : true,
+    absMiniCount: clampAbsMiniCount(p.absMiniCount !== undefined ? p.absMiniCount : 18),
+    absBlinkSpeed: clampAbsBlinkSpeed(p.absBlinkSpeed !== undefined ? p.absBlinkSpeed : 1.0)
   };
 }
 function loadStylePresets() {
@@ -20344,7 +20840,9 @@ function applyStylePreset(p, broadcast = true) {
   eyeColor = norm.eyeColor;
   pupilStyle = norm.pupilStyle;
   pupilColor = norm.pupilColor;
-  toycode = 'none';
+  toycode = normalizeToycode(norm.toycode || 'none');
+  toycodeMoods = norm.toycodeMoods !== false;
+  toycodeBg = norm.toycodeBg === 'black' ? 'black' : 'white';
   emotionPupilStyle = norm.emotionPupils;
   autoPupilStyle = norm.autoPupilStyle;
   eyeGlow = norm.eyeGlow;
@@ -20357,6 +20855,9 @@ function applyStylePreset(p, broadcast = true) {
   eyeSize = clampEyeSize(norm.eyeSize);
   eyeGap = clampEyeGap(norm.eyeGap);
   pupilScale = clampPupilScale(norm.pupilScale);
+  absGlitch = norm.absGlitch !== false;
+  absMiniCount = clampAbsMiniCount(norm.absMiniCount);
+  absBlinkSpeed = clampAbsBlinkSpeed(norm.absBlinkSpeed);
   pupilIntervalSec = norm.pupilIntervalSec;
   pupilRandom = norm.pupilRandom;
   moodIntervalSec = norm.moodIntervalSec;
@@ -20367,7 +20868,9 @@ function applyStylePreset(p, broadcast = true) {
   store.set('keypet.eyeColor', eyeColor);
   store.set('keypet.pupilStyle', pupilStyle);
   store.set('keypet.pupilColor', pupilColor);
-  store.set('keypet.toycode', 'none');
+  store.set('keypet.toycode', toycode);
+  store.set('keypet.toycodeMoods', toycodeMoods ? '1' : '0');
+  store.set('keypet.toycodeBg', toycodeBg);
   store.set('keypet.emotionPupils', emotionPupilStyle ? '1' : '0');
   store.set('keypet.autoPupilStyle', autoPupilStyle ? '1' : '0');
   store.set('keypet.eyeGlow', eyeGlow ? '1' : '0');
@@ -20380,12 +20883,19 @@ function applyStylePreset(p, broadcast = true) {
   store.set('keypet.eyeSize', String(eyeSize));
   store.set('keypet.eyeGap', String(eyeGap));
   store.set('keypet.pupilScale', String(pupilScale));
+  store.set('keypet.absGlitch', absGlitch ? '1' : '0');
+  store.set('keypet.absMiniCount', String(absMiniCount));
+  store.set('keypet.absBlinkSpeed', String(absBlinkSpeed));
   store.set('keypet.pupilIntervalSec', String(pupilIntervalSec));
   store.set('keypet.pupilRandom', pupilRandom ? '1' : '0');
   store.set('keypet.moodIntervalSec', String(moodIntervalSec));
   store.set('keypet.moodRandom', moodRandom ? '1' : '0');
   store.set('keypet.lookIntervalSec', String(lookIntervalSec));
   store.set('keypet.lookRandom', lookRandom ? '1' : '0');
+  if (norm.clockColor && typeof applyClockCfgLocal === 'function') {
+    applyClockCfgLocal({ color: norm.clockColor });
+    store.set('keypet.clockColor', clockCfg.color);
+  }
   if (typeof window._pipOnPupilChange === 'function') window._pipOnPupilChange(pupilStyle);
   if (typeof window._pipScheduleAutoPupil === 'function') window._pipScheduleAutoPupil(autoPupilStyle);
   if (broadcast) {
@@ -20395,6 +20905,7 @@ function applyStylePreset(p, broadcast = true) {
     store.set('keypet.uiColor', String(norm.uiColor));
     applyOsSettings({ theme: norm.theme, uiColor: norm.uiColor }, false);
   }
+  if (_renderedToycodeGridBg !== toycodeBg) rebuildToycodeGridThumbs();
   syncEyeUi();
   syncPupilIntervalUi();
   syncMoodIntervalUi();
@@ -20404,11 +20915,13 @@ function applyStylePreset(p, broadcast = true) {
   if (broadcast) {
     notifyParentSync({
       eyeShape, eyeColor, pupilStyle, pupilColor,
-      toycode: 'none', autoPupilStyle, emotionPupils: emotionPupilStyle, eyeGlow,
+      toycode, toycodeMoods, toycodeBg, autoPupilStyle, emotionPupils: emotionPupilStyle, eyeGlow,
       eyeHighlight, blinkIntervalSec, blinkSpeed,
       heterochromia, eyeColorRight, pupilColorRight, eyeSize, eyeGap, pupilScale,
+      absGlitch, absMiniCount, absBlinkSpeed,
       pupilIntervalSec, pupilRandom, moodIntervalSec, moodRandom, lookIntervalSec, lookRandom,
       theme: norm.theme, uiColor: norm.uiColor,
+      clockCfg,
       stylePresets, activeStylePreset: activeStylePresetId
     });
   }
@@ -20461,9 +20974,111 @@ function createRandomStylePreset() {
   applyStylePreset(np, true);
 }
 
+const presetQuickSaveBtn = document.getElementById('presetQuickSaveBtn');
 const presetNewBtn = document.getElementById('presetNewBtn');
 const presetRandomBtn = document.getElementById('presetRandomBtn');
+const presetExportBtn = document.getElementById('presetExportBtn');
+const presetImportBtn = document.getElementById('presetImportBtn');
+const presetImportInput = document.getElementById('presetImportInput');
+const presetStatusMsg = document.getElementById('presetStatusMsg');
 const presetForm = document.getElementById('presetForm');
+let _presetStatusTimer = null;
+let presetDraftExtra = null;
+function showPresetStatus(text, isErr = false) {
+  if (!presetStatusMsg) return;
+  presetStatusMsg.textContent = text;
+  presetStatusMsg.style.color = isErr ? '#ff6961' : '#34c759';
+  presetStatusMsg.style.display = '';
+  clearTimeout(_presetStatusTimer);
+  _presetStatusTimer = setTimeout(() => { presetStatusMsg.style.display = 'none'; }, 3000);
+}
+function nextSavedPresetName() {
+  if (toycode && toycode !== 'none' && Array.isArray(TOYCODES)) {
+    const label = presetLabelById(TOYCODES, toycode, 'Тойкод');
+    const exists = stylePresets.filter(p => String(p.name || '').startsWith(label)).length;
+    return exists ? `${label} #${exists + 1}` : label;
+  }
+  let maxN = 0;
+  for (const p of stylePresets) {
+    const m = /^Мой стиль #(\d+)$/i.exec(p.name || '');
+    if (m) maxN = Math.max(maxN, Number(m[1]) || 0);
+  }
+  return `Мой стиль #${maxN + 1}`;
+}
+function captureCurrentStylePreset(nameOverride = '', idOverride = '') {
+  return normalizeStylePreset({
+    id: idOverride || `p_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    name: nameOverride || nextSavedPresetName(),
+    eyeShape,
+    eyeColor: validHex6(eyeColor, '#ffffff'),
+    pupilStyle,
+    pupilColor: validHex6(pupilColor, '#050609'),
+    theme: [1, 3, 4, 5].includes(Number(osSettings.theme)) ? Number(osSettings.theme) : 1,
+    uiColor: validHex6(osSettings.uiColor, '#ff5a1f'),
+    emotionPupils: !!emotionPupilStyle,
+    autoPupilStyle: !!autoPupilStyle,
+    pupilIntervalSec,
+    pupilRandom: !!pupilRandom,
+    eyeGlow: !!eyeGlow,
+    eyeHighlight,
+    blinkIntervalSec,
+    blinkSpeed,
+    heterochromia: !!heterochromia,
+    eyeColorRight: validHex6(eyeColorRight, '#6ee7d2'),
+    pupilColorRight: validHex6(pupilColorRight, '#050609'),
+    eyeSize,
+    eyeGap,
+    pupilScale,
+    moodIntervalSec,
+    moodRandom: !!moodRandom,
+    lookIntervalSec,
+    lookRandom: !!lookRandom,
+    toycode: normalizeToycode(toycode || 'none'),
+    toycodeMoods: !!toycodeMoods,
+    toycodeBg: toycodeBg === 'black' ? 'black' : 'white',
+    clockColor: (typeof clockCfg !== 'undefined' && clockCfg && clockCfg.color) ? clockCfg.color : '#ffffff',
+    absGlitch: !!absGlitch,
+    absMiniCount,
+    absBlinkSpeed
+  });
+}
+function exportStylePresetsJson() {
+  const dateTag = new Date().toISOString().slice(0, 10);
+  const json = JSON.stringify({
+    app: 'n1x-keypet-presets',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    activeStylePreset: activeStylePresetId || '',
+    stylePresets
+  }, null, 2) + '\n';
+  const blob = new Blob([json], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = Object.assign(document.createElement('a'), { href: url, download: `n1x-presets-${dateTag}.json` });
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showPresetStatus(`Экспортировано: ${stylePresets.length}`);
+}
+function mergeImportedStylePresets(rawArr, nextActiveId) {
+  const imported = rawArr.map((p, i) => normalizeStylePreset(p, i)).filter(Boolean);
+  if (!imported.length) { showPresetStatus('Пресеты не найдены', true); return 0; }
+  const byId = new Map(stylePresets.map((p, idx) => [p.id, idx]));
+  imported.forEach(p => {
+    if (byId.has(p.id)) {
+      stylePresets[byId.get(p.id)] = p;
+    } else {
+      stylePresets.unshift(p);
+      byId.clear();
+      stylePresets.forEach((x, idx) => byId.set(x.id, idx));
+    }
+  });
+  if (nextActiveId && stylePresets.some(p => p.id === nextActiveId)) activeStylePresetId = String(nextActiveId);
+  saveStylePresets(true);
+  renderStylePresets();
+  showPresetStatus(`Импортировано: ${imported.length}`);
+  return imported.length;
+}
 const presetListEl = document.getElementById('presetList');
 const presetNameInput = document.getElementById('presetNameInput');
 const presetEyeShapeEl = document.getElementById('presetEyeShape');
@@ -20657,7 +21272,14 @@ function readPresetFormDraft(idOverride) {
     moodIntervalSec: Number(presetMoodIntervalRange.value),
     moodRandom: presetDraftFlags.moodRandom,
     lookIntervalSec: Number(presetLookIntervalRange.value),
-    lookRandom: presetDraftFlags.lookRandom
+    lookRandom: presetDraftFlags.lookRandom,
+    toycode: presetDraftExtra ? presetDraftExtra.toycode : normalizeToycode(toycode || 'none'),
+    toycodeMoods: presetDraftExtra ? presetDraftExtra.toycodeMoods : !!toycodeMoods,
+    toycodeBg: presetDraftExtra ? presetDraftExtra.toycodeBg : (toycodeBg === 'black' ? 'black' : 'white'),
+    clockColor: presetDraftExtra ? presetDraftExtra.clockColor : ((typeof clockCfg !== 'undefined' && clockCfg && clockCfg.color) ? clockCfg.color : '#ffffff'),
+    absGlitch: presetDraftExtra ? presetDraftExtra.absGlitch : !!absGlitch,
+    absMiniCount: presetDraftExtra ? presetDraftExtra.absMiniCount : absMiniCount,
+    absBlinkSpeed: presetDraftExtra ? presetDraftExtra.absBlinkSpeed : absBlinkSpeed
   });
 }
 function previewPresetDraft() {
@@ -20725,7 +21347,23 @@ function openPresetForm(preset = null) {
     moodIntervalSec,
     moodRandom,
     lookIntervalSec,
-    lookRandom
+    lookRandom,
+    toycode: normalizeToycode(toycode || 'none'),
+    toycodeMoods: !!toycodeMoods,
+    toycodeBg: toycodeBg === 'black' ? 'black' : 'white',
+    clockColor: (typeof clockCfg !== 'undefined' && clockCfg && clockCfg.color) ? clockCfg.color : '#ffffff',
+    absGlitch: !!absGlitch,
+    absMiniCount,
+    absBlinkSpeed
+  };
+  presetDraftExtra = {
+    toycode: normalizeToycode(src.toycode || 'none'),
+    toycodeMoods: src.toycodeMoods !== false,
+    toycodeBg: src.toycodeBg === 'black' ? 'black' : 'white',
+    clockColor: validHex6(src.clockColor, '#ffffff'),
+    absGlitch: src.absGlitch !== false,
+    absMiniCount: clampAbsMiniCount(src.absMiniCount !== undefined ? src.absMiniCount : 18),
+    absBlinkSpeed: clampAbsBlinkSpeed(src.absBlinkSpeed !== undefined ? src.absBlinkSpeed : 1.0)
   };
   presetNameInput.value = src.name || '';
   presetEyeShapeEl.value = normalizeEyeShape(src.eyeShape);
@@ -20763,6 +21401,7 @@ function openPresetForm(preset = null) {
 function closePresetForm(revert = false) {
   const backup = presetDraftBackup;
   presetDraftBackup = null;
+  presetDraftExtra = null;
   editingPresetId = null;
   if (presetForm) presetForm.classList.remove('open');
   if (revert && backup) applyLiveDraftState(backup);
@@ -20798,10 +21437,26 @@ function renderStylePresets() {
     const meta = document.createElement('span');
     meta.className = 'preset-meta';
     const pGlow = p.eyeGlow ? ' · Неон' : '';
-    meta.textContent = `${presetLabelById(EYE_SHAPES, p.eyeShape, 'Обычные')} · ${presetLabelById(PUPIL_STYLES, p.pupilStyle, 'Обычные')} · ${presetLabelById(THEMES, p.theme, 'Приборка')}${pGlow}`;
+    const pTc = p.toycode && p.toycode !== 'none' ? presetLabelById(TOYCODES, p.toycode, 'Тойкод') : '';
+    meta.textContent = `${pTc || presetLabelById(EYE_SHAPES, p.eyeShape, 'Обычные')} · ${presetLabelById(PUPIL_STYLES, p.pupilStyle, 'Обычные')} · ${presetLabelById(THEMES, p.theme, 'Приборка')}${pGlow}`;
     info.append(nm, meta);
     applyBtn.append(sw, info);
     applyBtn.onclick = () => applyStylePreset(p, true);
+
+    const updBtn = document.createElement('button');
+    updBtn.type = 'button';
+    updBtn.className = 'preset-act';
+    updBtn.title = 'Обновить текущим видом n1x';
+    updBtn.textContent = '⟳';
+    updBtn.onclick = () => {
+      const updated = captureCurrentStylePreset(p.name, p.id);
+      const idx = stylePresets.findIndex(x => x.id === p.id);
+      if (idx >= 0) stylePresets[idx] = updated;
+      activeStylePresetId = updated.id;
+      saveStylePresets(true);
+      renderStylePresets();
+      showPresetStatus(`Обновлено: «${p.name}»`);
+    };
 
     const editBtn = document.createElement('button');
     editBtn.type = 'button';
@@ -20821,8 +21476,9 @@ function renderStylePresets() {
       if (editingPresetId === p.id) closePresetForm(true);
       saveStylePresets(true);
       renderStylePresets();
+      showPresetStatus(`Удалено: «${p.name}»`);
     };
-    item.append(applyBtn, editBtn, delBtn);
+    item.append(applyBtn, updBtn, editBtn, delBtn);
     presetListEl.append(item);
   });
   syncDayNightPickersUi();
@@ -20897,8 +21553,36 @@ if (nightPresetSelect) {
   };
 }
 setInterval(() => checkDayNightAutoPreset(false), 15000);
+if (presetQuickSaveBtn) {
+  presetQuickSaveBtn.onclick = () => {
+    const np = captureCurrentStylePreset();
+    if (!np) return;
+    stylePresets.unshift(np);
+    activeStylePresetId = np.id;
+    saveStylePresets(true);
+    renderStylePresets();
+    showPresetStatus(`Сохранено: «${np.name}»`);
+  };
+}
 if (presetNewBtn) presetNewBtn.onclick = () => openPresetForm(null);
 if (presetRandomBtn) presetRandomBtn.onclick = createRandomStylePreset;
+if (presetExportBtn) presetExportBtn.onclick = exportStylePresetsJson;
+if (presetImportBtn && presetImportInput) {
+  presetImportBtn.onclick = () => presetImportInput.click();
+  presetImportInput.onchange = async e => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      const arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.stylePresets) ? parsed.stylePresets : (Array.isArray(parsed?.presets) ? parsed.presets : null));
+      if (!arr) { showPresetStatus('Неверный формат файла', true); return; }
+      mergeImportedStylePresets(arr, parsed?.activeStylePreset);
+    } catch {
+      showPresetStatus('Ошибка чтения JSON', true);
+    }
+  };
+}
 if (presetCancelBtn) presetCancelBtn.onclick = () => closePresetForm(true);
 if (presetSaveBtn) {
   presetSaveBtn.onclick = () => {
@@ -20912,6 +21596,7 @@ if (presetSaveBtn) {
     }
     closePresetForm(false);
     applyStylePreset(data, true);
+    showPresetStatus(`Сохранено: «${data.name}»`);
   };
 }
 renderStylePresets();
@@ -20989,7 +21674,7 @@ addEventListener('storage', e => {
   if (['keypet.clockTz', 'keypet.clockStyle', 'keypet.clockColor', 'keypet.clock24h', 'keypet.clockShowSec', 'keypet.clockShowDate', 'keypet.clockShowBat', 'keypet.clockShowSteps', 'keypet.clockShiftMs'].includes(e.key)) {
     clockCfg = readClockCfgFromStorage();
   }
-  if (['keypet.theme', 'keypet.uiColor', 'keypet.power', 'keypet.bright', 'keypet.eco', 'keypet.ultraEco', 'keypet.privacy', 'keypet.qrLinks', 'keypet.feats'].includes(e.key)) {
+  if (['keypet.theme', 'keypet.uiColor', 'keypet.power', 'keypet.bright', 'keypet.eco', 'keypet.ultraEco', 'keypet.ble', 'keypet.wifi', 'keypet.gyro', 'keypet.dndEnabled', 'keypet.dndStart', 'keypet.dndEnd', 'keypet.dndBright', 'keypet.dndSleep', 'keypet.dndMute', 'keypet.privacy', 'keypet.qrLinks', 'keypet.feats'].includes(e.key)) {
     applyOsSettings(readOsSettingsFromStorage(), false);
   }
   if (e.key === STYLE_PRESETS_KEY || e.key === ACTIVE_STYLE_PRESET_KEY) {
@@ -21294,14 +21979,18 @@ function tick(now) {
   // accelerometer reads "up" (1 g) plus linear acceleration, in device axes
   accel.set(0, 1 + 0.35 * wb, 0).applyQuaternion(qInv.copy(dev.quaternion).invert());
   accel.x += 2.5 * sh;
-  M._sim_imu(accel.x, accel.y, accel.z, dt);
   viewVec.copy(camera.position).sub(dev.position).normalize().applyQuaternion(qInv);
   if (M._sim_view) M._sim_view(viewVec.x, viewVec.y, viewVec.z);
   // gyroscope: the turn since the last frame in device axes, deg/s (small angle: the angle times the axis = 2 xyz)
   dq.copy(qPrev).invert().multiply(dev.quaternion);
   qPrev.copy(dev.quaternion);
-  const gk = (dq.w < 0 ? -2 : 2) * 180 / Math.PI / Math.max(dt, 1e-3);
-  M._sim_gyro(dq.x * gk, dq.y * gk, dq.z * gk, dt);
+  if (osSettings && osSettings.gyro === false) {
+    M._sim_imu(0, 1, 0, dt);
+  } else {
+    M._sim_imu(accel.x, accel.y, accel.z, dt);
+    const gk = (dq.w < 0 ? -2 : 2) * 180 / Math.PI / Math.max(dt, 1e-3);
+    M._sim_gyro(dq.x * gk, dq.y * gk, dq.z * gk, dt);
+  }
 
   msCarry += dt * 1000;
   const ms = Math.floor(msCarry);
@@ -21332,7 +22021,9 @@ function tick(now) {
     chargeLedMat.emissiveIntensity = 0;
   }
 
-  camera.position.set(0, camDist * 0.16, camDist);
+  const fitMult = camera.aspect < 1 ? Math.min(1.55, 0.96 / Math.max(camera.aspect, 0.55)) : 1;
+  const effDist = camDist * fitMult;
+  camera.position.set(0, effDist * 0.16, effDist);
   camera.lookAt(0, 0, 0);
   renderer.render(scene, camera);
 

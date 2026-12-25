@@ -136,6 +136,75 @@ static void profile_save(void)
     nvs_close(h);
 }
 
+static struct {
+    uint8_t magic[2];
+    uint8_t ver;
+    int8_t active;
+    n1x_preset_t items[N1X_MAX_PRESETS];
+} preset_store = {{'N', 'P'}, 1, -1};
+
+static void presets_save(void)
+{
+    nvs_handle_t h;
+    if (nvs_open("keypet", NVS_READWRITE, &h) != ESP_OK) return;
+    if (nvs_set_blob(h, "presets", &preset_store, sizeof preset_store) == ESP_OK) nvs_commit(h);
+    nvs_close(h);
+}
+
+const n1x_preset_t *presets_get(int idx)
+{
+    if (idx < 0 || idx >= N1X_MAX_PRESETS || !preset_store.items[idx].used) return NULL;
+    return &preset_store.items[idx];
+}
+
+int presets_active(void) { return preset_store.active; }
+
+bool presets_set(int idx, const n1x_preset_t *p)
+{
+    if (idx < 0 || idx >= N1X_MAX_PRESETS || !p) return false;
+    preset_store.items[idx] = *p;
+    preset_store.items[idx].used = 1;
+    preset_store.items[idx].toycode[sizeof preset_store.items[idx].toycode - 1] = 0;
+    preset_store.items[idx].id[sizeof preset_store.items[idx].id - 1] = 0;
+    preset_store.items[idx].name[sizeof preset_store.items[idx].name - 1] = 0;
+    presets_save();
+    return true;
+}
+
+bool presets_del(int idx)
+{
+    if (idx < 0 || idx >= N1X_MAX_PRESETS) return false;
+    memset(&preset_store.items[idx], 0, sizeof preset_store.items[idx]);
+    if (preset_store.active == idx) preset_store.active = -1;
+    presets_save();
+    return true;
+}
+
+void presets_clear(void)
+{
+    memset(preset_store.items, 0, sizeof preset_store.items);
+    preset_store.active = -1;
+    presets_save();
+}
+
+bool presets_apply(int idx)
+{
+    if (idx < 0 || idx >= N1X_MAX_PRESETS || !preset_store.items[idx].used) return false;
+    const n1x_preset_t *p = &preset_store.items[idx];
+    preset_store.active = (int8_t)idx;
+    /* Map web shape id (0=default, 1=abstract, 2=retro) to firmware FACE_SHAPE_* */
+    int fw_shape = (p->eye_shape == 2) ? FACE_SHAPE_RETRO : FACE_SHAPE_DEFAULT;
+    pip_set_eye_shape(fw_shape);
+    pip_set_eye_color(p->eye_color & 0xFFFFFFu);
+    if (p->pupil_style < FACE_PUPIL_COUNT) pip_set_pupil_style(p->pupil_style);
+    pip_auto_pupil((p->flags & (1u << 1)) != 0);
+    pip_random_look((p->flags & (1u << 6)) != 0);
+    if (p->theme >= 0 && p->theme < TH_COUNT && !themes[p->theme].hidden) shell_set_theme(p->theme);
+    settings_save();
+    presets_save();
+    return true;
+}
+
 static void settings_load(void)
 {
     nvs_handle_t h;
@@ -144,6 +213,7 @@ static void settings_load(void)
         uint8_t feat, b, eco, es, ps, rl, ap;
         uint32_t ec;
         size_t n = sizeof profile;
+        size_t pn = sizeof preset_store;
         if (nvs_get_i16(h, "power", &power) == ESP_OK) pip_power(power);
         if (nvs_get_u8(h, "feat", &feat) == ESP_OK)
             for (int f = 0; f < PIP_F_COUNT && f < 8; f++) pip_feature(f, feat >> f & 1);
@@ -155,6 +225,10 @@ static void settings_load(void)
         if (nvs_get_u8(h, "rand_look", &rl) == ESP_OK) pip_random_look(rl != 0), rand_look_saved = (rl != 0);
         if (nvs_get_u8(h, "auto_pup", &ap) == ESP_OK) pip_auto_pupil(ap != 0), auto_pupil_saved = (ap != 0);
         if (nvs_get_blob(h, "profile", &profile, &n) != ESP_OK || n != sizeof profile) n = 0; /* a size of its own: the defaults stay */
+        if (nvs_get_blob(h, "presets", &preset_store, &pn) != ESP_OK || pn != sizeof preset_store || preset_store.magic[0] != 'N' || preset_store.magic[1] != 'P') {
+            memset(&preset_store, 0, sizeof preset_store);
+            preset_store.magic[0] = 'N', preset_store.magic[1] = 'P', preset_store.ver = 1, preset_store.active = -1;
+        }
         nvs_close(h);
     }
     profile_on_change(profile_save);

@@ -752,9 +752,9 @@ static int dbg_access(uint16_t conn, uint16_t attr, struct ble_gatt_access_ctxt 
         ESP_LOGI(TAG, "debug page connected");
         advertise();
     }
-    static char line[200];
+    static char line[256];
     static int len;
-    uint8_t d[200];
+    uint8_t d[256];
     uint16_t n = 0;
     ble_hs_mbuf_to_flat(ctxt->om, d, sizeof d, &n);
     for (int i = 0; i < n; i++) {
