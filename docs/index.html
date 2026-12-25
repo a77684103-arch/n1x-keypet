@@ -55,9 +55,12 @@ body:not(.linked) .eyes:not(.surprised):not(.springing) i{height:8px;opacity:.55
 .style-preset-actions{display:flex;gap:8px;flex-wrap:wrap}
 .style-preset-actions button{min-height:40px;padding:7px 14px;font-size:14px}
 .style-preset-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
-.style-preset-card{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:#0d0d0f;border:1px solid var(--line);transition:border-color .15s,background-color .15s,box-shadow .15s}
+.style-preset-card{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:#0d0d0f;border:1px solid var(--line);transition:border-color .28s ease,background-color .28s ease,box-shadow .35s ease,transform .24s ease}
 .style-preset-card:hover{border-color:var(--dim);background:#151519}
-.style-preset-card.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc),0 8px 20px -12px color-mix(in srgb,var(--acc) 70%,transparent);background:#141418}
+@keyframes stylePresetActivate{0%{transform:scale(.985)}60%{transform:scale(1.01)}100%{transform:scale(1)}}
+@keyframes stylePresetGlowPulse{0%,100%{box-shadow:0 0 0 1px color-mix(in srgb,var(--acc) 78%,transparent),0 0 12px -4px color-mix(in srgb,var(--acc) 36%,transparent),0 8px 20px -12px color-mix(in srgb,var(--acc) 55%,transparent)}50%{box-shadow:0 0 0 1px var(--acc),0 0 22px -2px color-mix(in srgb,var(--acc) 58%,transparent),0 10px 26px -10px color-mix(in srgb,var(--acc) 78%,transparent)}}
+.style-preset-card.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc),0 0 16px -3px color-mix(in srgb,var(--acc) 45%,transparent),0 8px 20px -12px color-mix(in srgb,var(--acc) 68%,transparent);background:#141418;animation:stylePresetActivate .35s cubic-bezier(.22,1,.36,1),stylePresetGlowPulse 3.2s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.style-preset-card.on{animation:none}}
 .style-preset-apply{flex:1;min-width:0;display:flex;align-items:center;gap:10px;background:transparent;border:0;padding:0;min-height:0;justify-content:flex-start;text-align:left;color:var(--text)}
 .style-preset-apply:hover{border-color:transparent}
 .style-preset-swatch{position:relative;width:40px;height:30px;border-radius:15px;flex:none;display:grid;place-items:center;box-shadow:0 0 0 2px #000,0 0 0 4px var(--p-ui,#ff5a1f)}
@@ -152,6 +155,34 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 .bat-est-top span{font:600 11px var(--mono);color:var(--dim);text-transform:uppercase;letter-spacing:.08em}
 .bat-est-top b{font:600 18px var(--mono);color:var(--good);font-variant-numeric:tabular-nums}
 .bat-est-sub{font-size:12.5px;color:var(--dim);font-variant-numeric:tabular-nums;line-height:1.35}
+.pwr-chart-wrap{display:flex;flex-direction:column;gap:14px}
+.pwr-stack{display:flex;height:14px;border-radius:7px;overflow:hidden;background:#141418;border:1px solid var(--line);gap:1.5px}
+.pwr-stack i{display:block;height:100%;min-width:0;transition:width .28s ease}
+.pwr-legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px 18px}
+.pwr-item{background:#0b0b0e;border:1px solid var(--line);border-radius:10px;padding:9px 11px;display:flex;flex-direction:column;gap:6px}
+.pwr-item-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}
+.pwr-item-lbl{display:flex;align-items:center;gap:7px;color:var(--text);font-weight:500;min-width:0}
+.pwr-dot{width:9px;height:9px;border-radius:50%;flex:0 0 auto}
+.pwr-item-val{font:600 12.5px var(--mono);color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap}
+.pwr-item-val span{color:var(--dim);font-weight:500;margin-left:5px}
+.pwr-mini{height:5px;background:#1b1b20;border-radius:3px;overflow:hidden}
+.pwr-mini i{display:block;height:100%;border-radius:3px;transition:width .28s ease}
+.pwr-split{display:grid;grid-template-columns:1.15fr .85fr;gap:16px;align-items:start}
+@media (max-width:860px){.pwr-split{grid-template-columns:1fr}}
+.pwr-subhead{font:600 11px var(--mono);color:var(--dim);text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px}
+.pwr-tips{display:flex;flex-wrap:wrap;gap:7px}
+.pwr-tip{background:#0d0d11;border:1px solid var(--line);border-radius:10px;padding:7px 11px;min-height:36px;display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text);cursor:pointer;transition:border-color .18s,background .18s,transform .12s}
+.pwr-tip:hover{border-color:rgba(52,199,89,.55);background:rgba(52,199,89,.08)}
+.pwr-tip:active{transform:scale(.98)}
+.pwr-tip b{font:600 12px var(--mono);color:var(--good);font-variant-numeric:tabular-nums}
+.pwr-tip-ok{font-size:12.5px;color:var(--good);padding:7px 11px;border-radius:10px;background:rgba(52,199,89,.08);border:1px solid rgba(52,199,89,.3)}
+.pwr-cmp{display:flex;flex-direction:column;gap:7px}
+.pwr-cmp-row{display:grid;grid-template-columns:118px 1fr 78px;gap:10px;align-items:center;font-size:12.5px}
+.pwr-cmp-row span{color:var(--dim);white-space:nowrap}
+.pwr-cmp-row.is-cur span,.pwr-cmp-row.is-cur b{color:var(--text)}
+.pwr-cmp-bar{height:8px;background:#1b1b20;border-radius:4px;overflow:hidden}
+.pwr-cmp-bar i{display:block;height:100%;border-radius:4px;transition:width .28s ease}
+.pwr-cmp-row b{font:600 12px var(--mono);text-align:right;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
 .dnd-status{font:500 12.5px var(--mono);color:var(--dim);padding:7px 10px;border-radius:9px;background:#0b0b0e;border:1px solid var(--line)}
 .dnd-status.active{color:#c4b5fd;border-color:rgba(167,139,250,.45);background:rgba(139,92,246,.12)}
 .toggles{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}
@@ -403,10 +434,19 @@ body.ultra-eco-mode #seasonCanvas,body.ultra-eco-mode .tile-season-cap{display:n
               <button type="button" class="preset-btn" data-bright="100">100%</button>
             </div>
           </div>
-          <div class="toggle"><div>Экономный режим<small>ограничение 20 FPS, 160 MHz, экономия подсветки, без микрофона и лишних пробуждений</small></div>
-            <label class="switch"><input type="checkbox" id="eco" aria-label="Экономный режим"><span></span></label></div>
-          <div class="toggle"><div>Мега-эко<small>до 12 FPS, 80 MHz, тусклый экран (до 25%), авто-сон 10 с, без свечения, бликов, анимаций, звука и BLE</small></div>
-            <label class="switch"><input type="checkbox" id="ultraEco" aria-label="Мега-эко"><span></span></label></div>
+          <div>
+            <label for="fpsRange">Частота кадров n1x (FPS)</label>
+            <div class="range"><input type="range" id="fpsRange" min="5" max="60" step="1" value="60"><output id="fpsOut">60 FPS</output></div>
+            <div class="preset-row" id="fpsPresets">
+              <button type="button" class="preset-btn" data-fps="12">12</button>
+              <button type="button" class="preset-btn" data-fps="20">20</button>
+              <button type="button" class="preset-btn" data-fps="30">30</button>
+              <button type="button" class="preset-btn" data-fps="45">45</button>
+              <button type="button" class="preset-btn" data-fps="60">60</button>
+            </div>
+          </div>
+          <input type="checkbox" id="eco" hidden>
+          <input type="checkbox" id="ultraEco" hidden>
           <div class="toggle"><div>Bluetooth<small>связь с телефоном и уведомления</small></div>
             <label class="switch"><input type="checkbox" id="bleToggle" aria-label="Bluetooth" checked><span></span></label></div>
           <div class="toggle"><div>Wi-Fi<small>беспроводная сеть и обновления</small></div>
@@ -468,6 +508,24 @@ body.ultra-eco-mode #seasonCanvas,body.ultra-eco-mode .tile-season-cap{display:n
           <div class="board-foot">
             <span id="boardModeFoot">Режим: Обычный</span>
             <span id="boardUptimeFoot">Аптайм: 0м 00с</span>
+          </div>
+        </div>
+
+        <div class="card wide" id="powerChartCard">
+          <h3>График расхода батареи <b id="powerChartTotal">≈ 80 мА · ~4 ч 22 мин</b></h3>
+          <div class="pwr-chart-wrap">
+            <div class="pwr-stack" id="pwrStackBar" role="img" aria-label="Распределение расхода батареи по модулям"></div>
+            <div class="pwr-legend" id="pwrLegend"></div>
+            <div class="pwr-split">
+              <div>
+                <div class="pwr-subhead">Сколько часов добавит (клик — применить)</div>
+                <div class="pwr-tips" id="pwrTips"></div>
+              </div>
+              <div>
+                <div class="pwr-subhead">Сравнение режимов (350 мА·ч)</div>
+                <div class="pwr-cmp" id="pwrCompare"></div>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -971,8 +1029,53 @@ body.ultra-eco-mode #seasonCanvas,body.ultra-eco-mode .tile-season-cap{display:n
         </div>
 
         <div class="card wide">
+          <h3>Заставка при включении (boot-анимация)</h3>
+          <p class="muted">Выберите анимацию логотипа, цвет и приветствие при старте n1x. Можно сразу посмотреть её на экране 3D-симулятора.</p>
+          <div class="toggle" style="border-top:0;padding:2px 0 8px">
+            <div><label for="bootEnabledToggle" style="margin:0;color:var(--text);font-size:15px;font-weight:500">Показывать при открытии</label><small>Запускать заставку при загрузке 3D-симулятора</small></div>
+            <label class="switch"><input type="checkbox" id="bootEnabledToggle" checked><span></span></label>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;align-items:end">
+            <div>
+              <label for="bootStyleSelect">Стиль анимации</label>
+              <select id="bootStyleSelect">
+                <option value="pulse">Пульс</option>
+                <option value="glitch">Глитч</option>
+                <option value="type">Печать</option>
+                <option value="ring">Кольцо</option>
+              </select>
+            </div>
+            <div><label for="bootLogoInput">Логотип</label><input type="text" id="bootLogoInput" maxlength="12" value="n1x" placeholder="n1x"></div>
+            <div><label for="bootTextInput">Приветствие</label><input type="text" id="bootTextInput" maxlength="28" value="Привет!" placeholder="Готов к работе"></div>
+            <div><label for="bootColorInput">Цвет акцента</label><input type="color" id="bootColorInput" value="#ff5a1f" style="width:100%;height:42px;padding:3px;border-radius:10px;background:#0f0f12;border:1px solid var(--line)"></div>
+          </div>
+          <div class="row" style="margin-top:10px">
+            <button type="button" class="main" id="bootPlayBtn">Проиграть заставку на n1x</button>
+          </div>
+        </div>
+
+        <div class="card wide">
+          <h3>Режимы фонарика, маячка и SOS</h3>
+          <p class="muted">Быстрое переключение режима лампы прямо на круглом экране n1x: белый свет, тёплый ночник, красный, перелив RGB, веломаячок и сигнал SOS (азбука Морзе).</p>
+          <div class="row" id="torchModeBtns" style="flex-wrap:wrap;gap:8px">
+            <button type="button" data-torch-mode="white">Белый свет</button>
+            <button type="button" data-torch-mode="warm">Ночник</button>
+            <button type="button" data-torch-mode="red">Красный</button>
+            <button type="button" data-torch-mode="rgb">RGB Неон</button>
+            <button type="button" data-torch-mode="beacon">Маячок</button>
+            <button type="button" data-torch-mode="sos">SOS</button>
+            <button type="button" class="main" id="torchOpenSimBtn">Открыть на n1x</button>
+          </div>
+          <div class="row" style="margin-top:10px;align-items:center">
+            <label for="torchBrightRange" style="margin:0;min-width:110px">Яркость лампы</label>
+            <input type="range" id="torchBrightRange" min="15" max="100" step="5" value="100" style="flex:1;max-width:260px">
+            <output id="torchBrightOut" style="min-width:44px;text-align:right;font-variant-numeric:tabular-nums">100%</output>
+          </div>
+        </div>
+
+        <div class="card wide">
           <h3>Резервная копия</h3>
-          <p class="muted">Сохраняет все настройки (экран, глаза, часы, уведомления, датчики), пресеты стилей, данные бейджа и ссылки Quick QR в скачиваемый JSON-файл.</p>
+          <p class="muted">Сохраняет все настройки (экран, глаза, часы, уведомления, датчики), пресеты стилей, boot-анимацию, данные бейджа и ссылки Quick QR в скачиваемый JSON-файл.</p>
           <div class="row">
             <button type="button" id="exportBackup">Экспортировать настройки (JSON)</button>
             <button type="button" id="importBackupBtn">Импортировать (JSON)</button>
@@ -1322,6 +1425,7 @@ function readLocalSettings() {
     uiColor: /^#[0-9a-f]{6}$/i.test(rawUi || '') ? rawUi : '#ff5a1f',
     power: [15, 30, 60, 120, 300, 0].includes(num('keypet.power', 30)) ? num('keypet.power', 30) : 30,
     bright: Math.max(10, Math.min(100, num('keypet.bright', 80))),
+    fps: Math.max(5, Math.min(60, Math.round(num('keypet.fps', 60)))),
     eco: localStorage.getItem('keypet.eco') === '1',
     ultraEco: localStorage.getItem('keypet.ultraEco') === '1',
     ble: localStorage.getItem('keypet.ble') !== '0',
@@ -1356,6 +1460,7 @@ function syncAllOsSettingsToSim(saveLocal = true) {
   const uiColor = curUiColor || '#ff5a1f';
   const power = Number($('power').value);
   const bright = Math.max(10, Math.min(100, Number($('bright').value) || 80));
+  const fps = Math.max(5, Math.min(60, Math.round(Number($('fpsRange')?.value) || 60)));
   const eco = !!$('eco').checked;
   const ultraEco = !!$('ultraEco')?.checked;
   const ble = $('bleToggle') ? !!$('bleToggle').checked : true;
@@ -1375,6 +1480,7 @@ function syncAllOsSettingsToSim(saveLocal = true) {
     localStorage.setItem('keypet.uiColor', uiColor);
     localStorage.setItem('keypet.power', String(power));
     localStorage.setItem('keypet.bright', String(bright));
+    localStorage.setItem('keypet.fps', String(fps));
     localStorage.setItem('keypet.eco', eco ? '1' : '0');
     localStorage.setItem('keypet.ultraEco', ultraEco ? '1' : '0');
     localStorage.setItem('keypet.ble', ble ? '1' : '0');
@@ -1392,10 +1498,15 @@ function syncAllOsSettingsToSim(saveLocal = true) {
   }
   if ($('dndBrightOut')) $('dndBrightOut').textContent = dndBright + '%';
   syncBrightPresetsUi(bright);
+  syncFpsPresetsUi(fps);
+  if ($('fpsOut')) {
+    const effFpsNow = ultraEco ? Math.min(12, fps) : eco ? Math.min(20, fps) : fps;
+    $('fpsOut').textContent = effFpsNow < fps ? `${effFpsNow}/${fps} FPS` : `${fps} FPS`;
+  }
   applySiteEcoMode(eco, ultraEco);
   if (typeof updateDndStatusUi === 'function') updateDndStatusUi();
   if (typeof renderBoardInfoCard === 'function') renderBoardInfoCard();
-  postToSim({ type: 'pip-os-settings', theme, uiColor, power, bright, eco, ultraEco, ble, wifi, gyro, dndEnabled, dndStart, dndEnd, dndBright, dndSleep, dndMute, privacy, links, feats });
+  postToSim({ type: 'pip-os-settings', theme, uiColor, power, bright, fps, eco, ultraEco, ble, wifi, gyro, dndEnabled, dndStart, dndEnd, dndBright, dndSleep, dndMute, privacy, links, feats });
 }
 function applySiteEcoMode(eco, ultraEco) {
   const isUltra = !!ultraEco;
@@ -1420,6 +1531,14 @@ function syncBrightPresetsUi(val) {
     });
   }
 }
+function syncFpsPresetsUi(val) {
+  const f = Math.max(5, Math.min(60, Math.round(Number(val) || 60)));
+  if ($('fpsPresets')) {
+    [...$('fpsPresets').querySelectorAll('button')].forEach(btn => {
+      btn.classList.toggle('on', Number(btn.dataset.fps) === f);
+    });
+  }
+}
 function applyLocalSettingsToUi() {
   const s = readLocalSettings();
   $('theme').value = String(s.theme);
@@ -1428,6 +1547,9 @@ function applyLocalSettingsToUi() {
   $('bright').value = String(s.bright);
   $('brightOut').textContent = s.bright + '%';
   syncBrightPresetsUi(s.bright);
+  if ($('fpsRange')) $('fpsRange').value = String(s.fps);
+  if ($('fpsOut')) $('fpsOut').textContent = s.fps + ' FPS';
+  syncFpsPresetsUi(s.fps);
   $('eco').checked = !!s.eco;
   if ($('ultraEco')) $('ultraEco').checked = !!s.ultraEco;
   if ($('bleToggle')) $('bleToggle').checked = s.ble !== false;
@@ -1485,6 +1607,23 @@ if ($('brightPresets')) {
     $('brightOut').textContent = b + '%';
     syncAllOsSettingsToSim(true);
     send('bright ' + b);
+  };
+}
+if ($('fpsRange')) {
+  $('fpsRange').oninput = e => {
+    const f = Math.max(5, Math.min(60, Math.round(Number(e.target.value) || 60)));
+    if ($('fpsOut')) $('fpsOut').textContent = f + ' FPS';
+    syncAllOsSettingsToSim(true);
+  };
+}
+if ($('fpsPresets')) {
+  $('fpsPresets').onclick = e => {
+    const btn = e.target.closest('button[data-fps]');
+    if (!btn) return;
+    const f = Math.max(5, Math.min(60, Math.round(Number(btn.dataset.fps) || 60)));
+    if ($('fpsRange')) $('fpsRange').value = String(f);
+    if ($('fpsOut')) $('fpsOut').textContent = f + ' FPS';
+    syncAllOsSettingsToSim(true);
   };
 }
 function fill() {
@@ -1575,6 +1714,7 @@ function buildSettingsBackup() {
         ultraEco: !!$('ultraEco')?.checked,
         sleepTimeoutSec: Number($('power').value),
         brightness: Math.max(10, Math.min(100, Number($('bright').value) || 80)),
+        fps: Math.max(5, Math.min(60, Math.round(Number($('fpsRange')?.value) || 60))),
         theme: [1, 3, 4, 5].includes(tv) ? tv : 1,
         uiColor: curUiColor || '#ff5a1f'
       },
@@ -1646,7 +1786,9 @@ function buildSettingsBackup() {
       features: collectFeatsFromUi()
     },
     stylePresets: (() => { try { return Array.isArray(stylePresets) ? stylePresets : []; } catch { return []; } })(),
-    activeStylePreset: (() => { try { return activeStylePresetId || ''; } catch { return ''; } })()
+    activeStylePreset: (() => { try { return activeStylePresetId || ''; } catch { return ''; } })(),
+    bootCfg: (() => { try { return panelBootCfg || null; } catch { return null; } })(),
+    torch: (() => { try { return { mode: panelTorchMode, bright: panelTorchBright }; } catch { return null; } })()
   };
 }
 
@@ -1690,6 +1832,12 @@ function applyImportedBackupObject(obj) {
       if (sb.ultraEco !== undefined && $('ultraEco')) $('ultraEco').checked = !!sb.ultraEco;
       if (sb.sleepTimeoutSec !== undefined && $('power')) $('power').value = String(sb.sleepTimeoutSec);
       if (sb.brightness !== undefined && $('bright')) $('bright').value = String(Math.max(10, Math.min(100, Number(sb.brightness) || 80)));
+      if (sb.fps !== undefined && $('fpsRange')) {
+        const f = Math.max(5, Math.min(60, Math.round(Number(sb.fps) || 60)));
+        $('fpsRange').value = String(f);
+        if ($('fpsOut')) $('fpsOut').textContent = f + ' FPS';
+        syncFpsPresetsUi(f);
+      }
       if (sb.theme !== undefined && $('theme')) $('theme').value = String([1, 3, 4, 5].includes(Number(sb.theme)) ? Number(sb.theme) : 1);
       if (sb.uiColor) applyUiColor(sb.uiColor, true);
       appliedAny = true;
@@ -1750,6 +1898,14 @@ function applyImportedBackupObject(obj) {
   const rawPresets = Array.isArray(obj) ? obj : (Array.isArray(obj.stylePresets) ? obj.stylePresets : (Array.isArray(obj.presets) ? obj.presets : null));
   if (rawPresets && typeof mergeImportedStylePresets === 'function') {
     mergeImportedStylePresets(rawPresets, obj.activeStylePreset);
+    appliedAny = true;
+  }
+  if (obj.bootCfg && typeof obj.bootCfg === 'object' && typeof applyImportedBootCfg === 'function') {
+    applyImportedBootCfg(obj.bootCfg);
+    appliedAny = true;
+  }
+  if (obj.torch && typeof obj.torch === 'object' && typeof applyImportedTorchCfg === 'function') {
+    applyImportedTorchCfg(obj.torch);
     appliedAny = true;
   }
   return appliedAny;
@@ -3054,11 +3210,15 @@ function getToycodeEyeBase(mood, isRight) {
   const m = mood || 'neutral';
   if (m === 'neutral') return p;
   if (m === 'cheerful') { p.sx = 1.05; p.sy = 1.06; return p; }
-  if (m === 'happy' || m === 'laughing' || m === 'yes') { p.kind = 'arcs_up'; return p; }
+  if (m === 'happy' || m === 'joyful') {
+    p.sx = 0.96; p.sy = 1.18; p.lidBottom = 0.08; p.botCurve = 0.32; p.pupilScale = 1.06;
+    return p;
+  }
+  if (m === 'laughing' || m === 'yes') { p.kind = 'arcs_up'; return p; }
   if (m === 'charging') { p.kind = 'charging_bolts'; return p; }
   if (m === 'shake_happy') { p.kind = 'arcs_up'; p.closedEyes = true; return p; }
   if (m === 'pet') { p.sx = 1.05; p.sy = 1.06; p.pupilScale = 1.18; p.heartEye = true; return p; }
-  if (m === 'joyful' || m === 'yum' || m === 'play') {
+  if (m === 'yum' || m === 'play') {
     p.kind = 'd_shape'; p.gazeY = 0.22; p.sy = 0.96; p.pupilScale = 1.12;
     return p;
   }
@@ -8211,6 +8371,13 @@ function handleIncomingOsSettings(d) {
     localStorage.setItem('keypet.bright', String(b));
     send('bright ' + b);
   }
+  if (typeof d.fps === 'number') {
+    const f = Math.max(5, Math.min(60, Math.round(d.fps)));
+    if ($('fpsRange')) $('fpsRange').value = String(f);
+    if ($('fpsOut')) $('fpsOut').textContent = f + ' FPS';
+    syncFpsPresetsUi(f);
+    localStorage.setItem('keypet.fps', String(f));
+  }
   if (typeof d.eco === 'boolean') {
     $('eco').checked = d.eco;
     localStorage.setItem('keypet.eco', d.eco ? '1' : '0');
@@ -8304,6 +8471,7 @@ function renderBoardInfoCard() {
   const rawBright = Math.max(10, Math.min(100, Math.round(Number($('bright')?.value) || 80)));
   const bright = ultraEco ? Math.min(25, rawBright) : rawBright;
   const s = simBoardStats;
+  const aplEst = s && typeof s.oledApl === 'number' ? Math.max(0, Math.min(1, s.oledApl)) : 0.14;
   const batPct = s && typeof s.batPct === 'number' ? s.batPct : siteBat.level;
   const charging = s && typeof s.charging === 'boolean' ? s.charging : !!siteBat.charging;
   const voltageV = s && s.voltageV ? s.voltageV : ((3350 + (batPct / 100) * 820 + (charging ? 110 : 0)) / 1000).toFixed(2);
@@ -8315,10 +8483,14 @@ function renderBoardInfoCard() {
   const flashMb = s && s.flashMb ? s.flashMb : 16;
   const pm = performance && performance.memory ? performance.memory : null;
   const jsHeapMb = s && s.jsHeapUsedMb != null ? s.jsHeapUsedMb : (pm ? Number((pm.usedJSHeapSize / 1048576).toFixed(1)) : null);
+  const rawFps = Math.max(5, Math.min(60, Math.round(Number($('fpsRange')?.value) || 60)));
+  const effCapFps = ultraEco ? Math.min(12, rawFps) : eco ? Math.min(20, rawFps) : rawFps;
   const radioDelta = (bleOn ? 0 : (ultraEco ? 0 : -0.6)) + (wifiOn ? 0 : (ultraEco ? 0 : -1.4)) + (gyroOn ? 0 : -0.3);
-  const estTemp = Number((31.2 + (bright / 100) * 4.4 + (charging ? 4.6 : 0) + (ultraEco ? -4.2 : eco ? -2.8 : 1.9) + radioDelta + 0.5).toFixed(1));
+  const fpsBaseRef = ultraEco ? 12 : eco ? 20 : 60;
+  const fpsTempDelta = ((effCapFps - fpsBaseRef) / 60) * 2.2;
+  const estTemp = Number((31.2 + (bright / 100) * (1.2 + 5.2 * aplEst) + (charging ? 4.6 : 0) + (ultraEco ? -4.2 : eco ? -2.8 : 1.9) + radioDelta + fpsTempDelta + 0.5).toFixed(1));
   const tempC = s && typeof s.tempC === 'number' ? s.tempC : estTemp;
-  const fpsVal = s && s.fps ? (ultraEco ? Math.min(12, s.fps) : s.fps) : (ultraEco ? 12 : eco ? 20 : 60);
+  const fpsVal = s && s.fps ? Math.min(effCapFps, s.fps) : effCapFps;
   const uptimeStr = s && s.uptimeStr ? s.uptimeStr : formatUptimePanel((Date.now() - panelStartAt) / 1000);
 
   if ($('boardChipMeta')) $('boardChipMeta').textContent = `ESP32-S3 · ${freqMhz} MHz`;
@@ -8425,18 +8597,39 @@ function calcBatteryAutonomyMa(opts) {
   const soundOn = opts.sound !== false && !ultraEco;
   const rawBright = Math.max(10, Math.min(100, Number(opts.bright) || 80));
   const effBright = ultraEco ? Math.min(25, rawBright) : rawBright;
+  const rawFps = Math.max(5, Math.min(60, Math.round(Number(opts.fps) || 60)));
+  const effFps = ultraEco ? Math.min(12, rawFps) : eco ? Math.min(20, rawFps) : rawFps;
   const powerSec = Number(opts.power);
   const dutyMap = { 15: 0.22, 30: 0.30, 60: 0.42, 120: 0.56, 300: 0.72, 0: 1.0 };
   const awakeDuty = dutyMap[powerSec] != null ? dutyMap[powerSec] : 0.35;
-  const mcuMa = ultraEco ? 11 : eco ? 21 : 38;
-  const screenMa = 46 * (effBright / 100) * awakeDuty + 2.5 * (1 - awakeDuty);
-  const radioMa = (bleOn ? 7.5 : 0) + (wifiOn ? 18 : 0);
+  const mcuBaseMa = ultraEco ? 7.5 : eco ? 13 : 16;
+  const mcuFpsMa = ultraEco
+    ? 3.5 * (effFps / 12)
+    : eco
+      ? 8 * (effFps / 20)
+      : 22 * (effFps / 60);
+  const oledApl = typeof opts.oledApl === 'number' ? Math.max(0, Math.min(1, opts.oledApl)) : 0.14;
+  const oledOffPct = typeof opts.oledOffPct === 'number' ? Math.max(0, Math.min(100, Math.round(opts.oledOffPct))) : Math.round((1 - oledApl) * 100);
+  const mcuMa = mcuBaseMa + mcuFpsMa;
+  // True OLED: pure black pixels are turned off (0 mA); lit pixels scale with brightness × APL
+  const screenMa = (3.2 + 62 * (effBright / 100) * oledApl) * awakeDuty + (0.9 + 6 * oledApl) * (1 - awakeDuty);
+  const bleMa = bleOn ? 7.5 : 0;
+  const wifiMa = wifiOn ? 18 : 0;
+  const radioMa = bleMa + wifiMa;
   const gyroMa = gyroOn ? 2.5 : 0;
   const soundMa = soundOn ? 1.5 : 0;
   const dayMa = mcuMa + screenMa + radioMa + gyroMa + soundMa;
 
   let avgMa = dayMa;
   let dndSavedPct = 0;
+  let parts = {
+    screen: screenMa,
+    wifi: wifiMa,
+    mcuBase: mcuBaseMa,
+    fps: mcuFpsMa,
+    ble: bleMa,
+    sensors: gyroMa + soundMa
+  };
   if (opts.dndEnabled) {
     const dndH = getDndDurationHours(opts.dndStart, opts.dndEnd);
     const dndFrac = Math.max(0, Math.min(1, dndH / 24));
@@ -8444,18 +8637,206 @@ function calcBatteryAutonomyMa(opts) {
       const dndBr = Math.min(effBright, Math.max(10, Math.min(50, Number(opts.dndBright) || 20)));
       const dndDuty = opts.dndSleep !== false ? 0.06 : awakeDuty;
       const dndMcu = opts.dndSleep !== false ? 9.5 : Math.min(mcuMa, 18);
-      const dndScreen = 46 * (dndBr / 100) * dndDuty + 1.6 * (1 - dndDuty);
+      const dndBaseShare = mcuMa > 0 ? mcuBaseMa / mcuMa : 1;
+      const dndMcuBase = dndMcu * dndBaseShare;
+      const dndMcuFps = dndMcu * (1 - dndBaseShare);
+      const dndApl = Math.min(oledApl, 0.08);
+      const dndScreen = (3.2 + 62 * (dndBr / 100) * dndApl) * dndDuty + (0.9 + 6 * dndApl) * (1 - dndDuty);
+      const dndRadioMult = opts.dndSleep !== false ? 0.55 : 1;
+      const dndGyroMult = opts.dndSleep !== false ? 0.4 : 1;
       const dndSound = opts.dndMute !== false ? 0 : soundMa;
-      const nightMa = dndMcu + dndScreen + radioMa * (opts.dndSleep !== false ? 0.55 : 1) + gyroMa * (opts.dndSleep !== false ? 0.4 : 1) + dndSound;
+      const nightMa = dndMcu + dndScreen + radioMa * dndRadioMult + gyroMa * dndGyroMult + dndSound;
       avgMa = dayMa * (1 - dndFrac) + nightMa * dndFrac;
       dndSavedPct = Math.max(0, Math.round((1 - avgMa / dayMa) * 100));
+      parts = {
+        screen: screenMa * (1 - dndFrac) + dndScreen * dndFrac,
+        wifi: wifiMa * (1 - dndFrac) + wifiMa * dndRadioMult * dndFrac,
+        mcuBase: mcuBaseMa * (1 - dndFrac) + dndMcuBase * dndFrac,
+        fps: mcuFpsMa * (1 - dndFrac) + dndMcuFps * dndFrac,
+        ble: bleMa * (1 - dndFrac) + bleMa * dndRadioMult * dndFrac,
+        sensors: (gyroMa + soundMa) * (1 - dndFrac) + (gyroMa * dndGyroMult + dndSound) * dndFrac
+      };
     }
   }
   const fullHours = CAPACITY_MAH / avgMa;
-  return { avgMa, fullHours, dndSavedPct, effBright, bleOn, wifiOn, gyroOn, eco, ultraEco };
+  return { avgMa, fullHours, dndSavedPct, effBright, effFps, oledApl, oledOffPct, bleOn, wifiOn, gyroOn, eco, ultraEco, parts };
+}
+function formatDeltaHoursRu(deltaHours) {
+  const min = Math.round(Math.max(0, deltaHours) * 60);
+  if (min < 60) return `+${min} мин`;
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return m >= 5 ? `+${h} ч ${m} мин` : `+${h} ч`;
+}
+function renderPowerBreakdownChart(opts, res) {
+  const stackEl = $('pwrStackBar');
+  const legendEl = $('pwrLegend');
+  const tipsEl = $('pwrTips');
+  const cmpEl = $('pwrCompare');
+  if (!stackEl || !legendEl || !tipsEl || !cmpEl) return;
+
+  const fullStr = formatDurationRu(res.fullHours);
+  if ($('powerChartTotal')) {
+    $('powerChartTotal').textContent = `≈ ${Math.round(res.avgMa)} мА · ${fullStr}`;
+  }
+
+  const p = res.parts;
+  const total = Math.max(0.1, res.avgMa);
+  const items = [
+    { key: 'screen', label: `OLED (${res.effBright}% · ${res.oledOffPct}% пикс. выкл)`, ma: p.screen, color: '#ff9f0a' },
+    { key: 'wifi', label: res.wifiOn ? 'Wi-Fi' : 'Wi-Fi (выкл)', ma: p.wifi, color: '#38bdf8' },
+    { key: 'mcuBase', label: `Процессор (${res.ultraEco ? '80' : res.eco ? '160' : '240'} MHz)`, ma: p.mcuBase, color: '#a78bfa' },
+    { key: 'fps', label: `Отрисовка (${res.effFps} FPS)`, ma: p.fps, color: '#ff5a1f' },
+    { key: 'ble', label: res.bleOn ? 'Bluetooth' : 'Bluetooth (выкл)', ma: p.ble, color: '#34c759' },
+    { key: 'sensors', label: 'Гироскоп и звук', ma: p.sensors, color: '#94a3b8' }
+  ];
+
+  stackEl.innerHTML = '';
+  legendEl.innerHTML = '';
+  items.forEach(it => {
+    const pct = (it.ma / total) * 100;
+    if (it.ma > 0.05) {
+      const seg = document.createElement('i');
+      seg.style.width = `${pct.toFixed(2)}%`;
+      seg.style.background = it.color;
+      seg.title = `${it.label}: ${it.ma.toFixed(1)} мА (${Math.round(pct)}%)`;
+      stackEl.append(seg);
+    }
+    const card = document.createElement('div');
+    card.className = 'pwr-item';
+    const top = document.createElement('div');
+    top.className = 'pwr-item-top';
+    const lbl = document.createElement('span');
+    lbl.className = 'pwr-item-lbl';
+    const dot = document.createElement('span');
+    dot.className = 'pwr-dot';
+    dot.style.background = it.ma > 0.05 ? it.color : '#2c2d35';
+    lbl.append(dot, document.createTextNode(it.label));
+    const val = document.createElement('span');
+    val.className = 'pwr-item-val';
+    const pctSpan = document.createElement('span');
+    pctSpan.textContent = `${Math.round(pct)}%`;
+    val.append(document.createTextNode(`${it.ma.toFixed(1)} мА`), pctSpan);
+    top.append(lbl, val);
+    const mini = document.createElement('div');
+    mini.className = 'pwr-mini';
+    const bar = document.createElement('i');
+    bar.style.width = `${Math.max(it.ma > 0.05 ? 2 : 0, Math.min(100, pct)).toFixed(1)}%`;
+    bar.style.background = it.color;
+    mini.append(bar);
+    card.append(top, mini);
+    legendEl.append(card);
+  });
+
+  // One-click savings advisor
+  const candidates = [];
+  const tryTip = (label, patch, applyFn) => {
+    const sim = calcBatteryAutonomyMa({ ...opts, ...patch });
+    const gain = sim.fullHours - res.fullHours;
+    if (gain >= 5 / 60) candidates.push({ label, gain, applyFn });
+  };
+  if (res.wifiOn) {
+    tryTip('Выкл Wi-Fi', { wifi: false }, () => {
+      if ($('wifiToggle')) { $('wifiToggle').checked = false; syncAllOsSettingsToSim(true); }
+    });
+  }
+  if (res.bleOn) {
+    tryTip('Выкл Bluetooth', { ble: false }, () => {
+      if ($('bleToggle')) { $('bleToggle').checked = false; syncAllOsSettingsToSim(true); }
+    });
+  }
+  if (res.effFps > 20) {
+    tryTip('FPS → 20', { fps: 20 }, () => {
+      if ($('fpsRange')) $('fpsRange').value = '20';
+      syncAllOsSettingsToSim(true);
+    });
+  } else if (res.effFps > 12) {
+    tryTip('FPS → 12', { fps: 12 }, () => {
+      if ($('fpsRange')) $('fpsRange').value = '12';
+      syncAllOsSettingsToSim(true);
+    });
+  }
+  if (res.effBright > 40) {
+    tryTip('Яркость → 40%', { bright: 40 }, () => {
+      if ($('bright')) $('bright').value = '40';
+      if ($('brightOut')) $('brightOut').textContent = '40%';
+      syncAllOsSettingsToSim(true);
+      send('bright 40');
+    });
+  }
+  if (Number(opts.power) === 0 || Number(opts.power) > 15) {
+    tryTip('Авто-сон → 15 с', { power: 15 }, () => {
+      if ($('power')) $('power').value = '15';
+      syncAllOsSettingsToSim(true);
+      send('power 15');
+    });
+  }
+  if (!res.eco && !res.ultraEco) {
+    tryTip('Вкл Эко', { eco: true }, () => {
+      if ($('eco')) $('eco').checked = true;
+      syncAllOsSettingsToSim(true);
+      send('eco 1');
+    });
+  }
+  if (!res.ultraEco) {
+    tryTip('Вкл Мега-эко', { ultraEco: true, eco: true }, () => {
+      if ($('ultraEco')) $('ultraEco').checked = true;
+      if ($('eco')) $('eco').checked = true;
+      syncAllOsSettingsToSim(true);
+    });
+  }
+  candidates.sort((a, b) => b.gain - a.gain);
+
+  tipsEl.innerHTML = '';
+  if (!candidates.length) {
+    const ok = document.createElement('div');
+    ok.className = 'pwr-tip-ok';
+    ok.textContent = 'Оптимально — автономность близка к максимуму.';
+    tipsEl.append(ok);
+  } else {
+    candidates.slice(0, 5).forEach(t => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'pwr-tip';
+      const b = document.createElement('b');
+      b.textContent = formatDeltaHoursRu(t.gain);
+      btn.append(document.createTextNode(t.label), b);
+      btn.onclick = t.applyFn;
+      tipsEl.append(btn);
+    });
+  }
+
+  // Mode comparison bars
+  const mNormal = calcBatteryAutonomyMa({ ...opts, eco: false, ultraEco: false, fps: 60, bright: Math.max(opts.bright || 80, 80), ble: true, wifi: true });
+  const mEco = calcBatteryAutonomyMa({ ...opts, eco: true, ultraEco: false, fps: 20 });
+  const mUltra = calcBatteryAutonomyMa({ ...opts, eco: true, ultraEco: true, fps: 12 });
+  const rows = [
+    { label: 'Сейчас', h: res.fullHours, color: res.fullHours >= 18 ? 'var(--good)' : res.fullHours >= 8 ? '#ffd60a' : '#ff9f0a', cur: true },
+    { label: 'Обычный · 60', h: mNormal.fullHours, color: '#64748b', cur: false },
+    { label: 'Эко · 20', h: mEco.fullHours, color: '#38bdf8', cur: false },
+    { label: 'Мега-эко · 12', h: mUltra.fullHours, color: '#34c759', cur: false }
+  ];
+  const maxH = Math.max(8, ...rows.map(r => r.h));
+  cmpEl.innerHTML = '';
+  rows.forEach(r => {
+    const row = document.createElement('div');
+    row.className = 'pwr-cmp-row' + (r.cur ? ' is-cur' : '');
+    const name = document.createElement('span');
+    name.textContent = r.label;
+    const barWrap = document.createElement('div');
+    barWrap.className = 'pwr-cmp-bar';
+    const bar = document.createElement('i');
+    bar.style.width = `${Math.max(4, Math.min(100, (r.h / maxH) * 100)).toFixed(1)}%`;
+    bar.style.background = r.color;
+    barWrap.append(bar);
+    const val = document.createElement('b');
+    val.textContent = formatDurationRu(r.h);
+    row.append(name, barWrap, val);
+    cmpEl.append(row);
+  });
 }
 function updateBatteryAutonomyUi(batPct, charging) {
-  const res = calcBatteryAutonomyMa({
+  const opts = {
     eco: !!$('eco')?.checked,
     ultraEco: !!$('ultraEco')?.checked,
     ble: $('bleToggle') ? !!$('bleToggle').checked : true,
@@ -8463,6 +8844,9 @@ function updateBatteryAutonomyUi(batPct, charging) {
     gyro: $('gyroToggle') ? !!$('gyroToggle').checked : true,
     sound: $('f3') ? !!$('f3').checked : true,
     bright: Number($('bright')?.value) || 80,
+    fps: Number($('fpsRange')?.value) || 60,
+    oledApl: simBoardStats && typeof simBoardStats.oledApl === 'number' ? simBoardStats.oledApl : 0.14,
+    oledOffPct: simBoardStats && typeof simBoardStats.oledOffPct === 'number' ? simBoardStats.oledOffPct : 86,
     power: Number($('power')?.value),
     dndEnabled: !!$('dndToggle')?.checked,
     dndStart: $('dndStartInput')?.value || '23:00',
@@ -8470,7 +8854,9 @@ function updateBatteryAutonomyUi(batPct, charging) {
     dndBright: Number($('dndBrightInput')?.value) || 20,
     dndSleep: $('dndSleepToggle') ? !!$('dndSleepToggle').checked : true,
     dndMute: $('dndMuteToggle') ? !!$('dndMuteToggle').checked : true
-  });
+  };
+  const res = calcBatteryAutonomyMa(opts);
+  renderPowerBreakdownChart(opts, res);
   const pct = Math.max(0, Math.min(100, Number(batPct != null ? batPct : siteBat.level) || 86));
   const fullStr = formatDurationRu(res.fullHours);
   const remStr = formatDurationRu(res.fullHours * (pct / 100));
@@ -8482,10 +8868,11 @@ function updateBatteryAutonomyUi(batPct, charging) {
   }
   if ($('batEstMeta')) {
     const dndNote = res.dndSavedPct > 0 ? ` · тихие часы +${res.dndSavedPct}%` : '';
+    const oledNote = ` · OLED ${res.oledOffPct}% выкл (0 мА)`;
     const chLabel = siteBat.fromDevice ? 'на зарядке' : 'питание ПК';
     $('batEstMeta').textContent = charging
-      ? `≈ ${maStr} мА · ${chLabel} · от 100%: ${fullStr}${dndNote}`
-      : `≈ ${maStr} мА · с текущих ${pct}%: ${remStr}${dndNote}`;
+      ? `≈ ${maStr} мА · ${chLabel} · от 100%: ${fullStr}${oledNote}${dndNote}`
+      : `≈ ${maStr} мА · с текущих ${pct}%: ${remStr}${oledNote}${dndNote}`;
   }
   if ($('boardEstVal')) $('boardEstVal').textContent = fullStr;
   if ($('boardEstBar')) {
@@ -10019,6 +10406,7 @@ addEventListener('message', e => {
       try { localStorage.setItem(ACTIVE_STYLE_PRESET_KEY, activeStylePresetId); } catch {}
     }
     if (Array.isArray(d.stylePresets) || d.activeStylePreset !== undefined) renderStylePresets();
+    if (d.torchMode && typeof syncTorchModeFromSim === 'function') syncTorchModeFromSim(d.torchMode);
     if (d.mood != null && typeof handlePipMoodForEyes === 'function') handlePipMoodForEyes(d.mood);
   } else if (d.type === 'pip-sim-mood' && typeof handlePipMoodForEyes === 'function') {
     handlePipMoodForEyes(d.mood);
@@ -10114,11 +10502,130 @@ syncDayNightPickersUi();
 if (curDayNightAuto) checkDayNightAutoPreset(true);
 renderBoardInfoCard();
 
+/* ---------- Boot Animation (#15), Flashlight Modes (#16) ---------- */
+const BOOT_KEY = 'keypet.bootCfg';
+let panelBootCfg = { enabled: true, style: 'pulse', logo: 'n1x', text: 'Привет!', color: '#ff5a1f' };
+try {
+  const rb = localStorage.getItem(BOOT_KEY);
+  if (rb) {
+    const o = JSON.parse(rb);
+    if (o && typeof o === 'object') {
+      panelBootCfg = {
+        enabled: o.enabled !== false,
+        style: ['pulse', 'glitch', 'type', 'ring'].includes(o.style) ? o.style : 'pulse',
+        logo: String(o.logo || 'n1x').slice(0, 12),
+        text: String(o.text || '').slice(0, 28),
+        color: /^#[0-9a-f]{6}$/i.test(o.color || '') ? o.color : '#ff5a1f'
+      };
+    }
+  }
+} catch {}
+function syncBootUi() {
+  if ($('bootEnabledToggle')) $('bootEnabledToggle').checked = panelBootCfg.enabled !== false;
+  if ($('bootStyleSelect')) $('bootStyleSelect').value = panelBootCfg.style;
+  if ($('bootLogoInput')) $('bootLogoInput').value = panelBootCfg.logo;
+  if ($('bootTextInput')) $('bootTextInput').value = panelBootCfg.text;
+  if ($('bootColorInput') && document.activeElement !== $('bootColorInput')) $('bootColorInput').value = panelBootCfg.color;
+}
+function saveBootCfg(play = false) {
+  panelBootCfg = {
+    enabled: !!$('bootEnabledToggle')?.checked,
+    style: ['pulse', 'glitch', 'type', 'ring'].includes($('bootStyleSelect')?.value) ? $('bootStyleSelect').value : 'pulse',
+    logo: String($('bootLogoInput')?.value || 'n1x').slice(0, 12),
+    text: String($('bootTextInput')?.value || '').slice(0, 28),
+    color: /^#[0-9a-f]{6}$/i.test($('bootColorInput')?.value || '') ? $('bootColorInput').value : '#ff5a1f'
+  };
+  try { localStorage.setItem(BOOT_KEY, JSON.stringify(panelBootCfg)); } catch {}
+  postToSim({ type: 'pip-boot', cfg: panelBootCfg, play });
+}
+function applyImportedBootCfg(o) {
+  panelBootCfg = {
+    enabled: o.enabled !== false,
+    style: ['pulse', 'glitch', 'type', 'ring'].includes(o.style) ? o.style : 'pulse',
+    logo: String(o.logo || 'n1x').slice(0, 12),
+    text: String(o.text || '').slice(0, 28),
+    color: /^#[0-9a-f]{6}$/i.test(o.color || '') ? o.color : '#ff5a1f'
+  };
+  try { localStorage.setItem(BOOT_KEY, JSON.stringify(panelBootCfg)); } catch {}
+  syncBootUi();
+  postToSim({ type: 'pip-boot', cfg: panelBootCfg, play: false });
+}
+['bootEnabledToggle', 'bootStyleSelect', 'bootLogoInput', 'bootTextInput', 'bootColorInput'].forEach(id => {
+  const el = $(id);
+  if (el) el.addEventListener(id === 'bootLogoInput' || id === 'bootTextInput' || id === 'bootColorInput' ? 'input' : 'change', () => saveBootCfg(false));
+});
+if ($('bootPlayBtn')) {
+  $('bootPlayBtn').onclick = () => {
+    saveBootCfg(true);
+    const simTab = document.querySelector('nav button[data-tab="sim"]');
+    if (simTab) simTab.click();
+  };
+}
+syncBootUi();
+
+let panelTorchMode = 'white';
+let panelTorchBright = 1;
+try {
+  const tm = localStorage.getItem('keypet.torchMode');
+  if (['white', 'warm', 'red', 'rgb', 'beacon', 'sos'].includes(tm)) panelTorchMode = tm;
+  const tb = parseFloat(localStorage.getItem('keypet.torchBright') || '');
+  if (Number.isFinite(tb)) panelTorchBright = Math.max(0.15, Math.min(1, tb));
+} catch {}
+function syncTorchUi() {
+  document.querySelectorAll('#torchModeBtns button[data-torch-mode]').forEach(btn => {
+    btn.classList.toggle('main', btn.dataset.torchMode === panelTorchMode);
+  });
+  if ($('torchBrightRange')) $('torchBrightRange').value = String(Math.round(panelTorchBright * 100));
+  if ($('torchBrightOut')) $('torchBrightOut').textContent = Math.round(panelTorchBright * 100) + '%';
+}
+function syncTorchModeFromSim(mode) {
+  if (!['white', 'warm', 'red', 'rgb', 'beacon', 'sos'].includes(mode)) return;
+  panelTorchMode = mode;
+  try { localStorage.setItem('keypet.torchMode', mode); } catch {}
+  syncTorchUi();
+}
+function applyImportedTorchCfg(t) {
+  if (['white', 'warm', 'red', 'rgb', 'beacon', 'sos'].includes(t.mode)) panelTorchMode = t.mode;
+  if (typeof t.bright === 'number') panelTorchBright = Math.max(0.15, Math.min(1, t.bright));
+  try {
+    localStorage.setItem('keypet.torchMode', panelTorchMode);
+    localStorage.setItem('keypet.torchBright', String(panelTorchBright));
+  } catch {}
+  syncTorchUi();
+  postToSim({ type: 'pip-torch', mode: panelTorchMode, bright: panelTorchBright, open: false });
+}
+document.querySelectorAll('#torchModeBtns button[data-torch-mode]').forEach(btn => {
+  btn.onclick = () => {
+    panelTorchMode = btn.dataset.torchMode;
+    try { localStorage.setItem('keypet.torchMode', panelTorchMode); } catch {}
+    syncTorchUi();
+    postToSim({ type: 'pip-torch', mode: panelTorchMode, bright: panelTorchBright, open: true });
+  };
+});
+if ($('torchBrightRange')) {
+  $('torchBrightRange').oninput = e => {
+    panelTorchBright = Math.max(0.15, Math.min(1, (Number(e.target.value) || 100) / 100));
+    try { localStorage.setItem('keypet.torchBright', String(panelTorchBright)); } catch {}
+    if ($('torchBrightOut')) $('torchBrightOut').textContent = Math.round(panelTorchBright * 100) + '%';
+    postToSim({ type: 'pip-torch', mode: panelTorchMode, bright: panelTorchBright, open: false });
+  };
+}
+if ($('torchOpenSimBtn')) {
+  $('torchOpenSimBtn').onclick = () => {
+    postToSim({ type: 'pip-torch', mode: panelTorchMode, bright: panelTorchBright, open: true });
+    const simTab = document.querySelector('nav button[data-tab="sim"]');
+    if (simTab) simTab.click();
+  };
+}
+syncTorchUi();
+
 /* ---------- tabs ---------- */
 $('simFrame').addEventListener('load', () => {
   applyUiColor(curUiColor, true);
   applyEyeStyle(curEyeShape, curEyeColor, curPupilColor, true, curEyeGlow, curPupilStyle, curAutoPupilStyle, curEmotionPupils);
   postToSim({ type: 'pip-eyes', dayNightAuto: curDayNightAuto, dayPresetId: curDayPresetId, nightPresetId: curNightPresetId });
+  postToSim({ type: 'pip-boot', cfg: panelBootCfg, play: false });
+  postToSim({ type: 'pip-torch', mode: panelTorchMode, bright: panelTorchBright, open: false });
   applyToycodeMoods(curToycodeMoods, true);
   applyPupilInterval(curPupilIntervalSec);
   applyMoodInterval(curMoodIntervalSec);

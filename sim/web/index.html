@@ -396,6 +396,11 @@
             <button id="ecoBtn" type="button" style="flex:1">Эко: выкл</button>
             <button id="ultraEcoBtn" type="button" style="flex:1">Мега-эко: выкл</button>
           </div>
+          <div class="slider-row" style="margin-top:6px">
+            <label for="fpsRange" style="min-width:92px">FPS пипа</label>
+            <input type="range" id="fpsRange" min="5" max="60" step="1" value="60">
+            <output id="fpsOut">60 FPS</output>
+          </div>
           <div class="sim-toggle">
             <div>Bluetooth<small>связь с телефоном и уведомления</small></div>
             <label class="sim-switch"><input type="checkbox" id="bleToggle" aria-label="Bluetooth" checked><span></span></label>
@@ -812,7 +817,7 @@ function getToycodeEyeBase(mood, isRight) {
   const m = mood || 'neutral';
   if (m === 'neutral') return p;
   if (m === 'cheerful') { p.sx = 1.05; p.sy = 1.06; return p; }
-  if (m === 'happy') {
+  if (m === 'happy' || m === 'joyful') {
     p.sx = 0.96; p.sy = 1.18; p.lidBottom = 0.08; p.botCurve = 0.32; p.pupilScale = 1.06;
     return p;
   }
@@ -820,7 +825,7 @@ function getToycodeEyeBase(mood, isRight) {
   if (m === 'charging') { p.kind = 'charging_bolts'; return p; }
   if (m === 'shake_happy') { p.kind = 'arcs_up'; p.closedEyes = true; return p; }
   if (m === 'pet') { p.sx = 1.05; p.sy = 1.06; p.pupilScale = 1.18; p.heartEye = true; return p; }
-  if (m === 'joyful' || m === 'yum' || m === 'play') {
+  if (m === 'yum' || m === 'play') {
     p.kind = 'd_shape'; p.gazeY = 0.22; p.sy = 0.96; p.pupilScale = 1.12;
     return p;
   }
@@ -5885,6 +5890,41 @@ function createJsFallbackPip() {
   let chargeOverlayUntil = 0, chargeTickAcc = 0, chargeBatAcc = 0, chargeMoodStart = -10;
   let petStartAt = -10, petSnapPopped = false, petTurnTarget = 0, petTurnSmooth = 0, petLastSide = 1, petStrokeStartAt = -10, petActiveForDrag = false;
   let qrIndex = 0, notifyBannerText = '', notifyBannerUntil = 0;
+  const TORCH_MODES = [
+    { id: 'white', label: 'Белый свет' },
+    { id: 'warm', label: 'Ночник' },
+    { id: 'red', label: 'Красный' },
+    { id: 'rgb', label: 'RGB Неон' },
+    { id: 'beacon', label: 'Маячок' },
+    { id: 'sos', label: 'SOS' }
+  ];
+  let torchModeIdx = 0, torchBright = 1;
+  try {
+    const tm = localStorage.getItem('keypet.torchMode');
+    const ti = TORCH_MODES.findIndex(m => m.id === tm);
+    if (ti >= 0) torchModeIdx = ti;
+    const tb = parseFloat(localStorage.getItem('keypet.torchBright') || '');
+    if (Number.isFinite(tb)) torchBright = Math.max(0.15, Math.min(1, tb));
+  } catch {}
+  let compassMode = 'level', compassYawRad = 0, compassZeroRad = 0;
+  let bootCfg = { enabled: true, style: 'pulse', logo: 'n1x', text: 'Привет!', color: '#ff5a1f' };
+  try {
+    const rb = localStorage.getItem('keypet.bootCfg');
+    if (rb) {
+      const o = JSON.parse(rb);
+      if (o && typeof o === 'object') {
+        bootCfg = {
+          enabled: o.enabled !== false,
+          style: ['pulse', 'glitch', 'type', 'ring'].includes(o.style) ? o.style : 'pulse',
+          logo: String(o.logo || 'n1x').slice(0, 12),
+          text: String(o.text || '').slice(0, 28),
+          color: /^#[0-9a-f]{6}$/i.test(o.color || '') ? o.color : '#ff5a1f'
+        };
+      }
+    }
+  } catch {}
+  const getBootCfg = () => bootCfg;
+  let bootAnimActive = !!bootCfg.enabled, bootAnimStartMs = performance.now();
   let settingsScroll = 0, settingsScrollTarget = 0, settingsVel = 0, settingsPressedId = null, settingsDragMoved = false;
   let boardTempVis = 34.2, boardSramVis = 214, boardPsramVis = 2.4, deviceBoardStats = null;
   let gamePlaySec = 0, gameBonusUntil = 0;
@@ -8906,7 +8946,8 @@ function createJsFallbackPip() {
     { id: 'stopwatch', label: 'Секундомер', sub: 'Точный замер', badge: '#ff5a1f', icon: 'stopwatch' },
     { id: 'calc', label: 'Калькулятор', sub: 'Базовые расчёты', badge: '#ff5a1f', icon: 'calc' },
     { id: 'noise', label: 'Шумомер', sub: 'Уровень вокруг', badge: '#ff5a1f', icon: 'noise' },
-    { id: 'torch', label: 'Фонарик', sub: 'Яркий белый свет', badge: '#ff5a1f', icon: 'torch' },
+    { id: 'compass', label: 'Компас', sub: 'Компас и уровень', badge: '#ff5a1f', icon: 'compass' },
+    { id: 'torch', label: 'Фонарик', sub: 'Свет, маячок и SOS', badge: '#ff5a1f', icon: 'torch' },
     { id: 'qr', label: 'Quick QR', sub: 'Код и визитка', badge: '#ff5a1f', icon: 'qr' },
     { id: 'games', label: 'Игры', sub: 'Динозаврик и ещё 14', badge: '#ff5a1f', icon: 'games' },
     { id: 'settings', label: 'Настройки', sub: 'Экран, глаза, сон и др.', badge: '#ff5a1f', icon: 'settings' }
@@ -9175,6 +9216,14 @@ function createJsFallbackPip() {
         const bx = (i - 2) * 4.2;
         c.beginPath(); c.moveTo(bx, -hs[i]); c.lineTo(bx, hs[i]); c.stroke();
       }
+    } else if (icon === 'compass') {
+      c.lineWidth = 2;
+      c.beginPath(); c.arc(0, 0, 8.5, 0, Math.PI * 2); c.stroke();
+      c.beginPath();
+      c.moveTo(0, -6.5); c.lineTo(2.8, 0); c.lineTo(0, 6.5); c.lineTo(-2.8, 0); c.closePath();
+      c.fill();
+      c.fillStyle = badgeColor;
+      c.beginPath(); c.arc(0, 0, 1.3, 0, Math.PI * 2); c.fill();
     } else if (icon === 'torch') {
       c.beginPath();
       c.moveTo(-6.5, 6.5); c.lineTo(0.5, -0.5);
@@ -9444,15 +9493,15 @@ function createJsFallbackPip() {
       p.sy = m === 'cheerful' ? 1.08 : 1.0;
       return p;
     }
-    if (m === 'happy') {
-      p.sx = 0.96; p.sy = 1.18; p.lidBottom = 0.08; p.botCurve = 0.32; p.pupilScale = 1.06;
+    if (m === 'happy' || m === 'joyful') {
+      p.sx = 0.96; p.sy = 1.18; p.lidBottom = 0.08; p.botCurve = 0.32; p.pupilScale = m === 'joyful' ? 1.14 : 1.06;
       return p;
     }
     if (m === 'laughing' || m === 'yes') { p.kind = 'arcs_up'; return p; }
     if (m === 'charging') { p.kind = 'charging_bolts'; p.extra = 'charging_sparks'; return p; }
     if (m === 'shake_happy') { p.kind = 'arcs_up'; p.closedEyes = true; return p; }
     if (m === 'pet') { p.kind = 'normal'; p.sx = 1.06; p.sy = 1.08; p.pupilScale = 1.18; p.blush = true; p.extra = 'pet_hearts'; return p; }
-    if (m === 'joyful' || m === 'yum' || m === 'play') {
+    if (m === 'yum' || m === 'play') {
       p.kind = 'd_shape'; p.gazeY = 0.25; p.sy = 0.94; p.pupilScale = 1.14;
       return p;
     }
@@ -9946,8 +9995,13 @@ function createJsFallbackPip() {
     const bleOn = os.ble !== false && !ultraEco;
     const wifiOn = os.wifi !== false && !ultraEco;
     const gyroOn = os.gyro !== false;
+    const _oledSt = window._pipOledStats || { apl: 0.14, offPct: 86 };
+    const aplTel = Math.max(0, Math.min(1, Number(_oledSt.apl) || 0));
+    const rawFpsTel = Math.max(5, Math.min(60, Math.round(Number(os.fps) || 60)));
+    const effFpsTel = ultraEco ? Math.min(12, rawFpsTel) : eco ? Math.min(20, rawFpsTel) : rawFpsTel;
+    const fpsTempDelta = ((effFpsTel - (ultraEco ? 12 : eco ? 20 : 60)) / 60) * 2.2;
     const radioDelta = (bleOn ? 0 : (ultraEco ? 0 : -0.6)) + (wifiOn ? 0 : (ultraEco ? 0 : -1.4)) + (gyroOn ? 0 : -0.3);
-    const targetTemp = 31.2 + (bright / 100) * 4.4 + (charging ? 4.6 : 0) + (ultraEco ? -4.2 : eco ? -2.8 : 1.9) + radioDelta + (st.asleep ? -3.0 : gameLoad * 2.5 + 0.5);
+    const targetTemp = 31.2 + (bright / 100) * (1.2 + 5.2 * aplTel) + (charging ? 4.6 : 0) + (ultraEco ? -4.2 : eco ? -2.8 : 1.9) + radioDelta + fpsTempDelta + (st.asleep ? -3.0 : gameLoad * 2.5 + 0.5);
     const targetSram = Math.round(196 + gameLoad * 34 + (st.theme === 4 ? 18 : 6) + (charging ? 4 : 0));
     const targetPsram = Number((2.1 + gameLoad * 0.75 + (st.theme === 4 ? 0.45 : 0.15)).toFixed(2));
     if (dt > 0) {
@@ -9990,7 +10044,13 @@ function createJsFallbackPip() {
       wifiOn,
       gyroOn,
       bright,
-      fps: ultraEco ? Math.min(12, Math.max(1, Math.round(typeof fps === 'number' ? fps : 12))) : Math.max(1, Math.round(typeof fps === 'number' ? fps : 60)),
+      oledApl: Number(aplTel.toFixed(3)),
+      oledOffPct: Math.max(0, Math.min(100, Math.round(_oledSt.offPct ?? Math.round((1 - aplTel) * 100)))),
+      fps: (() => {
+        const rawT = Math.max(5, Math.min(60, Math.round(Number(os.fps) || 60)));
+        const cap = ultraEco ? Math.min(12, rawT) : eco ? Math.min(20, rawT) : rawT;
+        return Math.min(cap, Math.max(1, Math.round(typeof fps === 'number' ? fps : cap)));
+      })(),
       uptimeStr: formatUptimeSim(tSec)
     };
   }
@@ -10023,8 +10083,11 @@ function createJsFallbackPip() {
     if (scr === 'settings_display') {
       const br = Math.round(os.bright || 80);
       const effBr = os.ultraEco ? Math.min(25, br) : br;
+      const rawFps = Math.max(5, Math.min(60, Math.round(Number(os.fps) || 60)));
+      const effFps = os.ultraEco ? Math.min(12, rawFps) : os.eco ? Math.min(20, rawFps) : rawFps;
       return [
         { id: 'bright', kind: 'step', label: 'Яркость экрана', val: os.ultraEco ? `${effBr}% (лимит)` : `${br}%`, frac: effBr / 100, on: true },
+        { id: 'fps', kind: 'step', label: 'Частота кадров', val: effFps < rawFps ? `${effFps} FPS (лимит)` : `${rawFps} FPS`, frac: effFps / 60, on: true },
         { id: 'eco', kind: 'toggle', label: 'Эконом. режим', val: os.eco ? 'Вкл' : 'Выкл', on: !!os.eco },
         { id: 'ultraEco', kind: 'toggle', label: 'Мега-эко', val: os.ultraEco ? 'Вкл' : 'Выкл', on: !!os.ultraEco },
         { id: 'power', kind: 'step', label: 'Авто-сон', val: os.ultraEco ? '10 с (лимит)' : (POWER_NAMES[os.power] || `${os.power} с`), on: os.ultraEco || os.power !== 0 },
@@ -11117,8 +11180,163 @@ function createJsFallbackPip() {
       return;
     }
     if (st.screen === 'torch') {
-      ctx.fillStyle = '#ffffff';
+      const mInfo = TORCH_MODES[torchModeIdx] || TORCH_MODES[0];
+      const br = Math.max(0.15, Math.min(1, torchBright));
+      let bg = '#000000';
+      let fgHint = 'rgba(255,255,255,0.72)';
+      const msNow = performance.now();
+      if (mInfo.id === 'white') {
+        const v = Math.round(255 * br);
+        bg = `rgb(${v},${v},${v})`;
+        fgHint = br > 0.55 ? 'rgba(0,0,0,0.48)' : 'rgba(255,255,255,0.68)';
+      } else if (mInfo.id === 'warm') {
+        bg = `rgb(${Math.round(255 * br)},${Math.round(168 * br)},${Math.round(72 * br)})`;
+        fgHint = br > 0.55 ? 'rgba(40,20,0,0.58)' : 'rgba(255,230,190,0.75)';
+      } else if (mInfo.id === 'red') {
+        bg = `rgb(${Math.round(255 * br)},${Math.round(26 * br)},${Math.round(26 * br)})`;
+        fgHint = 'rgba(255,225,225,0.72)';
+      } else if (mInfo.id === 'rgb') {
+        const hue = ((msNow / 24) % 360);
+        const sat = 95, lit = Math.round(48 * br + 8);
+        bg = `hsl(${hue.toFixed(1)}, ${sat}%, ${lit}%)`;
+        fgHint = 'rgba(255,255,255,0.82)';
+      } else if (mInfo.id === 'beacon') {
+        const ph = (msNow % 760) / 760;
+        const on = ph < 0.14 || (ph > 0.24 && ph < 0.38);
+        bg = on ? `rgb(${Math.round(255 * br)},${Math.round(48 * br)},${Math.round(32 * br)})` : '#050202';
+        fgHint = on ? 'rgba(255,255,255,0.85)' : 'rgba(255,110,95,0.7)';
+      } else if (mInfo.id === 'sos') {
+        // Classic Morse SOS: ... --- ...
+        const pat = [180,120,180,120,180,260, 500,140,500,140,500,260, 180,120,180,120,180,750];
+        const total = pat.reduce((a, b) => a + b, 0);
+        let t = msNow % total, on = false;
+        for (let i = 0; i < pat.length; i++) {
+          if (t < pat[i]) { on = (i % 2 === 0); break; }
+          t -= pat[i];
+        }
+        const v = Math.round(255 * br);
+        bg = on ? `rgb(${v},${v},${v})` : '#050506';
+        fgHint = on ? 'rgba(0,0,0,0.55)' : 'rgba(255,255,255,0.68)';
+      }
+      ctx.fillStyle = bg;
       ctx.fillRect(0, 0, S, S);
+      // Subtle translucent bottom pill indicating mode & brightness
+      ctx.save();
+      ctx.fillStyle = mInfo.id === 'white' && br > 0.55 ? 'rgba(0,0,0,0.12)' : 'rgba(0,0,0,0.34)';
+      ctx.beginPath(); ctx.roundRect(S / 2 - 118, S - 92, 236, 48, 24); ctx.fill();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = fgHint;
+      ctx.font = `700 13px ${font}`;
+      ctx.fillText(`${mInfo.label} · ${Math.round(br * 100)}%`, S / 2, S - 75);
+      ctx.font = `500 10.5px ${font}`;
+      ctx.fillText('тап: режим · вверх/вниз: яркость', S / 2, S - 57);
+      // Tiny mode indicator dots
+      for (let i = 0; i < TORCH_MODES.length; i++) {
+        ctx.fillStyle = i === torchModeIdx ? fgHint : 'rgba(128,128,128,0.38)';
+        ctx.beginPath(); ctx.arc(S / 2 + (i - (TORCH_MODES.length - 1) / 2) * 14, 48, i === torchModeIdx ? 4.2 : 2.8, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+      return;
+    }
+    if (st.screen === 'compass') {
+      const cx = S / 2, cy = S / 2;
+      const yawDeg = (((compassYawRad - compassZeroRad) * 180 / Math.PI) % 360 + 360) % 360;
+      const dirs = ['С', 'СВ', 'В', 'ЮВ', 'Ю', 'ЮЗ', 'З', 'СЗ'];
+      const dirTxt = dirs[Math.round(yawDeg / 45) % 8];
+      const tx = Math.max(-1, Math.min(1, st.tilt[0] || 0));
+      const ty = Math.max(-1, Math.min(1, st.tilt[1] || 0));
+      const rollDeg = Math.round(Math.asin(Math.max(-1, Math.min(1, tx))) * 180 / Math.PI);
+      const pitchDeg = Math.round(Math.asin(Math.max(-1, Math.min(1, ty))) * 180 / Math.PI);
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = acc;
+      ctx.font = `700 13px ${font}`;
+      ctx.fillText(compassMode === 'level' ? 'УРОВЕНЬ' : 'КОМПАС', cx, 48);
+      if (compassMode === 'compass') {
+        // Rotating compass dial
+        const rad = 148;
+        ctx.save();
+        ctx.translate(cx, cy + 4);
+        ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(0, 0, rad, 0, Math.PI * 2); ctx.stroke();
+        ctx.save();
+        ctx.rotate(-(compassYawRad - compassZeroRad));
+        for (let i = 0; i < 36; i++) {
+          const a = i * Math.PI * 2 / 36 - Math.PI / 2;
+          const major = i % 9 === 0;
+          const med = i % 3 === 0;
+          const r0 = major ? rad - 16 : med ? rad - 10 : rad - 5;
+          ctx.strokeStyle = major ? (i === 0 ? '#ff453a' : '#e5e7eb') : 'rgba(255,255,255,0.32)';
+          ctx.lineWidth = major ? 2.8 : 1.5;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * r0, Math.sin(a) * r0);
+          ctx.lineTo(Math.cos(a) * (rad - 2), Math.sin(a) * (rad - 2));
+          ctx.stroke();
+        }
+        const cardinals = [['С', 0, '#ff453a'], ['В', 90, '#e5e7eb'], ['Ю', 180, '#e5e7eb'], ['З', 270, '#e5e7eb']];
+        ctx.font = `700 18px ${font}`;
+        for (const [lb, dg, col] of cardinals) {
+          const a = (dg - 90) * Math.PI / 180;
+          ctx.fillStyle = col;
+          ctx.fillText(lb, Math.cos(a) * (rad - 32), Math.sin(a) * (rad - 32));
+        }
+        // Needle pointing North
+        ctx.fillStyle = '#ff453a';
+        ctx.beginPath(); ctx.moveTo(0, -82); ctx.lineTo(13, 0); ctx.lineTo(-13, 0); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#e5e7eb';
+        ctx.beginPath(); ctx.moveTo(0, 82); ctx.lineTo(11, 0); ctx.lineTo(-11, 0); ctx.closePath(); ctx.fill();
+        ctx.restore();
+        ctx.fillStyle = '#0a0a0c';
+        ctx.strokeStyle = acc;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `700 14px ${font}`;
+        ctx.fillText(`${Math.round(yawDeg)}°`, 0, -4);
+        ctx.fillStyle = acc;
+        ctx.font = `700 11px ${font}`;
+        ctx.fillText(dirTxt, 0, 11);
+        ctx.restore();
+      } else {
+        // Bubble spirit level
+        const flat = Math.hypot(rollDeg, pitchDeg) <= 2;
+        const ringCol = flat ? '#34c759' : acc;
+        ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(cx, cy + 4, 142, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,255,255,0.09)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(cx, cy + 4, 72, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(cx - 142, cy + 4); ctx.lineTo(cx + 142, cy + 4); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(cx, cy + 4 - 142); ctx.lineTo(cx, cy + 4 + 142); ctx.stroke();
+        // Target circle
+        ctx.strokeStyle = flat ? '#34c759' : 'rgba(255,255,255,0.45)';
+        ctx.lineWidth = flat ? 2.6 : 1.8;
+        ctx.beginPath(); ctx.arc(cx, cy + 4, 24, 0, Math.PI * 2); ctx.stroke();
+        // Moving bubble
+        const bx = cx - tx * 116;
+        const by = cy + 4 + ty * 116;
+        const dist = Math.hypot(bx - cx, by - (cy + 4));
+        const clK = dist > 116 ? 116 / dist : 1;
+        const fx = cx + (bx - cx) * clK;
+        const fy = cy + 4 + (by - (cy + 4)) * clK;
+        const bGrad = ctx.createRadialGradient(fx - 6, fy - 6, 2, fx, fy, 20);
+        bGrad.addColorStop(0, '#ffffff');
+        bGrad.addColorStop(0.55, ringCol);
+        bGrad.addColorStop(1, flat ? '#15803d' : accRgba(acc, 0.35));
+        ctx.fillStyle = bGrad;
+        ctx.beginPath(); ctx.arc(fx, fy, 19, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = flat ? '#34c759' : '#f2f2f7';
+        ctx.font = `700 24px ${font}`;
+        ctx.fillText(flat ? 'РОВНО · 0°' : `X ${rollDeg}° · Y ${pitchDeg}°`, cx, S - 82);
+      }
+      ctx.fillStyle = '#8e8e93';
+      ctx.font = `500 11px ${font}`;
+      ctx.fillText('тап: переключить режим · вращайте 3D-брелок', cx, S - 48);
+      ctx.restore();
       return;
     }
     if (st.screen === 'badge') {
@@ -11197,7 +11415,7 @@ function createJsFallbackPip() {
     }
     if (st.screen !== 'pip') {
       const meta = MENU_ITEMS.find(x => x.id === st.screen) || GAME_ITEMS.find(x => x.id === st.screen);
-      if (st.screen !== 'arrows' && st.screen !== 'blocks' && st.screen !== 'retroarc' && st.screen !== 'ringsnake' && st.screen !== 'orbit' && st.screen !== 'dino' && st.screen !== 'flappy' && st.screen !== 'g2048' && st.screen !== 'calc' && st.screen !== 'qr_view' && st.screen !== 'ball' && st.screen !== 'eight' && st.screen !== 'xo' && st.screen !== 'mines' && st.screen !== 'coin' && st.screen !== 'dice' && st.screen !== 'timer' && !isSettingsScreen(st.screen)) {
+      if (st.screen !== 'arrows' && st.screen !== 'blocks' && st.screen !== 'retroarc' && st.screen !== 'ringsnake' && st.screen !== 'orbit' && st.screen !== 'dino' && st.screen !== 'flappy' && st.screen !== 'g2048' && st.screen !== 'calc' && st.screen !== 'qr_view' && st.screen !== 'ball' && st.screen !== 'eight' && st.screen !== 'xo' && st.screen !== 'mines' && st.screen !== 'coin' && st.screen !== 'dice' && st.screen !== 'timer' && st.screen !== 'compass' && !isSettingsScreen(st.screen)) {
         const hdrLabel = meta ? meta.label.toUpperCase() : st.screen.toUpperCase();
         ctx.save();
         ctx.font = `700 13.5px ${font}`;
@@ -14824,18 +15042,8 @@ function createJsFallbackPip() {
       const spSx = isSleepState ? 1 : ea.springSx;
       const spSy = isSleepState ? 1 : ea.springSy;
       const applyGazeMorph = dispKind === 'normal' || dispKind === 'd_shape' || dispKind === 'sparkle_eye';
-      // Stretch Pip's eyes vertically ONLY when his eyes sit up/down on the screen while looking back at the user
-      const faceVert = Math.min(1, Math.max(0, (Math.abs(faceY) - 0.24) / 0.52));
-      const lookBackAtUser = Math.max(
-        pupilCenterMix,
-        (tSec < lookAtUserUntil && (gazeMode === 'turned_peek' || gazeMode === 'user')) ? 0.92 : 0,
-        Math.max(0, Math.min(1, (faceY * -lookY) * 2.0))
-      );
-      const vertPeekStretch = (applyGazeMorph && !isSleepState && !petPhaseNow && !blink)
-        ? Math.pow(faceVert, 0.9) * lookBackAtUser
-        : 0;
-      const gxMorph = (1 + lookY * 0.06 - Math.abs(lookX) * 0.04) * (1 - vertPeekStretch * 0.06);
-      const gyMorph = (1 - lookY * 0.09 + Math.abs(lookX) * 0.05) * (1 + vertPeekStretch * 0.22);
+      const gxMorph = 1 + lookY * 0.015 - Math.abs(lookX) * 0.02;
+      const gyMorph = 1 - lookY * 0.02 + Math.abs(lookX) * 0.02;
       const drowsySy = 1 - sleepDrowsy * 0.60 - sleepCollapse * 0.25;
       const drowsySx = 1 - sleepClose * 0.06;
       const morphOut = !isSleepState && ea.morph < 0.45 && ea.prevKind === 'charging_bolts' && ea.kind !== 'charging_bolts';
@@ -14869,7 +15077,7 @@ function createJsFallbackPip() {
       };
     }
 
-    const warpToBezel = (wx, wy, rSoft = 158, rMax = 228) => {
+    const warpToBezel = (wx, wy, rSoft = 198, rMax = 231) => {
       const cx0 = S / 2, cy0 = S / 2;
       const vx = wx - cx0, vy = wy - cy0;
       const r = Math.hypot(vx, vy);
@@ -16584,6 +16792,93 @@ function createJsFallbackPip() {
         ctx.restore();
       }
     }
+    // Custom Boot Animation Overlay (#15)
+    if (bootAnimActive) {
+      const bCfg = typeof getBootCfg === 'function' ? getBootCfg() : { style: 'pulse', logo: 'n1x', text: 'Готов к работе', color: '#ff5a1f' };
+      const elapsed = (performance.now() - bootAnimStartMs) / 1000;
+      const dur = 2.6;
+      if (elapsed >= dur) {
+        bootAnimActive = false;
+      } else {
+        const u = elapsed / dur;
+        const fade = u < 0.14 ? u / 0.14 : (u > 0.80 ? Math.max(0, 1 - (u - 0.80) / 0.20) : 1);
+        const bCol = /^#[0-9a-f]{6}$/i.test(bCfg.color || '') ? bCfg.color : acc;
+        const cx = S / 2, cy = S / 2;
+        ctx.save();
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = `rgba(0,0,0,${(u > 0.80 ? fade : 1).toFixed(3)})`;
+        ctx.fillRect(0, 0, S, S);
+        ctx.globalAlpha = fade;
+        const logo = String(bCfg.logo || 'n1x').slice(0, 12);
+        const sub = String(bCfg.text || '').slice(0, 28);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        if (bCfg.style === 'ring') {
+          const p = Math.min(1, u / 0.72);
+          ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+          ctx.lineWidth = 6;
+          ctx.beginPath(); ctx.arc(cx, cy, 152, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = bCol;
+          ctx.lineWidth = 7;
+          ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.arc(cx, cy, 152, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - Math.pow(1 - p, 2.6))); ctx.stroke();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = `800 58px ${font}`;
+          ctx.fillText(logo, cx, cy - 12);
+          if (sub) { ctx.fillStyle = bCol; ctx.font = `600 15px ${font}`; ctx.fillText(sub, cx, cy + 44, 240); }
+        } else if (bCfg.style === 'glitch') {
+          const tick = Math.floor(elapsed * 22);
+          const jitter = u < 0.62 ? (Math.sin(tick * 13.7) * 9 * (1 - u)) : 0;
+          ctx.font = `900 66px ${font}`;
+          ctx.fillStyle = '#00ffd5';
+          ctx.fillText(logo, cx - jitter * 1.4, cy - 10 + (u < 0.5 ? Math.cos(tick * 7) * 2 : 0));
+          ctx.fillStyle = '#ff0044';
+          ctx.fillText(logo, cx + jitter * 1.4, cy - 10 - (u < 0.5 ? Math.sin(tick * 5) * 2 : 0));
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(logo, cx, cy - 10);
+          if (u < 0.68) {
+            ctx.fillStyle = 'rgba(255,255,255,0.08)';
+            const sy = ((tick * 53) % S);
+            ctx.fillRect(0, sy, S, 5);
+          }
+          if (sub) { ctx.fillStyle = bCol; ctx.font = `600 14px ${font}`; ctx.fillText(sub, cx, cy + 48, 280); }
+        } else if (bCfg.style === 'type') {
+          const nLogo = Math.min(logo.length, Math.max(0, Math.floor((u / 0.34) * (logo.length + 0.5))));
+          const curLogo = logo.slice(0, nLogo);
+          const showCur = Math.floor(elapsed * 5) % 2 === 0 && u < 0.78;
+          ctx.fillStyle = bCol;
+          ctx.font = `700 56px ${font}`;
+          ctx.fillText(curLogo + (showCur ? '_' : ''), cx, cy - 14);
+          if (sub && u > 0.32) {
+            const nSub = Math.min(sub.length, Math.floor(((u - 0.32) / 0.42) * (sub.length + 0.5)));
+            ctx.fillStyle = '#e5e7eb';
+            ctx.font = `500 15px ${font}`;
+            ctx.fillText(sub.slice(0, nSub), cx, cy + 44, 300);
+          }
+        } else {
+          // pulse (default)
+          const sc = 0.86 + Math.sin(Math.min(1, u / 0.5) * Math.PI * 0.5) * 0.14 + Math.sin(elapsed * 5) * 0.025;
+          ctx.save();
+          ctx.translate(cx, cy - 12);
+          ctx.scale(sc, sc);
+          const rad = ctx.createRadialGradient(0, 0, 10, 0, 0, 140);
+          rad.addColorStop(0, bCol + '66');
+          rad.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = rad;
+          ctx.beginPath(); ctx.arc(0, 0, 140, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = `800 62px ${font}`;
+          ctx.fillText(logo, 0, 0);
+          ctx.restore();
+          if (sub) {
+            ctx.fillStyle = bCol;
+            ctx.font = `600 15px ${font}`;
+            ctx.fillText(sub, cx, cy + 50, 290);
+          }
+        }
+        ctx.restore();
+      }
+    }
   }
   const M = {
     _isJsFallback: true,
@@ -17293,6 +17588,18 @@ function createJsFallbackPip() {
                 if (stepDir > 0 && tx < minusLeft && curB >= 100) nextB = 10;
                 nextB = Math.max(10, Math.min(100, Math.round(nextB / 5) * 5));
                 syncOsSettingFromUi({ bright: nextB });
+              } else if (r.id === 'fps') {
+                const fpsSteps = [5, 10, 12, 15, 20, 24, 30, 45, 60];
+                const curF = Math.max(5, Math.min(60, Math.round(Number(os.fps) || 60)));
+                let nextF;
+                if (stepDir > 0) {
+                  nextF = fpsSteps.find(v => v > curF);
+                  if (nextF === undefined) nextF = tx < minusLeft ? fpsSteps[0] : 60;
+                } else {
+                  const prevs = fpsSteps.filter(v => v < curF);
+                  nextF = prevs.length ? prevs[prevs.length - 1] : 5;
+                }
+                syncOsSettingFromUi({ fps: nextF });
               } else if (r.id === 'power') {
                 const curIdx = Math.max(0, POWER_STEPS.indexOf(os.power));
                 const nextP = POWER_STEPS[(curIdx + stepDir + POWER_STEPS.length) % POWER_STEPS.length];
@@ -17434,11 +17741,21 @@ function createJsFallbackPip() {
           orbitSt.activeDrag = false;
           if (Math.hypot(dx, dy) < 16) orbitLaunch();
         } else {
-          if (!GAME_IDS.has(st.screen) && ((dx > 50 && Math.abs(dy) < dx * 0.9) || (dy > 65 && Math.abs(dx) < dy * 0.9))) {
+          if (st.screen === 'torch' && Math.abs(dy) > 36 && Math.abs(dy) > Math.abs(dx) * 1.2) {
+            torchBright = Math.max(0.15, Math.min(1, torchBright - dy / 220));
+            store.set('keypet.torchBright', String(torchBright));
+          } else if (!GAME_IDS.has(st.screen) && ((dx > 50 && Math.abs(dy) < dx * 0.9) || (dy > 65 && Math.abs(dx) < dy * 0.9))) {
             const downExit = dy > 65 && Math.abs(dx) < dy * 0.9 && !(dx > 50 && dx > dy);
             navigateScreen(st.screen === 'qr_view' ? 'qr' : 'menu', { dir: -1, axis: downExit ? 'y' : 'x' });
           } else if (Math.hypot(dx, dy) < 18) {
-            if (st.screen === 'stopwatch') {
+            if (st.screen === 'torch') {
+              torchModeIdx = (torchModeIdx + 1) % TORCH_MODES.length;
+              store.set('keypet.torchMode', TORCH_MODES[torchModeIdx].id);
+              if (typeof notifyParentSync === 'function') notifyParentSync({ torchMode: TORCH_MODES[torchModeIdx].id });
+            } else if (st.screen === 'compass') {
+              if (compassMode === 'compass') compassMode = 'level';
+              else { compassMode = 'compass'; compassZeroRad = compassYawRad; }
+            } else if (st.screen === 'stopwatch') {
               const b = hitStopwatchBtn(touchLast[0], touchLast[1]);
               if (b) {
                 if (b.id === 'start') {
@@ -18918,9 +19235,11 @@ function createJsFallbackPip() {
       }
       const wantPupilStyle = activeMoodNow === 'pet'
         ? 'heart'
-        : ((!autoPupOn && emoPupOn)
-          ? getEmotionPupilStyle(activeMoodNow)
-          : (curEyeStyleNow.pupilStyle || 'default'));
+        : activeMoodNow === 'joyful'
+          ? 'star'
+          : ((!autoPupOn && emoPupOn)
+            ? getEmotionPupilStyle(activeMoodNow)
+            : (curEyeStyleNow.pupilStyle || 'default'));
       window._pipLivePupilStyle = wantPupilStyle;
       if (wantPupilStyle !== pupilAnim.curStyle) {
         pupilAnim.prevStyle = pupilAnim.morph >= 0.55 ? pupilAnim.curStyle : pupilAnim.prevStyle;
@@ -19292,6 +19611,43 @@ function createJsFallbackPip() {
         wakePip('sleepy');
       }
     },
+    _sim_set_heading: (yawRad) => { compassYawRad = Number.isFinite(yawRad) ? yawRad : 0; },
+    _sim_set_boot: (cfg, play) => {
+      if (cfg && typeof cfg === 'object') {
+        bootCfg = {
+          enabled: cfg.enabled !== false,
+          style: ['pulse', 'glitch', 'type', 'ring'].includes(cfg.style) ? cfg.style : 'pulse',
+          logo: String(cfg.logo || 'n1x').slice(0, 12),
+          text: String(cfg.text || '').slice(0, 28),
+          color: /^#[0-9a-f]{6}$/i.test(cfg.color || '') ? cfg.color : '#ff5a1f'
+        };
+        store.set('keypet.bootCfg', JSON.stringify(bootCfg));
+      }
+      if (play) {
+        bootAnimActive = true;
+        bootAnimStartMs = performance.now();
+        idleBlanked = false;
+        displayOn = true;
+      }
+    },
+    _sim_set_torch: (mode, bright, open) => {
+      if (mode) {
+        const idx = TORCH_MODES.findIndex(m => m.id === mode);
+        if (idx >= 0) {
+          torchModeIdx = idx;
+          store.set('keypet.torchMode', TORCH_MODES[idx].id);
+        }
+      }
+      if (typeof bright === 'number' && Number.isFinite(bright)) {
+        torchBright = Math.max(0.15, Math.min(1, bright));
+        store.set('keypet.torchBright', String(torchBright));
+      }
+      if (open) {
+        idleBlanked = false;
+        displayOn = true;
+        navigateScreen('torch', { dir: 1 });
+      }
+    },
     _sim_status: () => allocStr(JSON.stringify({ ...st, sleepMode }))
   };
   return M;
@@ -19385,6 +19741,42 @@ function blitScreen() {
   sctx.rect(0, 0, TEX, TEX);
   sctx.arc(TEX / 2, TEX / 2, S / 2, 0, Math.PI * 2, true);
   sctx.fill('evenodd');
+}
+const _oledSampleC = document.createElement('canvas');
+_oledSampleC.width = 32;
+_oledSampleC.height = 32;
+const _oledSampleCtx = _oledSampleC.getContext('2d', { willReadFrequently: true });
+window._pipOledStats = { apl: 0.14, offPct: 86, litPct: 14 };
+function sampleOledApl() {
+  if (!_oledSampleCtx) return window._pipOledStats;
+  if (M._sim_display_on && !M._sim_display_on()) {
+    window._pipOledStats = { apl: 0, offPct: 100, litPct: 0 };
+    return window._pipOledStats;
+  }
+  _oledSampleCtx.clearRect(0, 0, 32, 32);
+  _oledSampleCtx.drawImage(screenCanvas, OFF, OFF, S, S, 0, 0, 32, 32);
+  const d = _oledSampleCtx.getImageData(0, 0, 32, 32).data;
+  let total = 0, offCount = 0, lumaSum = 0;
+  for (let y = 0; y < 32; y++) {
+    const dy = (y + 0.5) / 16 - 1;
+    for (let x = 0; x < 32; x++) {
+      const dx = (x + 0.5) / 16 - 1;
+      if (dx * dx + dy * dy > 1) continue;
+      total++;
+      const idx = (y * 32 + x) * 4;
+      const r = d[idx], g = d[idx + 1], b = d[idx + 2];
+      // Pure black OLED pixels are completely turned off (0 mA, 0 nits)
+      if (r <= 4 && g <= 4 && b <= 4) { offCount++; continue; }
+      const rn = r / 255, gn = g / 255, bn = b / 255;
+      // Approximate OLED subpixel current weighting (linearized)
+      lumaSum += Math.pow(rn, 2.2) * 0.25 + Math.pow(gn, 2.2) * 0.50 + Math.pow(bn, 2.2) * 0.25;
+    }
+  }
+  if (!total) return window._pipOledStats;
+  const apl = Math.max(0, Math.min(1, lumaSum / total));
+  const offPct = Math.round((offCount / total) * 100);
+  window._pipOledStats = { apl, offPct, litPct: 100 - offPct };
+  return window._pipOledStats;
 }
 
 /* ---------- 3D device ---------- */
@@ -19752,6 +20144,7 @@ function readOsSettingsFromStorage() {
     uiColor: /^#[0-9a-f]{6}$/i.test(uiRaw || '') ? uiRaw : '#ff5a1f',
     power: [15, 30, 60, 120, 300, 0].includes(num('keypet.power', 30)) ? num('keypet.power', 30) : 30,
     bright: Math.max(10, Math.min(100, num('keypet.bright', 80))),
+    fps: Math.max(5, Math.min(60, Math.round(num('keypet.fps', 60)))),
     eco: store.get('keypet.eco') === '1',
     ultraEco: store.get('keypet.ultraEco') === '1',
     ble: store.get('keypet.ble') !== '0',
@@ -19793,6 +20186,14 @@ function syncUltraEcoBtnUi() {
     const eOn = !!(osSettings.eco || uOn);
     eBtn.classList.toggle('on', eOn);
     eBtn.textContent = eOn ? 'Эко: вкл' : 'Эко: выкл';
+  }
+  const fpsEl = document.getElementById('fpsRange');
+  const fpsOutEl = document.getElementById('fpsOut');
+  const rawF = Math.max(5, Math.min(60, Math.round(Number(osSettings.fps) || 60)));
+  if (fpsEl) fpsEl.value = String(rawF);
+  if (fpsOutEl) {
+    const effF = osSettings.ultraEco ? Math.min(12, rawF) : osSettings.eco ? Math.min(20, rawF) : rawF;
+    fpsOutEl.textContent = effF < rawF ? `${effF}/${rawF} FPS` : `${rawF} FPS`;
   }
   const btEl = document.getElementById('bleToggle');
   if (btEl) btEl.checked = osSettings.ble !== false;
@@ -19888,10 +20289,19 @@ function updateSimBatteryAutonomyUi() {
   const soundOn = (!o.feats || o.feats[3] !== false) && !ultraEco;
   const rawBright = Math.max(10, Math.min(100, Number(o.bright) || 80));
   const effBright = ultraEco ? Math.min(25, rawBright) : rawBright;
+  const rawFps = Math.max(5, Math.min(60, Math.round(Number(o.fps) || 60)));
+  const effFps = ultraEco ? Math.min(12, rawFps) : eco ? Math.min(20, rawFps) : rawFps;
   const dutyMap = { 15: 0.22, 30: 0.30, 60: 0.42, 120: 0.56, 300: 0.72, 0: 1.0 };
   const awakeDuty = dutyMap[Number(o.power)] != null ? dutyMap[Number(o.power)] : 0.35;
-  const mcuMa = ultraEco ? 11 : eco ? 21 : 38;
-  const screenMa = 46 * (effBright / 100) * awakeDuty + 2.5 * (1 - awakeDuty);
+  const oledSt = window._pipOledStats || { apl: 0.14, offPct: 86 };
+  const apl = Math.max(0, Math.min(1, Number(oledSt.apl) || 0));
+  const mcuMa = ultraEco
+    ? (7.5 + 3.5 * (effFps / 12))
+    : eco
+      ? (13 + 8 * (effFps / 20))
+      : (16 + 22 * (effFps / 60));
+  // True OLED: pure black pixels are off (0 mA); lit pixels scale with brightness × APL
+  const screenMa = (3.2 + 62 * (effBright / 100) * apl) * awakeDuty + (0.9 + 6 * apl) * (1 - awakeDuty);
   const radioMa = (bleOn ? 7.5 : 0) + (wifiOn ? 18 : 0);
   const gyroMa = gyroOn ? 2.5 : 0;
   const soundMa = soundOn ? 1.5 : 0;
@@ -19904,13 +20314,14 @@ function updateSimBatteryAutonomyUi() {
       const dndBr = Math.min(effBright, Math.max(10, Math.min(50, Number(o.dndBright) || 20)));
       const dndDuty = o.dndSleep !== false ? 0.06 : awakeDuty;
       const dndMcu = o.dndSleep !== false ? 9.5 : Math.min(mcuMa, 18);
-      const dndScreen = 46 * (dndBr / 100) * dndDuty + 1.6 * (1 - dndDuty);
+      const dndApl = Math.min(apl, 0.08);
+      const dndScreen = (3.2 + 62 * (dndBr / 100) * dndApl) * dndDuty + (0.9 + 6 * dndApl) * (1 - dndDuty);
       const nightMa = dndMcu + dndScreen + radioMa * (o.dndSleep !== false ? 0.55 : 1) + gyroMa * (o.dndSleep !== false ? 0.4 : 1) + (o.dndMute !== false ? 0 : soundMa);
       avgMa = dayMa * (1 - dndFrac) + nightMa * dndFrac;
     }
   }
   const fullHours = 350 / avgMa;
-  el.textContent = `${formatSimDurRu(fullHours)} · ≈ ${Math.round(avgMa)} мА`;
+  el.textContent = `${formatSimDurRu(fullHours)} · ≈ ${Math.round(avgMa)} мА · OLED ${oledSt.offPct ?? 86}% выкл`;
   el.style.color = fullHours >= 18 ? '#34c759' : fullHours >= 8 ? '#ffd60a' : '#ff9f0a';
 }
 function applyOsSettings(next, broadcastToParent = false) {
@@ -19920,6 +20331,7 @@ function applyOsSettings(next, broadcastToParent = false) {
     uiColor: /^#[0-9a-f]{6}$/i.test(next.uiColor || '') ? next.uiColor : osSettings.uiColor,
     power: [15, 30, 60, 120, 300, 0].includes(Number(next.power)) ? Number(next.power) : osSettings.power,
     bright: Math.max(10, Math.min(100, Number(next.bright ?? osSettings.bright) || 80)),
+    fps: next.fps !== undefined ? Math.max(5, Math.min(60, Math.round(Number(next.fps) || 60))) : Math.max(5, Math.min(60, Math.round(Number(osSettings.fps) || 60))),
     eco: next.eco !== undefined ? !!next.eco : osSettings.eco,
     ultraEco: next.ultraEco !== undefined ? !!next.ultraEco : osSettings.ultraEco,
     ble: next.ble !== undefined ? !!next.ble : (osSettings.ble !== false),
@@ -19959,6 +20371,7 @@ function syncOsSettingFromUi(partial) {
   if (partial.uiColor !== undefined) store.set('keypet.uiColor', String(merged.uiColor));
   if (partial.power !== undefined) store.set('keypet.power', String(merged.power));
   if (partial.bright !== undefined) store.set('keypet.bright', String(merged.bright));
+  if (partial.fps !== undefined) store.set('keypet.fps', String(merged.fps));
   if (partial.eco !== undefined) store.set('keypet.eco', merged.eco ? '1' : '0');
   if (partial.ultraEco !== undefined) store.set('keypet.ultraEco', merged.ultraEco ? '1' : '0');
   if (partial.ble !== undefined) store.set('keypet.ble', merged.ble ? '1' : '0');
@@ -20625,6 +21038,14 @@ if (ultraEcoBtn) {
   ultraEcoBtn.onclick = () => {
     const nextUltra = !osSettings.ultraEco;
     syncOsSettingFromUi(nextUltra ? { ultraEco: true, eco: true } : { ultraEco: false });
+  };
+}
+const fpsRangeEl = document.getElementById('fpsRange');
+if (fpsRangeEl) {
+  fpsRangeEl.value = String(Math.max(5, Math.min(60, Math.round(Number(osSettings.fps) || 60))));
+  fpsRangeEl.oninput = e => {
+    const nextFps = Math.max(5, Math.min(60, Math.round(Number(e.target.value) || 60)));
+    syncOsSettingFromUi({ fps: nextFps });
   };
 }
 const bleToggleEl = document.getElementById('bleToggle');
@@ -21748,6 +22169,12 @@ addEventListener('message', e => {
     const bgVal = e.data.bg !== undefined ? e.data.bg : e.data.toycodeBg;
     setToycodeBg(bgVal === 'black' || bgVal === true ? 'black' : 'white', false);
   }
+  if (e.data && e.data.type === 'pip-boot') {
+    if (M && M._sim_set_boot) M._sim_set_boot(e.data.cfg, !!e.data.play);
+  }
+  if (e.data && e.data.type === 'pip-torch') {
+    if (M && M._sim_set_torch) M._sim_set_torch(e.data.mode, e.data.bright, !!e.data.open);
+  }
   if (e.data && e.data.type === 'pip-beat') {
     const lv = Math.max(0, Math.min(1, Number(e.data.level) || 0));
     simBeatLevel = lv;
@@ -21959,9 +22386,14 @@ const accel = new THREE.Vector3(), viewVec = new THREE.Vector3(), qInv = new THR
 let last = performance.now(), msCarry = 0, wasmMs = 0, fps = 60, statusAt = 0, boardAt = 0, lastParentMood = '';
 
 function tick(now) {
-  if (osSettings && osSettings.ultraEco && (now - last) < 83) return;
-  if (osSettings && osSettings.eco && (now - last) < 50) return;
-  const dt = Math.min((now - last) / 1000, osSettings && osSettings.ultraEco ? 0.12 : 0.1);
+  const rawTargetFps = Math.max(5, Math.min(60, Math.round(Number(osSettings && osSettings.fps) || 60)));
+  const effTargetFps = (osSettings && osSettings.ultraEco)
+    ? Math.min(12, rawTargetFps)
+    : (osSettings && osSettings.eco)
+      ? Math.min(20, rawTargetFps)
+      : rawTargetFps;
+  if (effTargetFps < 60 && (now - last) < (1000 / effTargetFps) - 1.5) return;
+  const dt = Math.min((now - last) / 1000, Math.max(0.1, 1.5 / effTargetFps));
   last = now;
   simTime += dt;
   const k = 1 - Math.exp(-dt * 10);
@@ -21997,6 +22429,7 @@ function tick(now) {
   msCarry -= ms;
   clockOffset += dt * (timeSpeed - 1);
   M._sim_time(simNow(), TZ);
+  if (M._sim_set_heading) M._sim_set_heading(cur.yaw);
   const t0 = performance.now();
   M._sim_frame(M._isJsFallback ? dt * 1000 : ms);
   wasmMs += (performance.now() - t0 - wasmMs) * 0.05;
@@ -22029,6 +22462,8 @@ function tick(now) {
 
   if (now - boardAt > 650) {
     boardAt = now;
+    sampleOledApl();
+    updateSimBatteryAutonomyUi();
     if (window.parent && window.parent !== window && M._sim_board_stats) {
       notifyParentSync({ boardStats: M._sim_board_stats() });
     }
